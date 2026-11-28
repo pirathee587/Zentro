@@ -8,6 +8,8 @@ on:
       - 'infra/compose/production/**'
       - '.dockerignore'
       - '.github/workflows/image-security.yml'
+      - '.github/workflows/production.yml'
+      - 'scripts/ci/test-release-artifact-flow.sh'
   workflow_call:
     inputs:
       archive_images:
@@ -32,6 +34,8 @@ jobs:
           docker compose --env-file release.env.example config --quiet --no-env-resolution
           docker run --rm --network none -v "$PWD:/fixtures:ro" maven:3.9-eclipse-temurin-21 \
             bash /fixtures/test-deploy-app-images.sh /fixtures/deploy-app-images.sh
+      - name: Test the release image archive hand-off
+        run: bash scripts/ci/test-release-artifact-flow.sh
       - name: Test the VM pull deployment agent
         run: sudo bash infra/compose/production/test-deploy-agent.sh infra/compose/production/deploy-agent.sh
       - name: Build production images
@@ -90,9 +94,12 @@ jobs:
           path: |
             release-scans/*.json
             release-scans/image-ids.txt
+      # Callers decide whether to archive. In a reusable workflow github.event_name is the caller's event
+      # (push for automatic releases), so it must not gate this upload.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'workflow_dispatch' && inputs.archive_images
+        if: inputs.archive_images
         with:
           name: production-images
           path: production-images.tar.gz
           retention-days: 3
+          if-no-files-found: error
