@@ -197,7 +197,8 @@ services:
     healthcheck:
       <<: *probe
       start_period: 120s
-      test: [CMD-SHELL, 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && grep -q ''"UP"'' <&3']
+      # Exec form: /dev/tcp is a Bash feature; CMD-SHELL would run BusyBox /bin/sh in this image.
+      test: [CMD, /bin/bash, -c, 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && grep -q ''"UP"'' <&3']
 
   caddy:
     <<: *runtime
