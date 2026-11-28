@@ -4,9 +4,23 @@ cd "$(dirname "$0")"
 case "$1" in
   caddy) docker run --rm --env-file release.env.example -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" "$2" caddy validate --config /etc/caddy/Caddyfile ;;
   keycloak)
-    trap 'docker rm -fv fixture >/dev/null' EXIT
-    docker run -d --name fixture -p 127.0.0.1:8080:8080 "$2" start-dev --http-host=0.0.0.0 --http-relative-path=/auth
-    curl --fail --retry 40 --retry-delay 3 --retry-all-errors http://127.0.0.1:8080/auth/realms/master/.well-known/openid-configuration >/dev/null || { docker logs --tail 80 fixture; exit 1; } ;;
+    # Run the image under Docker's own health runner with the exact healthcheck command from compose.yml and
+    # the production HTTP/management paths. start-dev uses its built-in dev database (no Supabase access).
+    health="$(docker compose --env-file release.env.example -f compose.yml config --format json --no-env-resolution |
+      jq -ce '.services.keycloak.healthcheck.test')"
+    jq -e '.[0] == "CMD" and .[1] == "/bin/bash"' <<< "$health" >/dev/null || { echo "Keycloak healthcheck must exec /bin/bash"; exit 1; }
+    fixture="$(mktemp)"
+    trap 'docker compose -p keycloak-fixture -f "$fixture" down -v >/dev/null 2>&1; rm -f -- "$fixture"' EXIT
+    jq -n --arg image "$2" --argjson test "$health" '{services: {keycloak: {image: $image,
+      command: ["start-dev", "--http-host=0.0.0.0"], ports: ["127.0.0.1:8080:8080"],
+      environment: {KC_HTTP_RELATIVE_PATH: "/auth", KC_HTTP_MANAGEMENT_RELATIVE_PATH: "/", KC_HEALTH_ENABLED: "true"},
+      healthcheck: {test: $test, interval: "5s", timeout: "5s", retries: 36, start_period: "10s"}}}}' > "$fixture"
+    docker compose -p keycloak-fixture -f "$fixture" up -d --wait --wait-timeout 240 ||
+      { docker compose -p keycloak-fixture -f "$fixture" logs --tail 80; docker inspect --format '{{json .State.Health}}' keycloak-fixture-keycloak-1; exit 1; }
+    [[ "$(docker inspect --format '{{.State.Health.Status}}' keycloak-fixture-keycloak-1)" == healthy ]]
+    curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://127.0.0.1:8080/auth/realms/master/.well-known/openid-configuration >/dev/null
+    # Regression guard: the same probe through the image's BusyBox /bin/sh (the old CMD-SHELL form) cannot work.
+    ! docker exec keycloak-fixture-keycloak-1 /bin/sh -c 'exec 3<>/dev/tcp/127.0.0.1/9000' 2>/dev/null ;;
   kafka)
     docker network create fixture
     trap 'docker rm -fv kafka >/dev/null; docker network rm fixture >/dev/null' EXIT
