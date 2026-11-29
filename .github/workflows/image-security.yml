@@ -44,6 +44,9 @@ jobs:
       - name: Build production images
         env:
           TRIVY_IMAGE: ${{ vars.RELEASE_TRIVY_IMAGE }}
+          # Pull requests build and test kafka.Dockerfile. Releases (workflow_call from production.yml, where
+          # event_name is push or workflow_dispatch) reuse and re-scan the approved image in candidates/kafka.image.
+          KAFKA_FROM_DOCKERFILE: ${{ github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           [[ "$TRIVY_IMAGE" =~ ^(docker.io/)?aquasec/trivy@sha256:[a-f0-9]{64}$ ]]
@@ -61,8 +64,12 @@ jobs:
           for service in kafka keycloak caddy; do
             tag="$registry/$service:$GITHUB_SHA"
             directory=infra/compose/production
-            docker buildx build --platform linux/amd64 --provenance=false --sbom=false --pull --load \
-              --metadata-file "release-scans/$service.build.json" -f "$directory/candidates/$service.Dockerfile" -t "$tag" "$directory/candidates"
+            if [[ "$service" == kafka && "$KAFKA_FROM_DOCKERFILE" != true ]]; then
+              bash "$directory/use-pinned-kafka.sh" "$registry" "$tag" release-scans
+            else
+              docker buildx build --platform linux/amd64 --provenance=false --sbom=false --pull --load \
+                --metadata-file "release-scans/$service.build.json" -f "$directory/candidates/$service.Dockerfile" -t "$tag" "$directory/candidates"
+            fi
             # Compose schema resolution only; this placeholder is not used in image builds or deployment.
             GATEWAY_SERVICE_CLIENT_SECRET=ci-compose-validation-placeholder bash "$directory/test-infrastructure-image.sh" "$service" "$tag"
             services+=("$service")
@@ -78,7 +85,12 @@ jobs:
               --severity HIGH,CRITICAL --exit-code 1 --format json --output "/reports/$service.vulnerabilities.json" || failed=1
             manifest="$(jq -er '."containerimage.digest"' "release-scans/$service.build.json")"
             [[ "$manifest" =~ ^sha256:[a-f0-9]{64}$ ]]
-            tar -xOf release-scans/image.tar "blobs/sha256/${manifest#sha256:}" > release-scans/scanned-manifest.tmp
+            if [[ -f "release-scans/$service.manifest.json" ]]; then
+              # Pinned image: the registry's own manifest bytes (a re-saved local image may re-encode them).
+              cp "release-scans/$service.manifest.json" release-scans/scanned-manifest.tmp
+            else
+              tar -xOf release-scans/image.tar "blobs/sha256/${manifest#sha256:}" > release-scans/scanned-manifest.tmp
+            fi
             [[ "sha256:$(sha256sum release-scans/scanned-manifest.tmp | cut -d' ' -f1)" == "$manifest" ]]
             config="$(jq -er '.config.digest' release-scans/scanned-manifest.tmp)"
             [[ "$config" =~ ^sha256:[a-f0-9]{64}$ ]]
