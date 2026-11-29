@@ -7,10 +7,12 @@ const { signinCallback, signinRedirect, signoutRedirect, getUser, removeUser, si
   signinCallback: vi.fn(), signinRedirect: vi.fn(), signoutRedirect: vi.fn(), getUser: vi.fn(), removeUser: vi.fn(), signinSilent: vi.fn(), addUserLoaded: vi.fn(), removeUserLoaded: vi.fn(), addUserUnloaded: vi.fn(), removeUserUnloaded: vi.fn(), addAccessTokenExpiring: vi.fn(), removeAccessTokenExpiring: vi.fn(),
 }));
 
-vi.mock('./oidcConfig', () => ({ clearLegacyStoredTokens: vi.fn(), oidcManager: {
-  signinCallback, signinRedirect, signoutRedirect, getUser, removeUser, signinSilent,
-  events: { addUserLoaded, removeUserLoaded, addUserUnloaded, removeUserUnloaded, addAccessTokenExpiring, removeAccessTokenExpiring },
-} }));
+vi.mock('./oidcConfig', () => ({
+  clearLegacyStoredTokens: vi.fn(), oidcManager: {
+    signinCallback, signinRedirect, signoutRedirect, getUser, removeUser, signinSilent,
+    events: { addUserLoaded, removeUserLoaded, addUserUnloaded, removeUserUnloaded, addAccessTokenExpiring, removeAccessTokenExpiring },
+  }
+}));
 vi.mock('@/shared/api/apiClient', () => ({
   setAccessToken: vi.fn(),
   setTokenRefreshHandler: vi.fn(),
@@ -77,7 +79,7 @@ describe('OIDC callback processing', () => {
 
   it('starts only one authorization redirect when sign-in is triggered repeatedly', async () => {
     window.history.replaceState({}, '', '/');
-    signinRedirect.mockReturnValue(new Promise(() => {}));
+    signinRedirect.mockReturnValue(new Promise(() => { }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><AuthProvider><AuthContext.Consumer>{(auth) => <Button onClick={() => { void auth?.login('/customer'); void auth?.login('/customer'); }}>Twice</Button>}</AuthContext.Consumer></AuthProvider></QueryClientProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Twice' }));

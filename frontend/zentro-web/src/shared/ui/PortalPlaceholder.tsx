@@ -18,7 +18,7 @@ export function PortalPlaceholder({ title, role }: { title: string; role: string
   const { user, logout } = useAuth();
   return (
     <main className="portal-placeholder">
-      <p className="eyebrow">ZENTRO {role}</p>
+      <p className="eyebrow">SWIFTDROP {role}</p>
       <h1>{title}</h1>
       <p>Signed in as <strong>{user?.name || user?.id}</strong></p>
       <p>Access role: <strong>{role}</strong></p>

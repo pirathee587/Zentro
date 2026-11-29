@@ -527,11 +527,7 @@ export const SendParcelPage: React.FC = () => {
                     variant="primary"
                     size="small"
                     onClick={() => {
-                      if (auth?.login) {
-                        void auth.login('/customer/send');
-                      } else {
-                        navigate('/login');
-                      }
+                      navigate('/login', { state: { from: '/customer/send' } });
                     }}
                   >
                     Sign in again

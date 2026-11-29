@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, UserRound } from 'lucide-react';
 import { useAuth } from '@/shared/auth/useAuth';
@@ -19,7 +20,8 @@ export function CourierProfilePage() {
   return <ProfileAccount key={principalCacheScope(user?.id)} />;
 }
 function ProfileAccount() {
-  const { user, login } = useAuth();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const client = useQueryClient();
   const key = queryKeys.courier.profile(principalCacheScope(user?.id));
   const [notice, setNotice] = useState('');
@@ -95,7 +97,7 @@ function ProfileAccount() {
               )}
             </p>
             {status === 401 ? (
-              <Button onClick={() => void login('/courier/profile', undefined, 'staff')}>
+              <Button onClick={() => navigate('/login', { state: { from: '/courier/profile' } })}>
                 Sign in again
               </Button>
             ) : (

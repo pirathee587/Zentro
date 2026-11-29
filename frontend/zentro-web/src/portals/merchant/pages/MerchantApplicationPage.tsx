@@ -110,7 +110,7 @@ export function MerchantApplicationPage() {
           if (user?.roles.includes('MERCHANT')) {
             navigate('/merchant/dashboard', { replace: true });
           } else {
-            void login('/merchant/dashboard', undefined, 'merchant');
+            navigate('/login', { state: { from: '/merchant/dashboard', mode: 'merchant' } });
           }
         }}
       >

@@ -1,8 +1,8 @@
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=false displayRequiredFields=false; section>
   <#if section = "header">
-    <span class="zentro-login-brand"><span class="zentro-login-mark" style="font-family: inherit; font-size: 16px;">⚡</span>SwiftDrop</span>
-    <span class="zentro-login-title">Create SwiftDrop Account</span>
+    <span class="zentro-login-brand"><span class="zentro-login-mark">z</span>zentro</span>
+    <span class="zentro-login-title">Create Zentro Account</span>
     <span class="zentro-login-subtitle">Email code verification is required to activate your account.</span>
   <#elseif section = "form">
     <div class="zentro-message" role="status" style="text-align: center; padding: 20px 0;">

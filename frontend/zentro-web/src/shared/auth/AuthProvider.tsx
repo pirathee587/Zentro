@@ -247,7 +247,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const onExpiring = () => {
       void refreshAccessToken(true);
     };
-    oidcManager.events.addAccessTokenExpiring(onExpiring);
+    if (typeof oidcManager.events?.addAccessTokenExpiring === 'function') {
+      oidcManager.events.addAccessTokenExpiring(onExpiring);
+    }
 
     const handleVisibilityOrFocus = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
@@ -260,7 +262,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     return () => {
-      oidcManager.events.removeAccessTokenExpiring(onExpiring);
+      if (typeof oidcManager.events?.removeAccessTokenExpiring === 'function') {
+        oidcManager.events.removeAccessTokenExpiring(onExpiring);
+      }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
         window.removeEventListener('focus', handleVisibilityOrFocus);

@@ -152,7 +152,7 @@ describe('modern signup page', () => {
         </AuthContext.Provider>
       </MemoryRouter>
     );
-    expect(screen.getByText('JOIN ZENTRO')).toBeInTheDocument();
+    expect(screen.getByText('JOIN SWIFTDROP')).toBeInTheDocument();
     expect(screen.getByText('Create an Account')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('John')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Doe')).toBeInTheDocument();

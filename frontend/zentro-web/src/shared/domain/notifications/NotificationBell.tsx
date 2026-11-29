@@ -78,7 +78,6 @@ function NotificationList({ portal, history = false, close }: { portal: Role; hi
       <div className="zentro-inbox-empty">
         <CheckCircle className="zentro-inbox-empty-icon" size={24} aria-hidden="true" />
         <p className="zentro-inbox-empty-title">You're all caught up.</p>
-        <p className="zentro-inbox-empty-desc">No notifications yet.</p>
       </div>
     )}
     <ul className="zentro-inbox-list">
@@ -112,13 +111,13 @@ function NotificationList({ portal, history = false, close }: { portal: Role; hi
         <span> Page {page + 1} </span>
         <Button disabled={!query.data || (page + 1) * 20 >= query.data.total} onClick={() => setPage(p => p + 1)}>Next</Button>
       </nav>
-    ) : (
+    ) : (query.data?.items && query.data.items.length > 0) ? (
       <div className="zentro-inbox-footer">
         <Link to={`${home(portal)}/notifications`} onClick={close} className="zentro-inbox-view-all">
           View all notifications
         </Link>
       </div>
-    )}
+    ) : null}
   </>;
 }
 

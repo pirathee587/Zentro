@@ -33,7 +33,16 @@ const setRegistrationSignInTarget = () => {
 };
 
 const mountSideArtPanel = () => {
-  // Side art panel has been deprecated in favor of clean card presentation
+  try {
+    const container = document.querySelector('.pf-v5-c-login__container');
+    const sideArt = document.getElementById('zentro-auth-side-art');
+    if (container && sideArt && sideArt.parentElement !== container) {
+      container.insertBefore(sideArt, container.firstChild);
+      container.classList.add('has-side-art');
+    }
+  } catch {
+    // ignore
+  }
 };
 
 if (document.readyState === 'loading') {

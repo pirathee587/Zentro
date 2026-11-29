@@ -5,11 +5,6 @@
   "loginWithEmailAllowed": true,
   "verifyEmail": false,
   "bruteForceProtected": true,
-  "accessTokenLifespan": 900,
-  "ssoSessionIdleTimeout": 1800,
-  "ssoSessionMaxLifespan": 28800,
-  "clientSessionIdleTimeout": 1800,
-  "clientSessionMaxLifespan": 28800,
   "loginTheme": "zentro",
   "defaultRoles": [
     "CUSTOMER"
