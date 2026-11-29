@@ -29,6 +29,9 @@ jobs:
           persist-credentials: false
       - name: Validate production Compose and Caddy
         working-directory: infra/compose/production
+        env:
+          # Compose-only placeholder for schema validation; never used for builds or deployment.
+          GATEWAY_SERVICE_CLIENT_SECRET: ci-compose-validation-placeholder
         run: |
           set -euo pipefail
           docker compose --env-file release.env.example config --quiet --no-env-resolution
