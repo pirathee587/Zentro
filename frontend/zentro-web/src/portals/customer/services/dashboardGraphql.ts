@@ -1,6 +1,9 @@
 import { graphqlQuery, GraphqlRequestError } from '@/shared/api/graphqlClient';
 import { normalizeParcelStatus, formatDate } from './formatters';
-import type { DashboardData, Parcel, FeeEstimateRequest, FeeEstimateResponse } from './types';
+import { isAxiosError } from 'axios';
+import { getAccessToken } from '@/shared/api/apiClient';
+import { notificationApi, type NotificationItem } from '@/shared/domain/notifications/api';
+import type { DashboardData, Parcel, FeeEstimateRequest, FeeEstimateResponse, Notification } from './types';
 
 interface Party { name: string; phone: string; address: string; city: string | null }
 interface Event { id: string; status: string; title: string | null; description: string | null; occurredAt: string }
@@ -95,10 +98,11 @@ export async function getDashboardLiveParcel(signal?: AbortSignal): Promise<Parc
 }
 
 export async function getDashboardData(signal?: AbortSignal): Promise<DashboardData> {
-  const [summary, history, liveParcel] = await Promise.all([
+  const [summary, history, liveParcel, inbox] = await Promise.all([
     graphqlQuery<{ customerDashboardSummary: Summary }>(DASHBOARD_SUMMARY_QUERY, {}, signal),
     graphqlQuery<{ myDeliveries: { items: Delivery[] } }>(DASHBOARD_HISTORY_QUERY, { page: 1, size: 4 }, signal),
     getDashboardLiveParcel(signal),
+    getDashboardNotifications(signal),
   ]);
   const s = summary.customerDashboardSummary;
   const liveCourier = liveParcel?.courier
@@ -115,8 +119,32 @@ export async function getDashboardData(signal?: AbortSignal): Promise<DashboardD
     // Currencies remain separated in display; numeric legacy fields are used only for single-currency callers.
     totalSpent: s.totalFees.length === 1 ? s.totalFees[0].amount : null,
     monthlySpent: s.monthlyFees.length === 1 ? s.monthlyFees[0].amount : null,
-    formattedTotalSpent: money(s.totalFees), formattedMonthlySpent: money(s.monthlyFees), notifications: [],
-    unavailable: { courier: 'Courier information is unavailable.', notifications: 'Customer notifications are not available yet.' } };
+    formattedTotalSpent: money(s.totalFees), formattedMonthlySpent: money(s.monthlyFees), notifications: inbox.items,
+    unavailable: { courier: 'Courier information is unavailable.', notifications: inbox.message } };
+}
+
+const notificationIcon = (type: string): Notification['icon'] =>
+  /FAILED|REJECTED|BLOCKED/.test(type) ? 'alert'
+    : /DELIVERED|COMPLETED/.test(type) ? 'check'
+      : /ASSIGN|PICK|TRANSIT|OUT_FOR_DELIVERY/.test(type) ? 'truck' : 'package';
+
+const toDashboardNotification = (item: NotificationItem): Notification => ({
+  id: item.id, icon: notificationIcon(item.type), title: item.title, body: item.message,
+  time: new Date(item.occurredAt).toLocaleString(), isNew: !item.readAt,
+});
+
+/** The customer's newest S5 inbox entries. An inbox failure never fails the rest of the dashboard. */
+async function getDashboardNotifications(signal?: AbortSignal): Promise<{ items: Notification[]; message?: string }> {
+  const token = getAccessToken();
+  if (!token) return { items: [], message: 'Sign in to see your notifications.' };
+  try {
+    const page = await notificationApi.list('CUSTOMER', 0, token, signal);
+    const items = page.items.slice(0, 4).map(toDashboardNotification);
+    return items.length ? { items } : { items, message: 'No notifications yet.' };
+  } catch (error) {
+    return { items: [], message: isAxiosError(error) && error.response?.status === 503
+      ? 'Customer notifications are not available yet.' : 'Could not load notifications.' };
+  }
 }
 
 export async function getDashboardTracking(trackingRef: string, signal?: AbortSignal): Promise<DashboardTrackingResult | null> {

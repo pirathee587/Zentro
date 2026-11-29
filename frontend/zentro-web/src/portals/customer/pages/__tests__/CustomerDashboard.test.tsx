@@ -1,6 +1,7 @@
 import React from 'react';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/shared/testing/mocks/server';
+import { setAccessToken } from '@/shared/api/apiClient';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -144,6 +145,52 @@ describe('CustomerDashboard Page', () => {
       estimatedDays: 1, breakdown: { baseFee: 550, weightFee: 250 } });
   });
 
+  const graphqlDashboard = () => {
+    const p = mockDashboardData.recentParcels[0];
+    const delivery = { ...p, status: 'IN_TRANSIT', rawStatus: 'IN_TRANSIT', category: 'Documents',
+      weightKg: 2.75, size: 'SMALL', description: 'Documents', currency: 'LKR', events: [],
+      estimatedDeliveryDate: '2026-11-20T12:00:00Z', deliveredAt: null, failureReason: null };
+    return http.post('*/graphql', async ({ request }) => {
+      const body = await request.json() as { query: string };
+      if (body.query.includes('customerDashboardSummary')) return HttpResponse.json({ data: { customerDashboardSummary: {
+        activeCount: 1, deliveredCount: 0, awaitingPickupCount: 0, failedCount: 0, inTransitCount: 1, totalParcels: 1,
+        totalFees: [{ currency: 'LKR', amount: 1000 }], monthlyFees: [{ currency: 'LKR', amount: 1000 }],
+      } } });
+      if (body.query.includes('myDeliveries')) return HttpResponse.json({ data: { myDeliveries: { items: [delivery] } } });
+      return HttpResponse.json({ data: { customerLiveDelivery: delivery } });
+    });
+  };
+
+  it('shows the customer\'s real S5 inbox entries in the Notifications panel', async () => {
+    setAccessToken('synthetic-jwt');
+    server.use(graphqlDashboard(), http.get('*/api/v1/notifications', ({ request }) => {
+      const url = new URL(request.url);
+      expect(url.searchParams.get('portal')).toBe('CUSTOMER');
+      expect(request.headers.get('authorization')).toBe('Bearer synthetic-jwt');
+      return HttpResponse.json({ unread: 1, total: 2, page: 0, items: [
+        { id: 'n1', type: 'PARCEL_OUT_FOR_DELIVERY', title: 'Courier is on the way', message: 'ZT-SYNTHETIC01 is on its way',
+          parcelId: 'p1', target: '/customer/track/ZT-SYNTHETIC01', occurredAt: '2026-11-28T10:00:00Z', readAt: null },
+        { id: 'n2', type: 'PARCEL_CREATED', title: 'Parcel booked', message: 'ZT-SYNTHETIC01 was created',
+          parcelId: 'p1', target: '/customer/track/ZT-SYNTHETIC01', occurredAt: '2026-11-28T09:00:00Z', readAt: '2026-11-28T09:05:00Z' },
+      ] });
+    }));
+    render(<MemoryRouter><CustomerDashboard /></MemoryRouter>);
+    expect(await screen.findByText('Courier is on the way')).toBeInTheDocument();
+    expect(screen.getByText('ZT-SYNTHETIC01 is on its way')).toBeInTheDocument();
+    expect(screen.getByText('Parcel booked')).toBeInTheDocument();
+    expect(screen.queryByText('Customer notifications are not available yet.')).not.toBeInTheDocument();
+    setAccessToken(undefined);
+  });
+
+  it('keeps the dashboard working and explains an inbox failure', async () => {
+    setAccessToken('synthetic-jwt');
+    server.use(graphqlDashboard(), http.get('*/api/v1/notifications', () => new HttpResponse(null, { status: 500 })));
+    render(<MemoryRouter><CustomerDashboard /></MemoryRouter>);
+    expect(await screen.findByText('Could not load notifications.')).toBeInTheDocument();
+    expect(screen.getByText(/2.75 kg • SMALL/)).toBeInTheDocument();
+    setAccessToken(undefined);
+  });
+
   it('renders GraphQL values without courier/notification or tracking placeholders', async () => {
     const p = mockDashboardData.recentParcels[0];
     const delivery = { ...p, status: 'IN_TRANSIT', rawStatus: 'IN_TRANSIT', category: 'Documents',
@@ -158,6 +205,9 @@ describe('CustomerDashboard Page', () => {
       if (body.query.includes('myDeliveries')) return HttpResponse.json({ data: { myDeliveries: { items: [delivery] } } });
       return HttpResponse.json({ data: { customerLiveDelivery: delivery } });
     }));
+    setAccessToken('synthetic-jwt');
+    server.use(http.get('*/api/v1/notifications', () => HttpResponse.json(
+      { title: 'Service Unavailable', detail: 'Notifications are not available yet.' }, { status: 503 })));
     render(<MemoryRouter><CustomerDashboard /></MemoryRouter>);
     expect(await screen.findByText('LKR 1,234.5')).toBeInTheDocument();
     expect(screen.getByText('7', { selector: '.dash-big-stat-value' })).toBeInTheDocument();
@@ -166,7 +216,7 @@ describe('CustomerDashboard Page', () => {
     expect(screen.getByRole('button', { name: 'Call courier' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('Customer notifications are not available yet.')).toBeInTheDocument();
     expect(screen.queryByText('Saman Perera')).not.toBeInTheDocument();
-    expect(screen.queryByText('4:30 PM')).not.toBeInTheDocument();
+    expect(screen.queryByText('4:30 PM')).not.toBeInTheDocument();    setAccessToken(undefined);
   });
 
   it('reports tracking refresh failures without inventing a parcel state and offers retry', async () => {
