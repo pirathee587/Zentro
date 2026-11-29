@@ -12,9 +12,12 @@ import com.zentro.contracts.identity.v1.ListCouriersResponse;
 import com.zentro.contracts.identity.v1.MerchantStatusResponse;
 import com.zentro.contracts.identity.v1.MerchantVerificationResponse;
 import com.zentro.contracts.identity.v1.VerifyMerchantAccountRequest;
+import com.zentro.contracts.identity.v1.ValidateMerchantApiKeyRequest;
+import com.zentro.contracts.identity.v1.ValidateMerchantApiKeyResponse;
 import com.zentro.identitypartner.courier.dto.CourierGrpcResponse;
 import com.zentro.identitypartner.courier.dto.CourierProfile;
 import com.zentro.identitypartner.courier.service.CourierProfileService;
+import com.zentro.identitypartner.merchant.service.MerchantApiKeyService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import java.util.List;
@@ -44,9 +47,40 @@ public class IdentityPartnerGrpcService extends IdentityPartnerServiceGrpc.Ident
 
   private final CourierProfileService courierProfileService;
   private final JdbcTemplate jdbc;
+  private MerchantApiKeyService merchantApiKeys;
   private com.zentro.identitypartner.user.service.KeycloakAdminService directory;
   @org.springframework.beans.factory.annotation.Autowired
   public void setDirectory(com.zentro.identitypartner.user.service.KeycloakAdminService directory) { this.directory = directory; }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public void setMerchantApiKeys(MerchantApiKeyService merchantApiKeys) { this.merchantApiKeys = merchantApiKeys; }
+
+  @Override
+  public void validateMerchantApiKey(
+      ValidateMerchantApiKeyRequest request,
+      StreamObserver<ValidateMerchantApiKeyResponse> responseObserver) {
+    try {
+      var validated = merchantApiKeys.validateKey(request.getSecret());
+      if (validated.isEmpty()) {
+        responseObserver.onError(Status.NOT_FOUND
+            .withDescription("Merchant API key is invalid")
+            .asRuntimeException());
+        return;
+      }
+      var key = validated.get();
+      responseObserver.onNext(ValidateMerchantApiKeyResponse.newBuilder()
+          .setActive(key.active())
+          .setRevoked(key.revoked())
+          .setMerchantEligible(key.merchantEligible())
+          .setKeycloakSubject(key.active() ? nullToEmpty(key.keycloakSubject()) : "")
+          .build());
+      responseObserver.onCompleted();
+    } catch (RuntimeException error) {
+      responseObserver.onError(Status.UNAVAILABLE
+          .withDescription("Merchant API key validation is unavailable")
+          .asRuntimeException());
+    }
+  }
 
   @Override
   public void resolveNotificationRecipients(com.zentro.contracts.identity.v1.NotificationRecipientsRequest request,

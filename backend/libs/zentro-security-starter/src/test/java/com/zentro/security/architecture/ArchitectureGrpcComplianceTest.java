@@ -28,6 +28,8 @@ class ArchitectureGrpcComplianceTest {
   private static final Set<String> ALLOWLIST = Set.of(
       "backend/libs/zentro-security-starter/src/main/java/com/zentro/security/config/CorrelationAutoConfiguration.java",
       "backend/libs/zentro-security-starter/src/main/java/com/zentro/security/grpc/GrpcServiceTokenProvider.java",
+      // OAuth2 client-credentials exchange for the Gateway's scoped SERVICE JWT, not an internal API call.
+      "backend/api-gateway/src/main/java/com/zentro/gateway/security/GatewayServiceTokenProvider.java",
       "backend/notification-integration-service/src/main/java/com/zentro/notificationintegration/assistant/service/DeepSeekAssistant.java",
       "backend/dispatch-courier-service/src/main/java/com/zentro/dispatchcourier/courier/service/ServiceTokenProvider.java",
       // External Supabase Storage HTTP API (private objects and signed URLs), not an internal service call.

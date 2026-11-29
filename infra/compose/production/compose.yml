@@ -55,6 +55,10 @@ services:
       S3_URI: http://dispatch-courier-service:8083
       S4_URI: http://tracking-reporting-service:8084
       S5_URI: http://notification-integration-service:8085
+      IDENTITY_GRPC_HOST: identity-partner-service
+      SERVICE_TOKEN_URI: http://keycloak:8080/auth/realms/zentro/protocol/openid-connect/token
+      SERVICE_CLIENT_ID: zentro-gateway-service
+      SERVICE_CLIENT_SECRET: ${GATEWAY_SERVICE_CLIENT_SECRET:?set GATEWAY_SERVICE_CLIENT_SECRET}
     healthcheck:
       <<: *probe
       test: [CMD, bash, -ec, 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /actuator/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3; grep -q ''"status":"UP"'' <&3']

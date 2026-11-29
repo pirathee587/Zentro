@@ -13,5 +13,8 @@ import java.util.UUID;
 public record ValidatedMerchantApiKey(
     UUID keyId,
     UUID appUserId,
+    String keycloakSubject,
     String prefix,
-    boolean active) {}
+    boolean active,
+    boolean revoked,
+    boolean merchantEligible) {}

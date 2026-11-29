@@ -19,8 +19,8 @@ services:
 
   api-gateway:
     build:
-      context: .
-      dockerfile: api-gateway/Dockerfile
+      context: ..
+      dockerfile: backend/api-gateway/Dockerfile
     container_name: zentro-api-gateway
     env_file:
       - path: ./api-gateway/.env

@@ -4,6 +4,8 @@ import com.zentro.gateway.constants.GatewayConstants;
 import com.zentro.gateway.exception.ProblemWriter;
 import com.zentro.gateway.security.RoleAuthorizationManager;
 import com.zentro.gateway.security.RoleConverter;
+import com.zentro.gateway.security.GatewayIdentityGrpcClient;
+import com.zentro.gateway.security.MerchantApiKeyAuthenticationWebFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +17,7 @@ import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authorization.ServerAccessDeniedHandler;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
@@ -23,9 +26,12 @@ import org.springframework.web.cors.reactive.CorsConfigurationSource;
 @EnableWebFluxSecurity
 public class GatewaySecurityConfig {
   private static final Logger log = LoggerFactory.getLogger(GatewaySecurityConfig.class);
-
   @Bean
-  SecurityWebFilterChain gatewaySecurityFilterChain(ServerHttpSecurity http, CorsConfigurationSource corsSource) {
+  SecurityWebFilterChain gatewaySecurityFilterChain(
+      ServerHttpSecurity http,
+      CorsConfigurationSource corsSource,
+      GatewayIdentityGrpcClient identity) {
+    MerchantApiKeyAuthenticationWebFilter merchantApiKeyFilter = new MerchantApiKeyAuthenticationWebFilter(identity);
     ReactiveJwtAuthenticationConverter converter = new ReactiveJwtAuthenticationConverter();
     converter.setJwtGrantedAuthoritiesConverter(new RoleConverter());
     ServerAuthenticationEntryPoint entry = (exchange, ex) -> {
@@ -40,6 +46,7 @@ public class GatewaySecurityConfig {
     ServerAccessDeniedHandler denied = (exchange, ex) -> ProblemWriter.write(exchange.getResponse(), HttpStatus.FORBIDDEN,
         "Forbidden", "You do not have access to this resource.", exchange.getRequest().getPath().value());
     return http.csrf(ServerHttpSecurity.CsrfSpec::disable)
+        .addFilterBefore(merchantApiKeyFilter, SecurityWebFiltersOrder.AUTHENTICATION)
         .cors(corsSpec -> corsSpec.configurationSource(corsSource))
         .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
         .formLogin(ServerHttpSecurity.FormLoginSpec::disable)

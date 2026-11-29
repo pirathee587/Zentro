@@ -97,12 +97,35 @@ class MerchantCredentialIT extends DisposableGatewayStack {
     String merchantBToken = tokenForClient(clientB, secretB);
     assertThat(realmRoles(merchantBToken)).contains("MERCHANT");
 
+    HttpResponse<String> issuedB = call("POST", "/api/v1/merchants/api-key", merchantBToken, null);
+    assertThat(issuedB.statusCode()).isEqualTo(200);
+    String apiKeyB = JSON.readTree(issuedB.body()).path("secret").asText();
+
     // 3. Merchant A creates an order
     HttpResponse<String> orderCreatedA = call("POST", "/api/v1/merchant/orders", merchantAToken, orderBody());
     assertThat(orderCreatedA.statusCode()).isEqualTo(201);
     JsonNode orderAJson = JSON.readTree(orderCreatedA.body());
     String orderAId = orderAJson.path("id").asText();
     assertThat(orderAId).isNotBlank();
+
+    // API-key issuance remains JWT-authenticated; integration calls then use only X-API-Key.
+    HttpResponse<String> issuedA = call("POST", "/api/v1/merchants/api-key", merchantAToken, null);
+    assertThat(issuedA.statusCode()).isEqualTo(200);
+    String apiKeyA = JSON.readTree(issuedA.body()).path("secret").asText();
+    assertThat(apiKeyA.length()).isGreaterThan(16);
+
+    HttpResponse<String> apiKeyOrder = callWithApiKey("POST", "/api/v1/merchant/orders", apiKeyA, orderBody());
+    assertThat(apiKeyOrder.statusCode()).isEqualTo(201);
+    JsonNode apiKeyOrderJson = JSON.readTree(apiKeyOrder.body());
+    assertThat(apiKeyOrderJson.path("merchantId").asText()).isEqualTo(orderAJson.path("merchantId").asText());
+    String apiKeyOrderId = apiKeyOrderJson.path("id").asText();
+    HttpResponse<String> listByA = callWithApiKey("GET", "/api/v1/merchant/orders?limit=20", apiKeyA, null);
+    assertThat(listByA.statusCode()).isEqualTo(200);
+    assertThat(JSON.readTree(listByA.body()).findValuesAsText("id")).contains(apiKeyOrderId);
+
+    HttpResponse<String> listByB = callWithApiKey("GET", "/api/v1/merchant/orders", apiKeyB, null);
+    assertThat(listByB.statusCode()).isEqualTo(200);
+    assertThat(JSON.readTree(listByB.body()).findValuesAsText("id")).doesNotContain(apiKeyOrderId);
 
     // 4. Merchant A can read their own order
     HttpResponse<String> readByA = call("GET", "/api/v1/merchant/orders/" + orderAId, merchantAToken, null);
@@ -111,5 +134,16 @@ class MerchantCredentialIT extends DisposableGatewayStack {
     // 5. Merchant B CANNOT read Merchant A's order (returns 404 to prevent resource enumeration)
     HttpResponse<String> readByB = call("GET", "/api/v1/merchant/orders/" + orderAId, merchantBToken, null);
     assertThat(readByB.statusCode()).isEqualTo(404);
+
+    // API keys are limited to collection GET/POST, rotation invalidates the old key, and revocation is immediate.
+    assertThat(callWithApiKey("GET", "/api/v1/merchant/orders/" + apiKeyOrderId, apiKeyA, null).statusCode()).isEqualTo(401);
+    HttpResponse<String> rotatedA = call("POST", "/api/v1/merchants/api-key", merchantAToken, null);
+    assertThat(rotatedA.statusCode()).isEqualTo(200);
+    String rotatedKeyA = JSON.readTree(rotatedA.body()).path("secret").asText();
+    assertThat(callWithApiKey("GET", "/api/v1/merchant/orders", apiKeyA, null).statusCode()).isEqualTo(401);
+    assertThat(callWithApiKey("GET", "/api/v1/merchant/orders", rotatedKeyA, null).statusCode()).isEqualTo(200);
+    assertThat(call("DELETE", "/api/v1/merchants/api-key", merchantAToken, null).statusCode()).isEqualTo(200);
+    assertThat(callWithApiKey("GET", "/api/v1/merchant/orders", rotatedKeyA, null).statusCode()).isEqualTo(401);
+    assertThat(callWithApiKey("GET", "/api/v1/merchant/orders", "synthetic-invalid-key", null).statusCode()).isEqualTo(401);
   }
 }

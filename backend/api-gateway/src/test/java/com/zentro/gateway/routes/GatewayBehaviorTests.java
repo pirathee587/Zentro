@@ -1,7 +1,12 @@
 package com.zentro.gateway.routes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.zentro.contracts.identity.v1.ValidateMerchantApiKeyResponse;
+import com.zentro.gateway.security.GatewayIdentityGrpcClient;
+import io.grpc.Status;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
@@ -25,6 +30,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
@@ -37,6 +43,8 @@ class GatewayBehaviorTests {
   @Autowired WebTestClient client;
   @Autowired org.springframework.cloud.gateway.config.GatewayProperties routeProperties;
   @LocalServerPort int port;
+  @MockitoBean GatewayIdentityGrpcClient identity;
+  private static final String SYNTHETIC_API_KEY = "synthetic-test-key-do-not-use";
 
   @DynamicPropertySource
   static void gatewayProperties(DynamicPropertyRegistry registry) {
@@ -194,6 +202,59 @@ class GatewayBehaviorTests {
     client.get().uri("/api/v1/admin/users").header("Authorization", "Bearer test.ROLE_ADMIN")
         .exchange().expectStatus().isForbidden();
     client.post().uri("/api/v1/tracking/ZTR-1234567890/events").exchange().expectStatus().isUnauthorized();
+  }
+
+  @Test
+  void merchantApiKeyAuthenticatesOnlyTheCollectionGetAndPostRoutes() throws Exception {
+    var valid = ValidateMerchantApiKeyResponse.newBuilder()
+        .setKeycloakSubject("keycloak-merchant-a").setActive(true).setMerchantEligible(true).build();
+    when(identity.validateMerchantApiKey(SYNTHETIC_API_KEY)).thenReturn(valid);
+    org.mockito.Mockito.clearInvocations(identity);
+
+    client.get().uri("/api/v1/merchant/orders?limit=2").header("X-API-Key", SYNTHETIC_API_KEY)
+        .exchange().expectStatus().isOk().expectBody(String.class).isEqualTo("S2");
+    RecordedRequest get = upstreams.get("S2").takeRequest(2, TimeUnit.SECONDS);
+    assertThat(get).isNotNull();
+    assertThat(get.getHeader("X-API-Key")).isEqualTo(SYNTHETIC_API_KEY);
+    assertThat(get.getPath()).isEqualTo("/api/v1/merchant/orders?limit=2");
+
+    client.post().uri("/api/v1/merchant/orders").header("X-API-Key", SYNTHETIC_API_KEY)
+        .bodyValue(REQUEST_BODY).exchange().expectStatus().isOk().expectBody(String.class).isEqualTo("S2");
+    RecordedRequest post = upstreams.get("S2").takeRequest(2, TimeUnit.SECONDS);
+    assertThat(post).isNotNull();
+    assertThat(post.getHeader("X-API-Key")).isEqualTo(SYNTHETIC_API_KEY);
+    assertThat(post.getMethod()).isEqualTo("POST");
+    verify(identity, org.mockito.Mockito.times(2)).validateMerchantApiKey(SYNTHETIC_API_KEY);
+  }
+
+  @Test
+  void invalidRevokedAndIneligibleKeysAreRejectedBeforeProxying() throws Exception {
+    when(identity.validateMerchantApiKey("synthetic-invalid"))
+        .thenThrow(Status.NOT_FOUND.asRuntimeException());
+    when(identity.validateMerchantApiKey("synthetic-revoked"))
+        .thenReturn(ValidateMerchantApiKeyResponse.newBuilder().setRevoked(true).build());
+    when(identity.validateMerchantApiKey("synthetic-ineligible"))
+        .thenReturn(ValidateMerchantApiKeyResponse.newBuilder().setMerchantEligible(false).build());
+
+    for (String key : List.of("synthetic-invalid", "synthetic-revoked")) {
+      client.get().uri("/api/v1/merchant/orders").header("X-API-Key", key)
+          .exchange().expectStatus().isUnauthorized();
+    }
+    client.get().uri("/api/v1/merchant/orders").header("X-API-Key", "synthetic-ineligible")
+        .exchange().expectStatus().isForbidden();
+    assertThat(upstreams.get("S2").takeRequest(100, TimeUnit.MILLISECONDS)).isNull();
+  }
+
+  @Test
+  void apiKeyCannotAuthenticateOtherMerchantRoutesOrBeCombinedWithJwt() throws Exception {
+    client.get().uri("/api/v1/merchant/orders/550e8400-e29b-41d4-a716-446655440000")
+        .header("X-API-Key", SYNTHETIC_API_KEY).exchange().expectStatus().isUnauthorized();
+    client.get().uri("/api/v1/merchants/api-key").header("X-API-Key", SYNTHETIC_API_KEY)
+        .exchange().expectStatus().isUnauthorized();
+    client.get().uri("/api/v1/merchant/orders").header("X-API-Key", SYNTHETIC_API_KEY)
+        .header("Authorization", "Bearer test.ROLE_MERCHANT").exchange().expectStatus().isUnauthorized();
+    verify(identity, org.mockito.Mockito.never()).validateMerchantApiKey(SYNTHETIC_API_KEY);
+    assertThat(upstreams.get("S2").takeRequest(100, TimeUnit.MILLISECONDS)).isNull();
   }
 
   @Test

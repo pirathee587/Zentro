@@ -29,6 +29,9 @@ jobs:
           persist-credentials: false
       - name: Validate production Compose and Caddy
         working-directory: infra/compose/production
+        env:
+          # Compose-only placeholder for schema validation; never used for builds or deployment.
+          GATEWAY_SERVICE_CLIENT_SECRET: ci-compose-validation-placeholder
         run: |
           set -euo pipefail
           docker compose --env-file release.env.example config --quiet --no-env-resolution
@@ -51,7 +54,6 @@ jobs:
           for service in "${services[@]}"; do
             tag="$registry/$service:$GITHUB_SHA"
             context=.
-            if [[ "$service" == api-gateway ]]; then context=backend; fi
             docker buildx build --platform linux/amd64 --provenance=false --sbom=false --pull --load --build-arg "GIT_SHA=$GITHUB_SHA" \
               --metadata-file "release-scans/$service.build.json" -f "backend/$service/Dockerfile" -t "$tag" "$context"
             tags+=("$tag")
@@ -61,7 +63,8 @@ jobs:
             directory=infra/compose/production
             docker buildx build --platform linux/amd64 --provenance=false --sbom=false --pull --load \
               --metadata-file "release-scans/$service.build.json" -f "$directory/candidates/$service.Dockerfile" -t "$tag" "$directory/candidates"
-            bash "$directory/test-infrastructure-image.sh" "$service" "$tag"
+            # Compose schema resolution only; this placeholder is not used in image builds or deployment.
+            GATEWAY_SERVICE_CLIENT_SECRET=ci-compose-validation-placeholder bash "$directory/test-infrastructure-image.sh" "$service" "$tag"
             services+=("$service")
             tags+=("$tag")
           done

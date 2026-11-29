@@ -136,7 +136,9 @@ Gateway route: `/api/v1/admin/**` (strictly restricted to `ROLE_DISPATCHER`).
 
 ## 4. Key Validation API Contract (`validateKey`)
 
-For internal service integration (e.g., S2 Parcel & Pricing or gateway authentication):
+For internal service integration, the Gateway and S2 call Identity gRPC method `ValidateMerchantApiKey` using short-lived Keycloak SERVICE JWTs. The RPC is allowlisted for `zentro-gateway-service` and `zentro-parcel-service`; it returns the merchant subject only for an active key. Plaintext key material is sent only in the internal request payload and is not logged or returned. The Gateway accepts keys only on the documented order collection GET/POST routes, and S2 independently validates the same header before establishing the merchant principal.
+
+The existing service method remains the source of truth:
 
 ```java
 public Optional<ValidatedMerchantApiKey> validateKey(String rawSecret);
@@ -146,8 +148,11 @@ public Optional<ValidatedMerchantApiKey> validateKey(String rawSecret);
 public record ValidatedMerchantApiKey(
     UUID id,
     UUID appUserId,
+    String keycloakSubject,
     String prefix,
-    boolean active);
+    boolean active,
+    boolean revoked,
+    boolean merchantEligible);
 ```
 
 ### Validation Rules
@@ -163,9 +168,11 @@ public record ValidatedMerchantApiKey(
     WHERE k.key_hash = ?
    ```
 4. Returns:
-   - `Optional.empty()` if hash does not exist.
-   - `Optional.of(ValidatedMerchantApiKey)` with `active = true` if key is unrevoked, user is ACTIVE, and merchant is APPROVED.
-   - `Optional.of(ValidatedMerchantApiKey)` with `active = false` if key is revoked, account is suspended, or application is not approved.
+   - `Optional.empty()` if hash does not exist (including a rotated key, since rotation replaces its hash).
+   - `Optional.of(ValidatedMerchantApiKey)` with `active = true` if key is unrevoked, user is ACTIVE, and merchant is APPROVED. The result carries the verified Keycloak subject used for order ownership.
+   - An inactive result that distinguishes a revoked key (`401`) from an ineligible merchant account (`403`). The subject is not exposed for inactive keys.
+
+The public header is `X-API-Key`. It is accepted only by `GET /api/v1/merchant/orders` and `POST /api/v1/merchant/orders`. Key management continues to require the logged-in merchant's bearer JWT. API keys and client-supplied role or merchant headers grant no other route access. See [merchant-orders.md](merchant-orders.md#9-local-postman-testing) for local Postman instructions.
 
 ---
 
