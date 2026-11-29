@@ -12,24 +12,26 @@ Issue: #23. Related: #17 (Merchant Registration), #27 (Merchant Approval), #62 (
 |---|---|
 | Role | `MERCHANT` only (`@PreAuthorize("hasRole('MERCHANT')")`) |
 | Approval | Requires `APPROVED` merchant application and `ACTIVE` account status verified via Identity (S1) |
-| Auth | `Authorization: Bearer <Keycloak access token>` |
+| Auth | Either `Authorization: Bearer <Keycloak access token>` or `X-API-Key: <merchant API key>` |
 | Content type | `application/json` |
 | Idempotency | Determined by `externalOrderRef` (scoped per merchant) |
 | Order owner | Strictly resolved from the token `sub` claim. Client cannot forge or override `merchantId`. |
 
-The gateway routes `/api/v1/merchant/orders/**` to S2 and restricts `/api/v1/merchant/**` to `ROLE_MERCHANT`. S2 enforces local role checks and actively verifies merchant approval with S1.
+The gateway routes `/api/v1/merchant/orders/**` to S2 and restricts `/api/v1/merchant/**` to `ROLE_MERCHANT`. API-key authentication is accepted only on `GET /api/v1/merchant/orders` and `POST /api/v1/merchant/orders`; detail, summary, billing, webhook, key-management, dispatcher, courier and other routes continue to use their existing JWT authorization. S1 validates keys over its service-authenticated Identity gRPC contract. S2 independently validates the key and derives order ownership from the validated Keycloak subject. Client-supplied merchant IDs and role headers are never used.
 
 ### 1.2 Get Order by ID
 
 `GET /api/v1/merchant/orders/{id}`
 
-`id` is the order UUID, not the tracking reference or external order reference. No request body is required. Success returns `200 OK` with one `MerchantOrderResponse` object (Section 3.3), using `application/json`.
+`id` is the order UUID, not the tracking reference or external order reference. No request body is required. Success returns `200 OK` with one `MerchantOrderResponse` object (Section 3.3), using `application/json`. This detail route requires `Authorization: Bearer <Keycloak access token>`; API keys are not accepted here.
 
-Requests are strictly scoped to the authenticated merchant; an unknown order or another merchant's order ID returns `404 Not Found` with detail `Order not found.` to prevent resource enumeration. Both this endpoint and the list endpoint require the bearer token, merchant role, approval and active-account checks in Section 5.
+Requests are strictly scoped to the authenticated merchant; an unknown order or another merchant's order ID returns `404 Not Found` with detail `Order not found.` to prevent resource enumeration. The list endpoint accepts either a merchant JWT or API key. Both credentials must resolve to an active, approved merchant, and results are scoped to that identity.
 
 ### 1.3 List Merchant Orders
 
 `GET /api/v1/merchant/orders?limit={limit}`
+
+Authentication: either `Authorization: Bearer <Keycloak access token>` or `X-API-Key: <merchant API key>`; send one credential, not both.
 
 No request body is required. The only supported query parameter is integer `limit`, defaulting to 50. The controller clamps parsed values to 1 through 100: values below 1 become 1 and values above 100 become 100.
 
@@ -273,3 +275,30 @@ Frontend `merchantApi.test.ts`, `merchantOrderDetail.test.ts` and `useMerchantQu
 Successful cached data can remain available after a failed refresh, including an authorization failure. Cached data is not evidence of current backend authorization or freshness. #238 must handle refresh errors and cached-data presentation explicitly; the query layer does not automatically erase a previously successful snapshot on every error.
 
 Focused frontend tests use mocked authentication and transport adapters; they do not verify a deployed Keycloak-to-gateway-to-S2 workflow. Deployed end-to-end verification, final acceptance evidence and independent review remain outstanding. This documentation update does not claim additional test execution, deployed verification or issue completion.
+
+## 9. Local Postman Testing
+
+Use a local Zentro stack at `http://localhost:8080` and a key generated for a local approved merchant. Do not use production credentials. In Postman, create a local environment with `zentro_base_url` set to `http://localhost:8080` and `merchant_api_key` set to the one-time key shown by the local Merchant Portal. Keep the key in the Postman local environment and never export or share it.
+
+### List orders with an API key
+
+```http
+GET {{zentro_base_url}}/api/v1/merchant/orders?limit=20
+X-API-Key: {{merchant_api_key}}
+Accept: application/json
+```
+
+Leave Postman's Authorization tab set to **No Auth**. A valid local key returns `200 OK` and only that merchant's orders.
+
+### Create an order with an API key
+
+```http
+POST {{zentro_base_url}}/api/v1/merchant/orders
+X-API-Key: {{merchant_api_key}}
+Content-Type: application/json
+Accept: application/json
+```
+
+Use the JSON request body from Section 2. A new order returns `201 Created`; an idempotent replay returns `200 OK`. The authenticated key determines `merchantId`.
+
+For JWT compatibility, repeat either supported request with **No Auth** disabled and `Authorization: Bearer <local merchant access token>`, omitting `X-API-Key`. Do not send both headers. An invalid or revoked local key returns `401`; a valid key for an inactive or unapproved account returns `403`. API keys do not authenticate detail or API-key management routes.

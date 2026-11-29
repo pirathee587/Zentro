@@ -194,7 +194,7 @@ class MerchantOrderIntegrationTest {
   @DisplayName("Unapproved merchant is rejected with 403 Forbidden")
   void unapprovedMerchantRejected() throws Exception {
     doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "Merchant application is not approved."))
-        .when(identityClient).requireApprovedMerchant(any());
+        .when(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
 
     mvc.perform(post(URL).with(merchant("unapproved-merchant"))
             .contentType(MediaType.APPLICATION_JSON).content(BODY))

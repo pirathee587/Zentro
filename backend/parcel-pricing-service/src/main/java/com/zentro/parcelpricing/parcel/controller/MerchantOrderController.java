@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,10 +47,10 @@ public class MerchantOrderController {
 
   @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<MerchantOrderResponse> create(
-      @AuthenticationPrincipal Jwt jwt,
+      Authentication authentication,
       @Valid @RequestBody CreateMerchantOrderRequest request) {
-    String merchantId = getMerchantSubject(jwt);
-    identityMerchantClient.requireApprovedMerchant(jwt.getTokenValue());
+    String merchantId = getMerchantSubject(authentication);
+    identityMerchantClient.requireApprovedMerchantAuthentication(authentication);
 
     OrderResult result = orderService.createOrder(merchantId, request);
     MerchantOrderResponse body = result.order();
@@ -63,10 +63,10 @@ public class MerchantOrderController {
 
   @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<MerchantOrderResponse> getById(
-      @AuthenticationPrincipal Jwt jwt,
+      Authentication authentication,
       @PathVariable("id") UUID id) {
-    String merchantId = getMerchantSubject(jwt);
-    identityMerchantClient.requireApprovedMerchant(jwt.getTokenValue());
+    String merchantId = getMerchantSubject(authentication);
+    identityMerchantClient.requireApprovedMerchantAuthentication(authentication);
 
     return orderService.findById(id, merchantId)
         .map(ResponseEntity::ok)
@@ -75,27 +75,27 @@ public class MerchantOrderController {
 
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public List<MerchantOrderResponse> list(
-      @AuthenticationPrincipal Jwt jwt,
+      Authentication authentication,
       @RequestParam(name = "limit", defaultValue = "50") int limit) {
-    String merchantId = getMerchantSubject(jwt);
-    identityMerchantClient.requireApprovedMerchant(jwt.getTokenValue());
+    String merchantId = getMerchantSubject(authentication);
+    identityMerchantClient.requireApprovedMerchantAuthentication(authentication);
 
     int clampedLimit = Math.min(Math.max(limit, 1), 100);
     return orderService.listByMerchant(merchantId, clampedLimit);
   }
 
   @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
-  public MerchantOrderService.OrderSummary summary(@AuthenticationPrincipal Jwt jwt) {
-    String merchantId = getMerchantSubject(jwt);
-    identityMerchantClient.requireApprovedMerchant(jwt.getTokenValue());
+  public MerchantOrderService.OrderSummary summary(Authentication authentication) {
+    String merchantId = getMerchantSubject(authentication);
+    identityMerchantClient.requireApprovedMerchantAuthentication(authentication);
     return orderService.summary(merchantId);
   }
 
   @GetMapping(value = "/billing", produces = MediaType.APPLICATION_JSON_VALUE)
-  public MerchantOrderService.BillingSummary billing(@AuthenticationPrincipal Jwt jwt,
+  public MerchantOrderService.BillingSummary billing(Authentication authentication,
       @RequestParam(name = "month") String month) {
-    String merchantId = getMerchantSubject(jwt);
-    identityMerchantClient.requireApprovedMerchant(jwt.getTokenValue());
+    String merchantId = getMerchantSubject(authentication);
+    identityMerchantClient.requireApprovedMerchantAuthentication(authentication);
     try {
       return orderService.billingSummary(merchantId, YearMonth.parse(month));
     } catch (DateTimeParseException ex) {
@@ -103,8 +103,11 @@ public class MerchantOrderController {
     }
   }
 
-  private static String getMerchantSubject(Jwt jwt) {
-    String subject = jwt == null ? null : jwt.getSubject();
+  private static String getMerchantSubject(Authentication authentication) {
+    String subject = authentication != null && authentication.getPrincipal() instanceof Jwt jwt
+        ? jwt.getSubject()
+        : authentication != null && authentication.getPrincipal() instanceof IdentityMerchantClient.MerchantApiKeyPrincipal key
+            ? key.keycloakSubject() : null;
     if (subject == null || subject.isBlank()) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The access token has no subject.");
     }

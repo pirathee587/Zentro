@@ -11,6 +11,7 @@ service IdentityPartnerService {
   rpc GetCourierById(GetCourierByIdRequest) returns (CourierDetails);
   rpc GetCourierByUserSubject(GetCourierByUserSubjectRequest) returns (CourierDetails);
   rpc VerifyMerchantAccount(VerifyMerchantAccountRequest) returns (MerchantVerificationResponse);
+  rpc ValidateMerchantApiKey(ValidateMerchantApiKeyRequest) returns (ValidateMerchantApiKeyResponse);
 }
 message NotificationRecipientsRequest { bool dispatchers = 1; string courier_profile_id = 2; }
 message NotificationRecipientsResponse { repeated string subjects = 1; }
@@ -61,4 +62,12 @@ message MerchantVerificationResponse {
   string account_status = 3;
   string merchant_status = 4;
   bool approved = 5;
+}
+
+message ValidateMerchantApiKeyRequest { string secret = 1; }
+message ValidateMerchantApiKeyResponse {
+  string keycloak_subject = 1;
+  bool active = 2;
+  bool revoked = 3;
+  bool merchant_eligible = 4;
 }

@@ -104,6 +104,43 @@ class GrpcSecurityInterceptorTest {
     verify(call).close(argThat(status -> status.getCode() == Status.Code.PERMISSION_DENIED), any());
   }
 
+  @Test void merchantApiKeyValidationIsRestrictedToGatewayAndParcelServiceAccounts() {
+    for (String clientId : List.of("zentro-gateway-service", "zentro-parcel-service")) {
+      var call = call(); var next = next(); var headers = new Metadata();
+      var original = call.getMethodDescriptor();
+      when(call.getMethodDescriptor()).thenReturn(original.toBuilder()
+          .setFullMethodName("zentro.identity.v1.IdentityPartnerService/ValidateMerchantApiKey").build());
+      headers.put(GrpcSecurityInterceptor.AUTHORIZATION_METADATA_KEY, "Bearer synthetic-jwt");
+      JwtDecoder decoder = mock(JwtDecoder.class);
+      when(decoder.decode("synthetic-jwt")).thenReturn(Jwt.withTokenValue("synthetic-jwt").header("alg", "synthetic")
+          .subject("synthetic-service").claim("azp", clientId)
+          .claim("realm_access", Map.of("roles", List.of("SERVICE"))).build());
+
+      new GrpcSecurityInterceptor("", decoder).interceptCall(call, headers, next);
+
+      verify(next).startCall(any(), any());
+      verify(call, never()).close(any(), any());
+    }
+
+    for (String clientId : List.of("zentro-notification-service", "zentro-parcel-service")) {
+      var call = call(); var next = next(); var headers = new Metadata();
+      var original = call.getMethodDescriptor();
+      when(call.getMethodDescriptor()).thenReturn(original.toBuilder()
+          .setFullMethodName("zentro.identity.v1.IdentityPartnerService/ValidateMerchantApiKey").build());
+      headers.put(GrpcSecurityInterceptor.AUTHORIZATION_METADATA_KEY, "Bearer synthetic-jwt");
+      JwtDecoder decoder = mock(JwtDecoder.class);
+      String role = clientId.equals("zentro-parcel-service") ? "DISPATCHER" : "SERVICE";
+      when(decoder.decode("synthetic-jwt")).thenReturn(Jwt.withTokenValue("synthetic-jwt").header("alg", "synthetic")
+          .subject("synthetic-caller").claim("azp", clientId)
+          .claim("realm_access", Map.of("roles", List.of(role))).build());
+
+      new GrpcSecurityInterceptor("", decoder).interceptCall(call, headers, next);
+
+      verify(next, never()).startCall(any(), any());
+      verify(call).close(argThat(status -> status.getCode() == Status.Code.PERMISSION_DENIED), any());
+    }
+  }
+
   @Test void notificationDirectoryRequiresS5ServiceIdentityAndServiceRole() {
     for(String client:List.of("zentro-notification-service","zentro-tracking-service")) {
       for(String role:List.of("SERVICE","DISPATCHER","CUSTOMER")) {

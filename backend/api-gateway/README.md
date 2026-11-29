@@ -1,6 +1,6 @@
 # Zentro API Gateway
 
-Reactive Spring Cloud Gateway for browser and merchant API traffic. The gateway validates Keycloak access tokens, applies the edge role policy, adds correlation IDs, rate limits by client IP, and routes requests to S1–S5. It has no database. Internal service calls, Kafka, and gRPC traffic do not pass through it.
+Reactive Spring Cloud Gateway for browser and merchant API traffic. The gateway validates Keycloak access tokens, applies the edge role policy, adds correlation IDs, rate limits by client IP, and routes requests to S1–S5. It has no database. Business-service gRPC traffic does not pass through it; the Gateway makes one scoped Identity gRPC call to validate an API key for the two merchant order collection routes.
 
 ```text
 Browser / merchant client -> Gateway :8080 -> S1 identity | S2 parcel | S3 dispatch | S4 tracking | S5 notification
@@ -21,6 +21,7 @@ Role claims come from `realm_access.roles`; only `CUSTOMER`, `MERCHANT`, `COURIE
 | `/api/v1/dispatch/**`, `/api/v1/reports/**` | DISPATCHER | S3/S4 |
 | `/api/v1/courier/**` | COURIER | S3 |
 | `/api/v1/courier/profile/**` | COURIER | S1 (more specific identity route) |
+| `GET /api/v1/merchant/orders`, `POST /api/v1/merchant/orders` | MERCHANT JWT or `X-API-Key` validated by S1 | S2 |
 | `/api/v1/merchant/**` | MERCHANT | S2 orders; S5 webhooks |
 | `POST /api/v1/parcels` | CUSTOMER | S2 |
 | `POST /api/v1/parcels/estimate[(-fee)]` | CUSTOMER, DISPATCHER | S2 |
@@ -50,6 +51,10 @@ Copy `.env.example` to `.env` and set values for your environment. `.env` is ign
 | `JWT_AUDIENCE` | `zentro-api` | Required JWT audience |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Explicit browser origins |
 | `S1_URI` … `S5_URI` | localhost ports 8081–8085 | Upstream service URLs |
+| `IDENTITY_GRPC_HOST`, `IDENTITY_GRPC_PORT` | Identity service, port `9081` | Gateway's scoped API-key validation RPC |
+| `SERVICE_TOKEN_URI` | Local Keycloak token endpoint | Issues the Gateway SERVICE token |
+| `SERVICE_CLIENT_ID` | `zentro-gateway-service` | Least-privilege Identity RPC caller |
+| `SERVICE_CLIENT_SECRET` | Empty | Secret provisioned outside source from `infra/keycloak/service-clients.json` |
 | `JWT_JWKS_URI` | issuer discovery | Optional explicit Keycloak JWKS URL; issuer and token timestamps are still validated |
 | `GATEWAY_CONNECT_TIMEOUT_MS` | `1000` | Upstream connection timeout in milliseconds |
 | `GATEWAY_RESPONSE_TIMEOUT` | `30s` | Default upstream response timeout |
@@ -64,7 +69,7 @@ From the repository root, run `mvn -f backend/api-gateway/pom.xml spring-boot:ru
 
 ## Run in Docker
 
-Build from the `backend` directory with `docker build -f api-gateway/Dockerfile -t zentro-api-gateway .`. Run the image with environment variables for Keycloak, CORS, and S1–S5 service URLs. The container uses Java 21 and a non-root user.
+Build from the `backend` directory with `docker build -f api-gateway/Dockerfile -t zentro-api-gateway .`. Run the image with environment variables for Keycloak, CORS, S1–S5 URLs, Identity gRPC and the Gateway SERVICE client. Provision `zentro-gateway-service` with the Keycloak service-client tool; keep its secret in the runtime secret store. The container uses Java 21 and a non-root user.
 
 Rate limiting uses in-memory Bucket4j buckets with idle expiry and a size cap. It is local to each gateway instance; use Redis-backed rate limiting for production deployments with multiple replicas.
 

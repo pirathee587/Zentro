@@ -4,6 +4,11 @@
   "serviceRole": "SERVICE",
   "clients": [
     {
+      "clientId": "zentro-gateway-service",
+      "secretEnv": "ZENTRO_GATEWAY_SERVICE_CLIENT_SECRET",
+      "description": "API Gateway validates Merchant API keys through S1's scoped RPC."
+    },
+    {
       "clientId": "zentro-parcel-service",
       "secretEnv": "ZENTRO_PARCEL_SERVICE_CLIENT_SECRET",
       "description": "S2 calls S1 merchant verification RPCs."

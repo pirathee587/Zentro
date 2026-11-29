@@ -8,6 +8,7 @@ import io.grpc.ServerCallHandler;
 import io.grpc.ServerInterceptor;
 import io.grpc.Status;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -92,6 +93,12 @@ public class GrpcSecurityInterceptor implements ServerInterceptor {
   }
 
   private boolean isAuthorizedInternalRole(Jwt jwt, String method) {
+    if ("ValidateMerchantApiKey".equals(method)) {
+      Object access = jwt.getClaim("realm_access");
+      return access instanceof Map<?, ?> claims && claims.get("roles") instanceof Collection<?> roles
+          && roles.contains("SERVICE")
+          && List.of("zentro-gateway-service", "zentro-parcel-service").contains(jwt.getClaimAsString("azp"));
+    }
     if ("ResolveNotificationRecipients".equals(method)) {
       Object access = jwt.getClaim("realm_access");
       return access instanceof Map<?, ?> claims && claims.get("roles") instanceof Collection<?> roles
@@ -113,6 +120,8 @@ public class GrpcSecurityInterceptor implements ServerInterceptor {
   private static boolean serviceClientMayCall(String clientId, String method) {
     if (clientId == null || method == null) return false;
     return switch (method) {
+      case "ValidateMerchantApiKey" ->
+          "zentro-gateway-service".equals(clientId) || "zentro-parcel-service".equals(clientId);
       case "GetCourierProfile", "ListCouriers", "GetCourierById", "GetCourierByUserSubject" ->
           "zentro-dispatch-service".equals(clientId);
       case "GetMerchantStatus" -> "zentro-parcel-service".equals(clientId);
@@ -124,12 +133,13 @@ public class GrpcSecurityInterceptor implements ServerInterceptor {
 
   private static boolean internalServiceMayCall(String service, String method) {
     return switch (service) {
+      case "zentro-api-gateway", "api-gateway" -> "ValidateMerchantApiKey".equals(method);
       case "zentro-dispatch-service", "dispatch-courier-service" -> switch (method) {
         case "GetCourierProfile", "ListCouriers", "GetCourierById", "GetCourierByUserSubject" -> true;
         default -> false;
       };
       case "zentro-parcel-service", "parcel-pricing-service" -> switch (method) {
-        case "GetMerchantStatus", "VerifyMerchantAccount" -> true;
+        case "GetMerchantStatus", "VerifyMerchantAccount", "ValidateMerchantApiKey" -> true;
         default -> false;
       };
       case "zentro-notification-service", "notification-integration-service" ->

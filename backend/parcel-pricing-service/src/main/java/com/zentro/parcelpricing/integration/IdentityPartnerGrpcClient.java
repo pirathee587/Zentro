@@ -2,6 +2,8 @@ package com.zentro.parcelpricing.integration;
 
 import com.zentro.contracts.identity.v1.IdentityPartnerServiceGrpc;
 import com.zentro.contracts.identity.v1.MerchantVerificationResponse;
+import com.zentro.contracts.identity.v1.ValidateMerchantApiKeyRequest;
+import com.zentro.contracts.identity.v1.ValidateMerchantApiKeyResponse;
 import com.zentro.contracts.identity.v1.VerifyMerchantAccountRequest;
 import com.zentro.security.grpc.BearerServiceGrpcClientInterceptor;
 import com.zentro.security.grpc.GrpcServiceTokenProvider;
@@ -76,6 +78,24 @@ public class IdentityPartnerGrpcClient {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid merchant verification request", error);
       }
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Identity service unavailable", error);
+    }
+  }
+
+  public ValidateMerchantApiKeyResponse validateMerchantApiKey(String secret) {
+    if (secret == null || secret.isBlank()) {
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Merchant API key is invalid.");
+    }
+    try {
+      return stub.withDeadlineAfter(4, TimeUnit.SECONDS)
+          .validateMerchantApiKey(ValidateMerchantApiKeyRequest.newBuilder().setSecret(secret).build());
+    } catch (StatusRuntimeException error) {
+      Status.Code code = error.getStatus().getCode();
+      if (code == Status.Code.NOT_FOUND || code == Status.Code.INVALID_ARGUMENT) {
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Merchant API key is invalid.");
+      }
+      if (code == Status.Code.UNAUTHENTICATED) tokens.invalidate();
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+          "Identity API-key validation is unavailable.", error);
     }
   }
 

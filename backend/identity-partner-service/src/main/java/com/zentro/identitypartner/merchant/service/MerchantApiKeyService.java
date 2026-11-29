@@ -129,8 +129,10 @@ public class MerchantApiKeyService {
     }
     String hash = sha256(rawSecret);
     List<ValidatedMerchantApiKey> matches = jdbc.query("""
-        SELECT k.id, k.app_user_id, k.key_prefix,
-               (k.revoked_at IS NULL AND u.account_status = 'ACTIVE' AND m.status = 'APPROVED') AS is_active
+        SELECT k.id, k.app_user_id, u.keycloak_subject, k.key_prefix,
+                (k.revoked_at IS NULL AND u.account_status = 'ACTIVE' AND m.status = 'APPROVED') AS is_active,
+                (k.revoked_at IS NOT NULL) AS is_revoked,
+                (u.account_status = 'ACTIVE' AND m.status = 'APPROVED') AS merchant_eligible
           FROM identity.merchant_api_key k
           JOIN identity.app_user u ON u.id = k.app_user_id
           JOIN identity.merchant_application m ON m.app_user_id = u.id
@@ -138,8 +140,11 @@ public class MerchantApiKeyService {
         """, (rs, row) -> new ValidatedMerchantApiKey(
             rs.getObject("id", UUID.class),
             rs.getObject("app_user_id", UUID.class),
+            rs.getString("keycloak_subject"),
             rs.getString("key_prefix"),
-            rs.getBoolean("is_active")
+            rs.getBoolean("is_active"),
+            rs.getBoolean("is_revoked"),
+            rs.getBoolean("merchant_eligible")
         ), hash);
     return matches.isEmpty() ? Optional.empty() : Optional.of(matches.getFirst());
   }

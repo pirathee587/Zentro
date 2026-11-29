@@ -39,6 +39,31 @@ public class IdentityMerchantClient {
     }
   }
 
+  public void requireApprovedMerchantAuthentication(Authentication authentication) {
+    String subject = resolveSubject(authentication);
+    MerchantVerificationResponse response = grpcClient.verifyMerchantAccount(subject);
+    if (response == null || !response.getApproved()) {
+      log.debug("Merchant approval check failed: accountStatus={}, merchantStatus={}",
+          response != null ? response.getAccountStatus() : "null",
+          response != null ? response.getMerchantStatus() : "null");
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Approved merchant account is required");
+    }
+  }
+
+  private static String resolveSubject(Authentication authentication) {
+    if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt
+        && jwt.getSubject() != null && !jwt.getSubject().isBlank()) {
+      return jwt.getSubject();
+    }
+    if (authentication != null && authentication.getPrincipal() instanceof MerchantApiKeyPrincipal keyPrincipal
+        && keyPrincipal.keycloakSubject() != null && !keyPrincipal.keycloakSubject().isBlank()) {
+      return keyPrincipal.keycloakSubject();
+    }
+    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Merchant authentication is invalid.");
+  }
+
+  public record MerchantApiKeyPrincipal(String keycloakSubject) {}
+
   private static String resolveSubject(String bearerToken) {
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
     if (auth != null && auth.getPrincipal() instanceof Jwt jwt) {

@@ -99,7 +99,7 @@ class MerchantOrderControllerTest {
         .andExpect(jsonPath("$.createdAt").exists())
         .andExpect(jsonPath("$.recipient.name").value("Nimal Perera"));
 
-    verify(identityClient).requireApprovedMerchant(any());
+    verify(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
   }
 
   @Test
@@ -114,7 +114,7 @@ class MerchantOrderControllerTest {
         .andExpect(jsonPath("$.trackingRef").value("ZT-ABCDEFGH12"))
         .andExpect(jsonPath("$.externalOrderRef").value("ORD-2026-11-001"));
 
-    verify(identityClient).requireApprovedMerchant(any());
+    verify(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
   }
 
   @Test
@@ -133,7 +133,7 @@ class MerchantOrderControllerTest {
   @DisplayName("Unapproved merchant receives 403 Forbidden")
   void unapprovedMerchantReturns403() throws Exception {
     doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "Merchant application is not approved."))
-        .when(identityClient).requireApprovedMerchant(any());
+        .when(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
 
     mvc.perform(post(URL).with(merchant("unapproved-merchant")).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
         .andExpect(status().isForbidden())
@@ -147,7 +147,7 @@ class MerchantOrderControllerTest {
   @DisplayName("Inactive merchant account receives 403 Forbidden")
   void inactiveMerchantAccountReturns403() throws Exception {
     doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "Merchant user account is not active."))
-        .when(identityClient).requireApprovedMerchant(any());
+        .when(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
 
     mvc.perform(post(URL).with(merchant("inactive-merchant")).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
         .andExpect(status().isForbidden())
@@ -183,7 +183,7 @@ class MerchantOrderControllerTest {
   @DisplayName("Identity verification service outage returns 503 Service Unavailable")
   void identityServiceOutageReturns503() throws Exception {
     doThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Identity verification service is unavailable."))
-        .when(identityClient).requireApprovedMerchant(any());
+        .when(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
 
     mvc.perform(post(URL).with(merchant("merchant-123")).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
         .andExpect(status().isServiceUnavailable());
@@ -287,7 +287,7 @@ class MerchantOrderControllerTest {
         .andExpect(jsonPath("$.externalOrderRef").value("ORD-2026-11-001"))
         .andExpect(jsonPath("$.merchantId").value("merchant-123"));
 
-    verify(identityClient).requireApprovedMerchant(any());
+    verify(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
   }
 
   @Test
@@ -299,7 +299,7 @@ class MerchantOrderControllerTest {
     mvc.perform(get(URL + "/" + orderId).with(merchant("merchant-attacker")))
         .andExpect(status().isNotFound());
 
-    verify(identityClient).requireApprovedMerchant(any());
+    verify(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
   }
 
   @Test
@@ -312,7 +312,7 @@ class MerchantOrderControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].externalOrderRef").value("ORD-2026-11-001"));
 
-    verify(identityClient).requireApprovedMerchant(any());
+    verify(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
   }
 
   @Test
@@ -328,7 +328,7 @@ class MerchantOrderControllerTest {
         .andExpect(jsonPath("$.failedOrders").value(1))
         .andExpect(jsonPath("$.statusCounts.CREATED").value(3));
 
-    verify(identityClient).requireApprovedMerchant(any());
+    verify(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
     verify(orderService).summary("merchant-123");
   }
 
@@ -347,7 +347,7 @@ class MerchantOrderControllerTest {
         .andExpect(jsonPath("$.currency").value("LKR"))
         .andExpect(jsonPath("$.orders[0].merchantId").value("merchant-123"));
 
-    verify(identityClient).requireApprovedMerchant(any());
+    verify(identityClient).requireApprovedMerchantAuthentication(any(org.springframework.security.core.Authentication.class));
     mvc.perform(get(URL + "/billing").with(merchant("merchant-123")).param("month", "2026-13"))
         .andExpect(status().isBadRequest());
   }

@@ -299,7 +299,8 @@ class MerchantApiKeyServiceTest {
   void validateKeyReturnsActiveForValidSecret() {
     String secret = "zn_live_abcdefghijklmnopqrstuvwxyz0123456789";
     UUID keyId = UUID.randomUUID();
-    ValidatedMerchantApiKey expected = new ValidatedMerchantApiKey(keyId, userId, "zn_live_abcdefgh", true);
+    ValidatedMerchantApiKey expected = new ValidatedMerchantApiKey(
+        keyId, userId, "keycloak-merchant-1", "zn_live_abcdefgh", true, false, true);
 
     when(jdbc.query(anyString(), any(RowMapper.class), anyString())).thenReturn(List.of(expected));
 
@@ -309,6 +310,8 @@ class MerchantApiKeyServiceTest {
     assertThat(result.get().active()).isTrue();
     assertThat(result.get().prefix()).isEqualTo("zn_live_abcdefgh");
     assertThat(result.get().appUserId()).isEqualTo(userId);
+    assertThat(result.get().keycloakSubject()).isEqualTo("keycloak-merchant-1");
+    assertThat(result.get().merchantEligible()).isTrue();
   }
 
   @Test
@@ -316,7 +319,8 @@ class MerchantApiKeyServiceTest {
   void validateKeyReturnsInactiveForRevokedKey() {
     String secret = "zn_live_abcdefghijklmnopqrstuvwxyz0123456789";
     UUID keyId = UUID.randomUUID();
-    ValidatedMerchantApiKey expected = new ValidatedMerchantApiKey(keyId, userId, "zn_live_abcdefgh", false);
+    ValidatedMerchantApiKey expected = new ValidatedMerchantApiKey(
+        keyId, userId, "keycloak-merchant-1", "zn_live_abcdefgh", false, true, true);
 
     when(jdbc.query(anyString(), any(RowMapper.class), anyString())).thenReturn(List.of(expected));
 
@@ -324,6 +328,7 @@ class MerchantApiKeyServiceTest {
 
     assertThat(result).isPresent();
     assertThat(result.get().active()).isFalse();
+    assertThat(result.get().revoked()).isTrue();
   }
 
   @Test

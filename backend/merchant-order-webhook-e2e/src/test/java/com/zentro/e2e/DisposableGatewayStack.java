@@ -60,6 +60,7 @@ abstract class DisposableGatewayStack {
   protected static final String ADMIN_USER = "e2e-admin";
   protected static final String ADMIN_PASSWORD = "e2e-admin-" + UUID.randomUUID();
   protected static final String PARCEL_SERVICE_SECRET = "e2e-parcel-" + UUID.randomUUID() + UUID.randomUUID();
+  protected static final String GATEWAY_SERVICE_SECRET = "e2e-gateway-" + UUID.randomUUID() + UUID.randomUUID();
   protected static final String DISPATCH_SERVICE_SECRET = "e2e-dispatch-" + UUID.randomUUID() + UUID.randomUUID();
   protected static final String TRACKING_SERVICE_SECRET = "e2e-tracking-" + UUID.randomUUID() + UUID.randomUUID();
   protected static final String NOTIFICATION_SERVICE_SECRET = "e2e-notification-" + UUID.randomUUID() + UUID.randomUUID();
@@ -148,7 +149,6 @@ abstract class DisposableGatewayStack {
     issuer = keycloak() + "/realms/" + REALM;
     createTestClient();
     provisionProductionServiceClients();
-    if (!KAFKA_STATUS) provisionProductionServiceClients(); // Existing fixtures retain their provisioning check.
     startJwksSnapshotServer();
     dispatcherToken = tokenForClient(DISPATCHER_CLIENT, DISPATCHER_SECRET);
     customerToken = tokenForClient(CUSTOMER_CLIENT, CUSTOMER_SECRET);
@@ -254,10 +254,13 @@ abstract class DisposableGatewayStack {
           "JWT_ISSUER_URI", base, "JWT_JWKS_URI", jwksUri(), "JWT_AUDIENCE", "zentro-api",
           "KAFKA_BOOTSTRAP_SERVERS", KAFKA.getBootstrapServers(), "KAFKA_CONSUMER_ENABLED", "true"));
     }
-    gateway = launch("api-gateway", fixturePort(18080), Map.of(
-        "GATEWAY_PORT", Integer.toString(fixturePort(18080)), "S1_URI", fixtureUrl(18081), "S2_URI", fixtureUrl(18082),
-        "S5_URI", fixtureUrl(18085), "JWT_ISSUER_URI", base,
-        "JWT_JWKS_URI", jwksUri(), "JWT_AUDIENCE", "zentro-api"));
+    gateway = launch("api-gateway", fixturePort(18080), Map.ofEntries(
+        Map.entry("GATEWAY_PORT", Integer.toString(fixturePort(18080))), Map.entry("S1_URI", fixtureUrl(18081)), Map.entry("S2_URI", fixtureUrl(18082)),
+        Map.entry("S5_URI", fixtureUrl(18085)), Map.entry("JWT_ISSUER_URI", base),
+        Map.entry("JWT_JWKS_URI", jwksUri()), Map.entry("JWT_AUDIENCE", "zentro-api"),
+        Map.entry("IDENTITY_GRPC_HOST", "127.0.0.1"), Map.entry("IDENTITY_GRPC_PORT", Integer.toString(fixtureGrpcPort(9081))),
+        Map.entry("SERVICE_TOKEN_URI", issuer + "/protocol/openid-connect/token"),
+        Map.entry("SERVICE_CLIENT_ID", "zentro-gateway-service"), Map.entry("SERVICE_CLIENT_SECRET", GATEWAY_SERVICE_SECRET)));
   }
 
   protected static void restartParcel() throws Exception {
@@ -273,6 +276,7 @@ abstract class DisposableGatewayStack {
     provisioner.environment().put("KC_ADMIN_USERNAME", ADMIN_USER);
     provisioner.environment().put("KC_ADMIN_PASSWORD", ADMIN_PASSWORD);
     provisioner.environment().put("ZENTRO_PARCEL_SERVICE_CLIENT_SECRET", PARCEL_SERVICE_SECRET);
+    provisioner.environment().put("ZENTRO_GATEWAY_SERVICE_CLIENT_SECRET", GATEWAY_SERVICE_SECRET);
     provisioner.environment().put("ZENTRO_DISPATCH_SERVICE_CLIENT_SECRET", DISPATCH_SERVICE_SECRET);
     provisioner.environment().put("ZENTRO_TRACKING_SERVICE_CLIENT_SECRET", TRACKING_SERVICE_SECRET);
     provisioner.environment().put("ZENTRO_NOTIFICATION_SERVICE_CLIENT_SECRET", NOTIFICATION_SERVICE_SECRET);
@@ -381,6 +385,15 @@ abstract class DisposableGatewayStack {
 
   protected static HttpResponse<String> call(String method, String path, String token, String body) throws Exception {
     return sendRaw(method, fixtureUrl(18080) + path, token, body);
+  }
+
+  protected static HttpResponse<String> callWithApiKey(String method, String path, String apiKey, String body) throws Exception {
+    HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(fixtureUrl(18080) + path))
+        .timeout(Duration.ofSeconds(30))
+        .header("Content-Type", "application/json")
+        .header("X-API-Key", apiKey);
+    builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+    return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
   }
 
   protected static String orderBody() {
