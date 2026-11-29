@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 work="$(mktemp -d)"
-trap 'rm -f -- "$work"/*.json; rmdir -- "$work"' EXIT
+trap 'rm -rf -- "$work"' EXIT
 yq -o=json '.' .github/workflows/production.yml > "$work/production.json"
 yq -o=json '.' .github/workflows/image-security.yml > "$work/image-security.json"
 
@@ -90,7 +90,84 @@ for name, context in scenarios.items():
 check("pull request scans do not upload production-images",
       not evaluate(upload["if"], {"github.event_name": "pull_request"}))
 
+# Stable Kafka: releases reuse the pinned, approved image; pull requests still build kafka.Dockerfile.
+build_step = next(step for step in scan["jobs"]["scan"]["steps"] if step.get("name") == "Build production images")
+from_dockerfile = build_step.get("env", {}).get("KAFKA_FROM_DOCKERFILE", "")
+check("Kafka source is chosen by an explicit step condition", from_dockerfile.startswith("${{"))
+for name, context in scenarios.items():
+    check(f"{name}: Kafka is the pinned image, not a rebuild",
+          not evaluate(from_dockerfile, {"github.event_name": context["github.event_name"]}))
+check("pull requests build and test kafka.Dockerfile", evaluate(from_dockerfile, {"github.event_name": "pull_request"}))
+pinned_branch, _, built_branch = save_script.partition('bash "$directory/use-pinned-kafka.sh" "$registry" "$tag" release-scans')
+check("pinned Kafka is used exactly when not building from the Dockerfile",
+      pinned_branch.rstrip().endswith('if [[ "$service" == kafka && "$KAFKA_FROM_DOCKERFILE" != true ]]; then')
+      and built_branch.lstrip().startswith("else") and "docker buildx build" in re.split(r"\n\s*fi\n", built_branch, maxsplit=1)[0])
+check("pinned Kafka still runs the infrastructure image test and the vulnerability scan",
+      save_script.index("use-pinned-kafka.sh") < save_script.index('test-infrastructure-image.sh" "$service" "$tag"')
+      and "--severity HIGH,CRITICAL --exit-code 1" in save_script)
+check("scan verifies the pinned image against the registry's manifest bytes",
+      'cp "release-scans/$service.manifest.json" release-scans/scanned-manifest.tmp' in save_script
+      and '.Metadata.ImageID == $config' in save_script)
+publish_script = next(step["run"] for step in publish_steps if step.get("name") == "Publish digest manifest")
+kafka_publish, _, other_publish = publish_script.partition('if [[ "$service" == kafka ]]; then')[2].partition("else")
+check("publish carbon-copies the pinned Kafka manifest instead of pushing a re-encoded image",
+      "docker buildx imagetools create --prefer-index=false" in kafka_publish and "docker push" not in kafka_publish
+      and '."zentro.pinned" == true' in kafka_publish and "docker push" in re.split(r"\n\s*fi\n", other_publish, maxsplit=1)[0])
+check("publish still keeps existing commit tags and checks digest and scanned config",
+      "Keep an existing commit tag immutable" in publish_script
+      and '"$digest" == "$expected_manifest"' in publish_script and '"$remote_config" == "$scanned_config"' in publish_script)
+pin = open("infra/compose/production/candidates/kafka.image").read()
+check("candidates/kafka.image is one registry manifest digest",
+      re.fullmatch(r"ghcr\.io/pirathee587/zentro/kafka@sha256:[a-f0-9]{64}\n", pin) is not None)
+
 if failures:
     sys.exit(f"{len(failures)} release artifact check(s) failed")
 print("release artifact flow: all checks passed")
 PY
+
+# Behaviour of use-pinned-kafka.sh against a mocked docker (no registry access).
+mkdir -p "$work/kafka/candidates" "$work/kafka/bin" "$work/kafka/scans"
+cp infra/compose/production/use-pinned-kafka.sh "$work/kafka/"
+cat > "$work/kafka/bin/docker" <<'MOCK'
+#!/usr/bin/env bash
+set -e
+case "$1" in
+  buildx) [[ "$2 $3 $5" == "imagetools inspect --raw" ]]; cat "$MANIFEST" ;;
+  pull) [[ -z "${PULL_FAIL:-}" ]]; echo "pull $3" >> "$DOCKER_LOG" ;;
+  tag) echo "tag $2 $3" >> "$DOCKER_LOG" ;;
+  *) exit 1 ;;
+esac
+MOCK
+chmod 755 "$work/kafka/bin/docker"
+export PATH="$work/kafka/bin:$PATH" DOCKER_LOG="$work/kafka/docker.log" MANIFEST="$work/kafka/manifest"
+registry=ghcr.io/pirathee587/zentro tag=ghcr.io/pirathee587/zentro/kafka:0123456789abcdef0123456789abcdef01234567
+manifest() { jq -cn --arg type "$1" '{schemaVersion: 2, mediaType: $type,
+  config: {digest: "sha256:\("c" * 64)"}, layers: []}' > "$MANIFEST"; }
+pin_to() { printf '%s/kafka@sha256:%s\n' "${2:-$registry}" "$1" > "$work/kafka/candidates/kafka.image"; }
+hash_of() { sha256sum < "$MANIFEST" | cut -d' ' -f1; }
+run_pin() { rm -f "$DOCKER_LOG" "$work/kafka/scans"/*; bash "$work/kafka/use-pinned-kafka.sh" "$registry" "$tag" "$work/kafka/scans" >/dev/null 2>&1; }
+result() { if [[ $2 == "$3" ]]; then echo "PASS  $1"; else echo "FAIL  $1"; exit 1; fi; }
+
+manifest application/vnd.docker.distribution.manifest.v2+json; pin_to "$(hash_of)"
+run_pin && ok=yes || ok=no
+result "pinned Kafka is pulled by digest, tagged for the commit and recorded" "$ok $(tr '\n' ' ' < "$DOCKER_LOG" 2>/dev/null)" \
+  "yes pull $registry/kafka@sha256:$(hash_of) tag $registry/kafka@sha256:$(hash_of) $tag "
+result "build record carries the registry manifest digest" \
+  "$(jq -c . "$work/kafka/scans/kafka.build.json")" "{\"containerimage.digest\":\"sha256:$(hash_of)\",\"zentro.pinned\":true}"
+result "registry manifest bytes are kept for the scan check" "$(cmp -s "$MANIFEST" "$work/kafka/scans/kafka.manifest.json" && echo same)" same
+manifest application/vnd.oci.image.manifest.v1+json; pin_to "$(hash_of)"
+run_pin && ok=yes || ok=no; result "OCI image manifests are accepted" "$ok" yes
+
+manifest application/vnd.docker.distribution.manifest.v2+json; pin_to "$(hash_of)"; printf ' ' >> "$MANIFEST"
+run_pin && ok=yes || ok=no; result "manifest bytes not matching the pinned digest are rejected before pulling" "$ok $([[ -f $DOCKER_LOG ]] && echo pulled || echo not-pulled)" "no not-pulled"
+manifest application/vnd.oci.image.index.v1+json; pin_to "$(hash_of)"
+run_pin && ok=yes || ok=no; result "an image index (multi-platform or wrapped) is rejected" "$ok" no
+manifest application/vnd.docker.distribution.manifest.v2+json; pin_to "$(hash_of)" ghcr.io/someone-else/zentro
+run_pin && ok=yes || ok=no; result "a pin outside this repository's registry is rejected" "$ok" no
+printf 'ghcr.io/pirathee587/zentro/kafka:latest\n' > "$work/kafka/candidates/kafka.image"
+run_pin && ok=yes || ok=no; result "a mutable tag instead of a digest is rejected" "$ok" no
+pin_to "$(hash_of)"; export PULL_FAIL=1
+run_pin && ok=yes || ok=no; result "a failed pull stops the release" "$ok" no
+unset PULL_FAIL
+rm -rf -- "$work/kafka"
+echo "pinned Kafka helper: all checks passed"

@@ -126,7 +126,16 @@ jobs:
               digest="$(jq -er .digest <<< "$remote")"
             else
               grep -Eiq 'manifest unknown|not found' inspect.err || { cat inspect.err >&2; exit 1; }
-              digest="$(docker push "$tag" | tee /dev/stderr | awk '$2 == "digest:" {print $3}')"
+              if [[ "$service" == kafka ]]; then
+                # Releases always ship the pinned, already-approved Kafka manifest. Copy it byte for byte in the
+                # registry: pushing the loaded image may re-encode it, and the default index wrapper changes the
+                # digest. The commit tag then names exactly that digest, as the VM agent and Kafka guard require.
+                jq -e '."zentro.pinned" == true' "release-scans/$service.build.json" >/dev/null
+                docker buildx imagetools create --prefer-index=false --tag "$tag" "$repo@$expected_manifest"
+                digest="$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -er .digest)"
+              else
+                digest="$(docker push "$tag" | tee /dev/stderr | awk '$2 == "digest:" {print $3}')"
+              fi
             fi
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ && "$digest" == "$expected_manifest" ]]
             remote_config="$(docker buildx imagetools inspect "$repo@$digest" --raw | jq -er .config.digest)"
