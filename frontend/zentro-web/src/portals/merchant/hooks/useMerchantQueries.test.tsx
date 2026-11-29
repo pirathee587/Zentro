@@ -7,7 +7,7 @@ import { apiClient, setAccessToken } from '@/shared/api/apiClient';
 import { queryClient } from '@/shared/api/queryClient';
 import type { AuthUser } from '@/shared/auth/authContext';
 import { isMerchantOrderId, type MerchantOrder } from '../api/merchantApi';
-import { merchantQueryKeys, useMerchantOrderQuery, useRotateMerchantWebhookSecretMutation } from './useMerchantQueries';
+import { merchantQueryKeys, useMerchantOrderQuery, useMerchantOrderSummaryQuery, useRotateMerchantWebhookSecretMutation } from './useMerchantQueries';
 
 const auth = vi.hoisted(() => ({
   user: null as AuthUser | null,
@@ -49,6 +49,7 @@ afterEach(() => {
   client.clear();
   apiClient.defaults.adapter = originalAdapter;
   setAccessToken(undefined);
+  vi.useRealTimers();
 });
 
 describe('merchant order detail query', () => {
@@ -195,6 +196,42 @@ describe('merchant order detail query', () => {
     auth.user = null;
     rerender();
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+describe('merchant monthly order summary query', () => {
+  it('refreshes the authenticated merchant summary periodically', async () => {
+    vi.useFakeTimers();
+    let deliveredOrders = 1;
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      expect(config.url).toBe('/api/v1/merchant/orders/summary');
+      return {
+        data: {
+          totalOrders: 3,
+          deliveredOrders,
+          failedOrders: 0,
+          statusCounts: { CREATED: 2, DELIVERED: deliveredOrders },
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    });
+    apiClient.defaults.adapter = adapter;
+
+    const { result } = renderHook(() => useMerchantOrderSummaryQuery(), { wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(result.current.data?.deliveredOrders).toBe(1);
+
+    deliveredOrders = 2;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(result.current.data?.deliveredOrders).toBe(2);
+    expect(adapter).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -1,4 +1,6 @@
 import React from 'react';
+import { AlertCircle, Package, PackageCheck } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { useAuth } from '@/shared/auth/useAuth';
@@ -27,6 +29,47 @@ const orderStatusLabels: Record<MerchantOrderStatus, string> = {
 function currentBillingMonth() {
   const now = new Date();
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function MerchantMetric({
+  label,
+  value,
+  caption,
+  icon: Icon,
+  pending,
+  error,
+}: {
+  label: string;
+  value?: number;
+  caption: string;
+  icon: LucideIcon;
+  pending: boolean;
+  error: boolean;
+}) {
+  return (
+    <article className="merchant-summary-card" aria-label={label} aria-busy={pending}>
+      <div>
+        <span>{label}</span>
+        <span className="merchant-summary-card-icon">
+          <Icon size={22} aria-hidden="true" />
+        </span>
+      </div>
+      <strong className={pending || error || value === undefined ? 'merchant-summary-card-unavailable' : ''}>
+        {pending
+          ? 'Loading…'
+          : error || value === undefined
+            ? 'Unavailable'
+            : value.toLocaleString()}
+      </strong>
+      <p>
+        <span
+          className={'merchant-summary-card-dot' + (pending || error || value === undefined ? ' is-muted' : '')}
+          aria-hidden="true"
+        />
+        {error ? 'Could not load data' : pending ? 'Fetching order data' : caption}
+      </p>
+    </article>
+  );
 }
 
 export function DashboardPage() {
@@ -107,9 +150,6 @@ export function DashboardPage() {
   const failedOrders = summary.data?.failedOrders ?? 0;
   const createdOrders = summary.data?.statusCounts.CREATED ?? 0;
   const inProgressOrders = ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].reduce((n, status) => n + (summary.data?.statusCounts[status] ?? 0), 0);
-  const deliveredPercentage = totalOrders > 0
-    ? Math.round((deliveredOrders / totalOrders) * 100)
-    : 0;
   const statusSegments = [
     { label: 'Delivered', count: deliveredOrders, className: 'sd-segment-delivered' },
     { label: 'In progress', count: inProgressOrders, className: 'sd-segment-progress' },
@@ -128,7 +168,7 @@ export function DashboardPage() {
           : 'Revoked';
 
   return (
-    <main className="sd-page-container" aria-label="Merchant Dashboard">
+    <main className="sd-page-container merchant-dashboard" aria-label="Merchant Dashboard">
       <div className="sd-page-header">
         <div className="sd-page-title-group">
           <h1 className="sd-page-title">Welcome back, {businessName}</h1>
@@ -138,23 +178,34 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="sd-header-stats-group">
-          <div className="sd-header-stat">
-            <span className="sd-stat-number">{summary.isSuccess ? totalOrders : '—'}</span>
-            <span className="sd-stat-label">Orders this month</span>
-          </div>
-          <div className="sd-header-stat">
-            <span className="sd-stat-number">
-              {summary.isSuccess ? `${deliveredPercentage}%` : '—'}
-            </span>
-            <span className="sd-stat-label">Delivered this month</span>
-          </div>
-          <div className="sd-header-stat">
-            <span className="sd-stat-number">{summary.isSuccess ? failedOrders : '—'}</span>
-            <span className="sd-stat-label">Failed this month</span>
-          </div>
-        </div>
       </div>
+
+      <section className="merchant-summary-cards" aria-label="Monthly order summary">
+        <MerchantMetric
+          label="Orders this month"
+          value={summary.isSuccess ? summary.data.totalOrders : undefined}
+          caption="Total orders received this month"
+          icon={Package}
+          pending={summary.isLoading}
+          error={summary.isError}
+        />
+        <MerchantMetric
+          label="Delivered this month"
+          value={summary.isSuccess ? summary.data.deliveredOrders : undefined}
+          caption="Successfully delivered this month"
+          icon={PackageCheck}
+          pending={summary.isLoading}
+          error={summary.isError}
+        />
+        <MerchantMetric
+          label="Failed this month"
+          value={summary.isSuccess ? summary.data.failedOrders : undefined}
+          caption="Failed deliveries this month"
+          icon={AlertCircle}
+          pending={summary.isLoading}
+          error={summary.isError}
+        />
+      </section>
 
       <div className="sd-grid-2col" style={{ gap: 24 }}>
         <section className="sd-card" aria-labelledby="recent-orders-heading">

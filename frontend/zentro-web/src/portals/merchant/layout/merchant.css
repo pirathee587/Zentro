@@ -343,6 +343,111 @@ html[data-theme="dark"] .sd-dropdown-item:hover {
   color: var(--mute, #686868);
 }
 
+/* Monthly merchant metrics match the Dispatcher dashboard cards. */
+.merchant-dashboard .merchant-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.merchant-dashboard .merchant-summary-card {
+  background: var(--card, #fff);
+  border: 1px solid var(--line, #e2e2dd);
+  border-radius: 20px;
+  padding: 22px 24px;
+  box-shadow: 0 4px 18px #23252804;
+}
+
+.merchant-dashboard .merchant-summary-card:first-child {
+  background: linear-gradient(120deg, #fff5c8, #fffdf3);
+  border-color: #e8dba2;
+  color: #232528;
+}
+
+.merchant-dashboard .merchant-summary-card > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.merchant-dashboard .merchant-summary-card-icon {
+  display: inline-flex;
+  padding: 11px;
+  border-radius: 13px;
+  background: #ffd84d38;
+  color: #66520a;
+}
+
+.merchant-dashboard .merchant-summary-card > strong {
+  display: block;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  margin: 14px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.merchant-dashboard .merchant-summary-card > strong.merchant-summary-card-unavailable {
+  font-size: 25px;
+  letter-spacing: -0.02em;
+  min-height: 51px;
+  display: flex;
+  align-items: center;
+}
+
+.merchant-dashboard .merchant-summary-card p {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 0;
+  font-size: 12px;
+  color: var(--mute, #686868);
+}
+
+.merchant-dashboard .merchant-summary-card:first-child p {
+  color: #665a35;
+}
+
+.merchant-dashboard .merchant-summary-card-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #32805a;
+  flex-shrink: 0;
+}
+
+.merchant-dashboard .merchant-summary-card-dot.is-muted {
+  background: #90908b;
+}
+
+html[data-theme='dark'] .merchant-dashboard .merchant-summary-card {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+html[data-theme='dark'] .merchant-dashboard .merchant-summary-card-icon {
+  background: var(--chip);
+  color: var(--y);
+}
+
+html[data-theme='dark'] .merchant-dashboard .merchant-summary-card:first-child {
+  background: var(--y);
+  color: #232528;
+  border-color: var(--y);
+}
+
+html[data-theme='dark'] .merchant-dashboard .merchant-summary-card:first-child p {
+  color: #665a35;
+}
+
 /* Header Stat Counters (Top Right) */
 .sd-header-stats-group {
   display: flex;
@@ -449,8 +554,28 @@ html[data-theme="dark"] .sd-card {
 }
 
 @media (max-width: 960px) {
+  .merchant-dashboard .merchant-summary-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .sd-grid-2col {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .merchant-dashboard .merchant-summary-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .merchant-dashboard .merchant-summary-card {
+    padding: 18px 20px;
+  }
+
+  .merchant-dashboard .merchant-summary-card > strong {
+    margin: 5px 0 12px;
+    font-size: 36px;
   }
 }
 
