@@ -19,6 +19,9 @@ import {
 import { useToast } from './Toast';
 import { getParcel, subscribeToParcel, type Parcel } from '../services/customerApi';
 
+/** Synthetic parcel kept in production for demonstrations and the SSE release probe. */
+const SAMPLE_TRACKING_REF = 'ZT-TA405D79KK';
+
 export interface TrackViewProps {
   initialTrackingRef?: string;
   isPublic?: boolean;
@@ -389,7 +392,7 @@ export const TrackView: React.FC<TrackViewProps> = ({ initialTrackingRef, isPubl
               <Field
                 label="Tracking number"
                 id="tracking-search-input"
-                placeholder="e.g. ZTR-SD8941K2M7"
+                placeholder={`e.g. ${SAMPLE_TRACKING_REF}`}
                 value={inputRef}
                 onChange={(e) => {
                   setInputRef(e.target.value);
@@ -474,12 +477,12 @@ export const TrackView: React.FC<TrackViewProps> = ({ initialTrackingRef, isPubl
                 variant="outline"
                 size="small"
                 onClick={() => {
-                  setInputRef('ZTR-SD8941K2M7');
+                  setInputRef(SAMPLE_TRACKING_REF);
                   setNotFound(false);
-                  void fetchTracking('ZTR-SD8941K2M7');
+                  void fetchTracking(SAMPLE_TRACKING_REF);
                 }}
               >
-                Try sample: ZTR-SD8941K2M7
+                Try sample: {SAMPLE_TRACKING_REF}
               </Button>
             }
           />
@@ -763,11 +766,11 @@ export const TrackView: React.FC<TrackViewProps> = ({ initialTrackingRef, isPubl
                 variant="outline"
                 size="small"
                 onClick={() => {
-                  setInputRef('ZTR-SD8941K2M7');
-                  void fetchTracking('ZTR-SD8941K2M7');
+                  setInputRef(SAMPLE_TRACKING_REF);
+                  void fetchTracking(SAMPLE_TRACKING_REF);
                 }}
               >
-                Track sample shipment (ZTR-SD8941K2M7)
+                Track sample shipment ({SAMPLE_TRACKING_REF})
               </Button>
             }
           />

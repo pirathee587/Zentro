@@ -380,7 +380,7 @@ export const SupportPage: React.FC = () => {
               <Field
                 id="contact-tracking-ref"
                 label="Tracking number (optional)"
-                placeholder="e.g. ZTR-SD8941K2M7"
+                placeholder="e.g. ZT-TA405D79KK"
                 value={trackingNumber}
                 onChange={(e) => setTrackingNumber(e.target.value)}
               />
