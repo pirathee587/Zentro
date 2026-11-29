@@ -63,7 +63,8 @@ jobs:
             directory=infra/compose/production
             docker buildx build --platform linux/amd64 --provenance=false --sbom=false --pull --load \
               --metadata-file "release-scans/$service.build.json" -f "$directory/candidates/$service.Dockerfile" -t "$tag" "$directory/candidates"
-            bash "$directory/test-infrastructure-image.sh" "$service" "$tag"
+            # Compose schema resolution only; this placeholder is not used in image builds or deployment.
+            GATEWAY_SERVICE_CLIENT_SECRET=ci-compose-validation-placeholder bash "$directory/test-infrastructure-image.sh" "$service" "$tag"
             services+=("$service")
             tags+=("$tag")
           done
