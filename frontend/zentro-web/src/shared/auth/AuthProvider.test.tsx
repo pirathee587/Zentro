@@ -3,16 +3,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { signinCallback, signinRedirect, signoutRedirect, getUser, removeUser, signinSilent, addUserLoaded, removeUserLoaded, addUserUnloaded, removeUserUnloaded } = vi.hoisted(() => ({
-  signinCallback: vi.fn(), signinRedirect: vi.fn(), signoutRedirect: vi.fn(), getUser: vi.fn(), removeUser: vi.fn(), signinSilent: vi.fn(), addUserLoaded: vi.fn(), removeUserLoaded: vi.fn(), addUserUnloaded: vi.fn(), removeUserUnloaded: vi.fn(),
+const { signinCallback, signinRedirect, signoutRedirect, getUser, removeUser, signinSilent, addUserLoaded, removeUserLoaded, addUserUnloaded, removeUserUnloaded, addAccessTokenExpiring, removeAccessTokenExpiring } = vi.hoisted(() => ({
+  signinCallback: vi.fn(), signinRedirect: vi.fn(), signoutRedirect: vi.fn(), getUser: vi.fn(), removeUser: vi.fn(), signinSilent: vi.fn(), addUserLoaded: vi.fn(), removeUserLoaded: vi.fn(), addUserUnloaded: vi.fn(), removeUserUnloaded: vi.fn(), addAccessTokenExpiring: vi.fn(), removeAccessTokenExpiring: vi.fn(),
 }));
 
 vi.mock('./oidcConfig', () => ({ clearLegacyStoredTokens: vi.fn(), oidcManager: {
   signinCallback, signinRedirect, signoutRedirect, getUser, removeUser, signinSilent,
-  events: { addUserLoaded, removeUserLoaded, addUserUnloaded, removeUserUnloaded },
+  events: { addUserLoaded, removeUserLoaded, addUserUnloaded, removeUserUnloaded, addAccessTokenExpiring, removeAccessTokenExpiring },
 } }));
 vi.mock('@/shared/api/apiClient', () => ({
   setAccessToken: vi.fn(),
+  setTokenRefreshHandler: vi.fn(),
   withBearerToken: (_token: string, config: object = {}) => config,
   apiClient: { get: vi.fn().mockResolvedValue({ data: { id: 'customer-id', name: 'Zentro Customer', roles: ['CUSTOMER'] } }), patch: vi.fn().mockResolvedValue({}) },
 }));
@@ -45,14 +46,14 @@ describe('OIDC callback processing', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><AuthProvider><p>App</p></AuthProvider></QueryClientProvider>);
     await waitFor(() => expect(signoutRedirect).toHaveBeenCalledWith({ post_logout_redirect_uri: `${window.location.origin}/login?identity_conflict=1&zentro_signed_out=1` }));
-    expect(await screen.findByText(/already registered with a different Zentro sign-in/)).toBeInTheDocument();
+    expect(await screen.findByText(/already registered with a different SwiftDrop sign-in/)).toBeInTheDocument();
   });
 
   it('shows the identity-conflict explanation after the sign-out redirect', async () => {
     window.history.replaceState({}, '', '/login?identity_conflict=1&zentro_signed_out=1');
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><AuthProvider><p>Sign in page</p></AuthProvider></QueryClientProvider>);
-    expect(await screen.findByText(/already registered with a different Zentro sign-in/)).toBeInTheDocument();
+    expect(await screen.findByText(/already registered with a different SwiftDrop sign-in/)).toBeInTheDocument();
     expect(signinSilent).not.toHaveBeenCalled();
   });
 

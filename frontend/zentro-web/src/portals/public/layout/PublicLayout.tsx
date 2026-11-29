@@ -5,7 +5,7 @@ import { ZentroLogo } from '@/components/ui/ZentroLogo';
 
 export function PublicLayout() {
   const { pathname } = useLocation();
-  if (pathname === '/') return <><RouteAccessibility portal="Zentro home" /><Outlet /></>;
+  if (pathname === '/') return <><RouteAccessibility portal="SwiftDrop home" /><Outlet /></>;
   if (
     pathname === '/register' ||
     pathname === '/register/customer' ||

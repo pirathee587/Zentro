@@ -3,7 +3,7 @@
 <#import "buttons.ftl" as buttons>
 <@layout.registrationLayout displayInfo=true displayMessage=!messagesPerField.existsError('username'); section>
   <#if section = "header">
-    <span class="zentro-login-brand"><span class="zentro-login-mark">z</span>zentro</span>
+    <span class="zentro-login-brand"><span class="zentro-login-mark" style="font-family: inherit; font-size: 16px;">⚡</span>SwiftDrop</span>
     <span class="zentro-login-title">Reset your password</span>
     <span class="zentro-login-subtitle">Enter your email and we'll send you instructions to reset your password.</span>
   <#elseif section = "form">

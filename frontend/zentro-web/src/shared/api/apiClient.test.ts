@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
-import { ApiClientError, apiClient, friendlyApiError, getAccessToken, setAccessToken, withBearerToken } from './apiClient';
+import { ApiClientError, apiClient, friendlyApiError, getAccessToken, setAccessToken, setTokenRefreshHandler, withBearerToken } from './apiClient';
 
 const originalAdapter = apiClient.defaults.adapter;
 afterEach(() => {
   apiClient.defaults.adapter = originalAdapter;
   setAccessToken(undefined);
+  setTokenRefreshHandler(undefined);
   vi.restoreAllMocks();
 });
 
@@ -94,9 +95,82 @@ describe('shared API client', () => {
     });
     expect(friendlyApiError(axiosFailure(401), 'Fallback')).toMatch(/session has expired/i);
     expect(friendlyApiError(axiosFailure(403), 'Fallback')).toMatch(/does not have permission/i);
-    expect(friendlyApiError(axiosFailure(), 'Fallback')).toMatch(/could not reach Zentro/i);
+    expect(friendlyApiError(axiosFailure(), 'Fallback')).toMatch(/could not reach SwiftDrop/i);
     expect(log).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('automatically refreshes token on 401 and retries original request', async () => {
+    let calls = 0;
+    const refreshHandler = vi.fn(async () => {
+      setAccessToken('renewed-token');
+      return 'renewed-token';
+    });
+    setTokenRefreshHandler(refreshHandler);
+    setAccessToken('expired-token');
+
+    apiClient.defaults.adapter = (async (config) => {
+      calls += 1;
+      if (calls === 1) {
+        const response = { data: { message: 'Token expired' }, status: 401, statusText: 'Unauthorized', headers: {}, config };
+        throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, response);
+      }
+      return { data: { success: true }, status: 200, statusText: 'OK', headers: {}, config };
+    }) as AxiosAdapter;
+
+    const res = await apiClient.get('/api/v1/parcels');
+    expect(res.data).toEqual({ success: true });
+    expect(calls).toBe(2);
+    expect(refreshHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesces multiple concurrent 401 requests into a single refresh operation', async () => {
+    let calls = 0;
+    let refreshCalls = 0;
+    const refreshHandler = vi.fn(async () => {
+      refreshCalls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      setAccessToken('renewed-token-concurrent');
+      return 'renewed-token-concurrent';
+    });
+    setTokenRefreshHandler(refreshHandler);
+    setAccessToken('expired-token');
+
+    apiClient.defaults.adapter = (async (config) => {
+      calls += 1;
+      const isRetried = (config.headers?.Authorization as string)?.includes('renewed-token-concurrent');
+      if (!isRetried) {
+        const response = { data: { message: 'Token expired' }, status: 401, statusText: 'Unauthorized', headers: {}, config };
+        throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, response);
+      }
+      return { data: { path: config.url }, status: 200, statusText: 'OK', headers: {}, config };
+    }) as AxiosAdapter;
+
+    const [res1, res2, res3] = await Promise.all([
+      apiClient.get('/api/v1/parcels'),
+      apiClient.get('/api/v1/couriers'),
+      apiClient.get('/api/v1/notifications'),
+    ]);
+
+    expect(res1.status).toBe(200);
+    expect(res2.status).toBe(200);
+    expect(res3.status).toBe(200);
+    expect(refreshCalls).toBe(1);
+    expect(calls).toBe(6); // 3 initial failures + 3 successful retries
+  });
+
+  it('rejects with 401 if token refresh returns undefined (genuine session expiration)', async () => {
+    const refreshHandler = vi.fn(async () => undefined);
+    setTokenRefreshHandler(refreshHandler);
+    setAccessToken('expired-token');
+
+    apiClient.defaults.adapter = (async (config) => {
+      const response = { data: { message: 'Token expired' }, status: 401, statusText: 'Unauthorized', headers: {}, config };
+      throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, response);
+    }) as AxiosAdapter;
+
+    await expect(apiClient.get('/api/v1/parcels')).rejects.toThrow();
+    expect(refreshHandler).toHaveBeenCalledTimes(1);
   });
 });

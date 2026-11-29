@@ -1,7 +1,7 @@
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=false; section>
   <#if section = "header">
-    <span class="zentro-login-brand"><span class="zentro-login-mark">z</span>zentro</span>
+    <span class="zentro-login-brand"><span class="zentro-login-mark" style="font-family: inherit; font-size: 16px;">⚡</span>SwiftDrop</span>
     <span class="zentro-login-title">Check your inbox</span>
     <span class="zentro-login-subtitle">We have sent an email with an activation link to your email address.</span>
   <#elseif section = "form">

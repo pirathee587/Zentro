@@ -47,7 +47,7 @@ const QUICK_QUESTIONS: QuickQuestion[] = [
 const WELCOME_MESSAGE: ChatItem = {
   id: 'welcome',
   sender: 'assistant',
-  text: "Hi! I'm Zentro Assistant. How can I help with your parcel delivery today?",
+  text: "Hi! I'm SwiftDrop Assistant. How can I help with your parcel delivery today?",
 };
 
 function matchStaticFaq(query: string): { text: string; actionLabel?: string; actionPath?: string } | null {
@@ -66,7 +66,7 @@ function matchStaticFaq(query: string): { text: string; actionLabel?: string; ac
     /\b(estimate|fee|price|cost|rate|lkr|how much|charge)\b/.test(q)
   ) {
     return {
-      text: 'Zentro delivery rates in Sri Lanka start at a base fee of LKR 550 for parcels up to 1 kg, plus LKR 250 per additional kg. A flat LKR 350 surcharge applies for deliveries outside the dispatch district. Sign in to generate an exact live fee quote before confirming your booking.',
+      text: 'SwiftDrop delivery rates in Sri Lanka start at a base fee of LKR 550 for parcels up to 1 kg, plus LKR 250 per additional kg. A flat LKR 350 surcharge applies for deliveries outside the dispatch district. Sign in to generate an exact live fee quote before confirming your booking.',
       actionLabel: 'Sign In to Estimate & Book',
       actionPath: '/login',
     };
@@ -77,7 +77,7 @@ function matchStaticFaq(query: string): { text: string; actionLabel?: string; ac
     /\b(send a parcel|book.*delivery|ship|how.*send|create.*delivery|pickup)\b/.test(q)
   ) {
     return {
-      text: 'To send a parcel with Zentro: 1) Create or sign in to your customer account, 2) Enter pickup and recipient details to preview your exact LKR delivery fee, and 3) Confirm the booking for doorstep courier collection and live GPS tracking.',
+      text: 'To send a parcel with SwiftDrop: 1) Create or sign in to your customer account, 2) Enter pickup and recipient details to preview your exact LKR delivery fee, and 3) Confirm the booking for doorstep courier collection and live GPS tracking.',
       actionLabel: 'Get Started — Send a Parcel',
       actionPath: '/register',
     };
@@ -88,7 +88,7 @@ function matchStaticFaq(query: string): { text: string; actionLabel?: string; ac
     /\b(merchant|business|api|webhook|bulk|partner|store)\b/.test(q)
   ) {
     return {
-      text: 'Businesses can apply for a Zentro Merchant account to access bulk order dispatch, REST API credentials, and signed delivery webhooks. Register your merchant account and submit your business details for dispatcher review and approval.',
+      text: 'Businesses can apply for a SwiftDrop Merchant account to access bulk order dispatch, REST API credentials, and signed delivery webhooks. Register your merchant account and submit your business details for dispatcher review and approval.',
       actionLabel: 'Register as a Merchant',
       actionPath: '/register?intent=merchant',
     };
@@ -104,7 +104,7 @@ function matchStaticFaq(query: string): { text: string; actionLabel?: string; ac
 
   if (/\b(district|coverage|where.*deliver|sri lanka|islandwide|colombo|kandy|galle)\b/.test(q)) {
     return {
-      text: 'Zentro delivers islandwide across all 25 districts in Sri Lanka, connected through our Colombo express hubs and regional sorting centers.',
+      text: 'SwiftDrop delivers islandwide across all 25 districts in Sri Lanka, connected through our Colombo express hubs and regional sorting centers.',
     };
   }
 
@@ -142,10 +142,10 @@ function QuestionIcon({ type }: { type: QuickQuestion['icon'] }) {
 const CHATBOT_CSS = `
 .zcb-root {
   position: fixed;
-  right: 28px;
-  bottom: 28px;
+  right: 24px;
+  bottom: 24px;
   z-index: 9990;
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: var(--sd-font, 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif);
 }
 .zcb-launcher-row {
   display: flex;
@@ -545,7 +545,7 @@ export function ZentroChatbot() {
         {
           id: `assistant-${Date.now()}`,
           sender: 'assistant',
-          text: 'For live account-specific parcel lookups or custom AI support, please sign in to your Zentro customer account, or select one of the delivery topics above (tracking, LKR fee estimates, booking a parcel, or merchant registration).',
+          text: 'For live account-specific parcel lookups or custom AI support, please sign in to your SwiftDrop customer account, or select one of the delivery topics above (tracking, LKR fee estimates, booking a parcel, or merchant registration).',
           actionLabel: 'Sign In to Customer Portal',
           actionPath: '/login',
         },
@@ -562,7 +562,7 @@ export function ZentroChatbot() {
 
   return (
     <LazyMotion features={domAnimation}>
-      <div className="zcb-root" aria-label="Zentro Assistant Chat">
+      <div className="zcb-root" aria-label="SwiftDrop Assistant Chat">
         <style>{CHATBOT_CSS}</style>
 
         {/* Chat Window Panel */}
@@ -571,7 +571,7 @@ export function ZentroChatbot() {
             <m.section
               key="zcb-panel"
               role="dialog"
-              aria-label="Zentro Assistant chat window"
+              aria-label="SwiftDrop Assistant chat window"
               initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.96 }}
@@ -585,7 +585,7 @@ export function ZentroChatbot() {
                     <Package className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-[15px] font-bold leading-tight text-white m-0">Zentro Assistant</h2>
+                    <h2 className="text-[15px] font-bold leading-tight text-white m-0">SwiftDrop Assistant</h2>
                     <p className="text-[11.5px] text-slate-300 leading-tight m-0 mt-0.5">
                       Your parcel delivery assistant
                     </p>
@@ -594,7 +594,7 @@ export function ZentroChatbot() {
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  aria-label="Close Zentro Assistant"
+                  aria-label="Close SwiftDrop Assistant"
                   className="zcb-close"
                 >
                   <X className="w-4 h-4" />
@@ -646,7 +646,7 @@ export function ZentroChatbot() {
 
                 {/* 3-Dot Typing Indicator */}
                 {isTyping && (
-                  <div className="zcb-bubble-assistant inline-flex items-center gap-1.5 py-3 px-4" aria-label="Zentro Assistant is typing">
+                  <div className="zcb-bubble-assistant inline-flex items-center gap-1.5 py-3 px-4" aria-label="SwiftDrop Assistant is typing">
                     <span
                       className="zcb-dot-1 w-2 h-2 rounded-full inline-block"
                       style={{ background: H('FF7A2F') }}
@@ -669,7 +669,7 @@ export function ZentroChatbot() {
               <footer className="zcb-footer">
                 <form onSubmit={handleFormSubmit} className="zcb-input-row" noValidate>
                   <label htmlFor="zentro-chatbot-input" className="sr-only">
-                    Ask Zentro Assistant
+                    Ask SwiftDrop Assistant
                   </label>
                   <input
                     ref={inputRef}
@@ -724,7 +724,7 @@ export function ZentroChatbot() {
                     />
                   </span>
                   <span className="text-[13px] font-bold text-slate-900 inline-flex items-center gap-1">
-                    <span>Ask Zentro AI</span>
+                    <span>Ask SwiftDrop AI</span>
                     <Sparkles className="w-3.5 h-3.5" style={{ color: H('FF7A2F') }} />
                   </span>
                 </div>
@@ -739,7 +739,7 @@ export function ZentroChatbot() {
             type="button"
             onClick={() => setIsOpen((prev) => !prev)}
             aria-expanded={isOpen}
-            aria-label={isOpen ? 'Minimize Zentro Assistant' : 'Open Zentro Assistant'}
+            aria-label={isOpen ? 'Minimize SwiftDrop Assistant' : 'Open SwiftDrop Assistant'}
             whileHover={reduceMotion ? undefined : { scale: 1.08 }}
             whileTap={reduceMotion ? undefined : { scale: 0.93 }}
             transition={{ type: 'spring', stiffness: 400, damping: 22 }}

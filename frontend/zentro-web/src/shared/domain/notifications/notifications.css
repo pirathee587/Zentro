@@ -1,15 +1,218 @@
-.zentro-inbox { position: relative; }
+.zentro-inbox { position: relative; display: inline-flex; }
 .zentro-inbox .sd-icon-btn { position: relative; }
-.zentro-inbox-badge { position: absolute; top: -4px; right: -7px; background: #b42318; color: white; border-radius: 12px; padding: 1px 5px; font-size: 11px; line-height: 17px; }
-.zentro-inbox-panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 100; width: min(420px, calc(100vw - 32px)); max-height: 75vh; overflow: auto; background: var(--card, white); color: var(--ink, #202630); border: 1px solid var(--line, #cbd5e1); border-radius: 12px; padding: 16px; box-shadow: 0 10px 35px #0002; }
-.zentro-inbox-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.zentro-inbox-heading h2 { font-size: 18px; margin: 0; }
-.zentro-inbox-list { list-style: none; padding: 0; margin: 12px 0; }
-.zentro-inbox-list li { border-bottom: 1px solid var(--line, #cbd5e1); }
-.zentro-inbox-list li > button { display: flex; width: 100%; gap: 10px; padding: 12px 8px; text-align: left; background: transparent; border: 0; color: inherit; cursor: pointer; }
-.zentro-inbox-list li > button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
-.zentro-inbox-unread { background: color-mix(in srgb, #2563eb 9%, transparent); }
-.zentro-inbox-new { font-size: 11px; font-weight: 600; }
-.zentro-inbox-message { display: block; padding: 4px 0; overflow-wrap: anywhere; }
-.zentro-inbox-list time { font-size: 12px; opacity: .8; }
-.zentro-inbox-history { padding: 24px; max-width: 900px; margin: auto; }
+.zentro-inbox-badge {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  background: var(--err, #b42318);
+  color: var(--paper, #fff);
+  border-radius: 9999px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  min-width: 16px;
+  text-align: center;
+}
+.zentro-inbox-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 100;
+  width: min(400px, calc(100vw - 32px));
+  max-height: 75vh;
+  overflow-y: auto;
+  background: var(--card, var(--paper, #fff));
+  color: var(--ink, #1d1a17);
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 12px 36px var(--login-card-shadow, rgba(0, 0, 0, 0.12));
+}
+.zentro-inbox-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line, #e2e8f0);
+}
+.zentro-inbox-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.zentro-inbox-heading h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+  color: var(--ink, #1d1a17);
+}
+.zentro-inbox-count-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: var(--surface, var(--cream, #f1f5f9));
+  color: var(--bronze, #a8742f);
+}
+.zentro-inbox-mark-read {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 4px 8px !important;
+  height: auto !important;
+  background: transparent !important;
+  color: var(--bronze, #a8742f) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.zentro-inbox-mark-read:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.zentro-inbox-mark-read:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.zentro-inbox-status {
+  padding: 20px;
+  text-align: center;
+  color: var(--mute, #64748b);
+  font-size: 13px;
+  margin: 0;
+}
+.zentro-inbox-error {
+  padding: 12px;
+  background: var(--surface, #fef2f2);
+  border-radius: 8px;
+  color: var(--err, #b91c1c);
+  font-size: 13px;
+  margin: 8px 0;
+}
+.zentro-inbox-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  text-align: center;
+}
+.zentro-inbox-empty-icon {
+  color: var(--mute, #94a3b8);
+  margin-bottom: 8px;
+  opacity: 0.7;
+}
+.zentro-inbox-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink, #1e293b);
+  margin: 0 0 2px;
+}
+.zentro-inbox-empty-desc {
+  font-size: 13px;
+  color: var(--mute, #64748b);
+  margin: 0;
+}
+.zentro-inbox-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.zentro-inbox-list li {
+  border-radius: 10px;
+  transition: background 0.15s ease;
+  overflow: hidden;
+  margin-bottom: 2px;
+}
+.zentro-inbox-list li:hover {
+  background: var(--surface, var(--cream, #f8fafc));
+}
+.zentro-inbox-list li > button {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  padding: 10px 10px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  align-items: flex-start;
+}
+.zentro-inbox-list li > button:focus-visible {
+  outline: 2px solid var(--ochre, #e5b574);
+  outline-offset: -2px;
+}
+.zentro-inbox-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--bronze, #a8742f);
+}
+.zentro-inbox-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.zentro-inbox-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.zentro-inbox-item-header strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #1e293b);
+}
+.zentro-inbox-unread {
+  background: color-mix(in srgb, var(--bronze, #a8742f) 8%, transparent);
+}
+.zentro-inbox-new {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--warm-pale, #fbe9cf);
+  color: var(--dark-umber, #2b1c0c);
+}
+.zentro-inbox-message {
+  display: block;
+  font-size: 12px;
+  color: var(--mute, #64748b);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.zentro-inbox-list time {
+  font-size: 11px;
+  color: var(--mute, #94a3b8);
+  margin-top: 2px;
+}
+.zentro-inbox-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--line, #e2e8f0);
+  text-align: center;
+}
+.zentro-inbox-view-all {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bronze, #a8742f);
+  text-decoration: none;
+  display: inline-block;
+  padding: 4px 8px;
+}
+.zentro-inbox-view-all:hover {
+  text-decoration: underline;
+}
+.zentro-inbox-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e2e8f0);
+}
+.zentro-inbox-history {
+  padding: 24px;
+  max-width: 800px;
+  margin: 0 auto;
+}

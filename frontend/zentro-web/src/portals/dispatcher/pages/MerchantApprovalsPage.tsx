@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { ClipboardCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,6 +10,7 @@ import {
   reviewMerchantApplication,
   listUsers,
   type AdminUserProfile,
+  type MerchantApplication,
 } from '../api/adminApi';
 import { listCouriersAdmin, updateCourierAdmin } from '../api/courierAdminApi';
 import {
@@ -129,13 +131,46 @@ export function MerchantApprovalsPage({
       setSuccessMessage(
         `${updated.businessName} has been ${updated.status.toLowerCase()} successfully.`,
       );
-      await queryClient.invalidateQueries({ queryKey: applicationsKey });
+      try {
+        await queryClient.invalidateQueries({ queryKey: applicationsKey });
+      } catch {
+        /* Query refetch error should not mask mutation success */
+      }
       setTimeout(() => setSuccessMessage(''), 5000);
     },
-    onError: (error) =>
+    onError: async (error, variables) => {
+      // If 409 Conflict: application was already reviewed (e.g. rapid double-click or server settled previously)
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
+        try {
+          const freshList = await queryClient.fetchQuery({
+            queryKey: applicationsKey,
+            queryFn: ({ signal }) => listMerchantApplications(undefined, signal),
+          });
+          const item = freshList?.find((a) => a.id === variables.id);
+          if (item && item.status !== 'PENDING') {
+            if (item.status === variables.decision) {
+              // Requested decision matches server state: legitimate idempotent success
+              setActionError('');
+              setSuccessMessage(`${item.businessName} is already ${item.status.toLowerCase()}.`);
+              setTimeout(() => setSuccessMessage(''), 5000);
+              return;
+            } else {
+              // Server status differs from requested decision: display explicit conflict notice
+              setSuccessMessage('');
+              setActionError(
+                `Conflict: ${item.businessName} has already been ${item.status.toLowerCase()} by another dispatcher.`,
+              );
+              return;
+            }
+          }
+        } catch {
+          /* Fall through to generic error display */
+        }
+      }
       setActionError(
         friendlyApiError(error, 'Could not save the review decision. Please try again.'),
-      ),
+      );
+    },
   });
 
   // Courier Approval / Eligibility Mutation

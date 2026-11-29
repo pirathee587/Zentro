@@ -13,6 +13,7 @@ export const oidcConfig = {
   response_type: 'code',
   scope: 'openid profile email roles',
   automaticSilentRenew: true,
+  accessTokenExpiringNotificationTimeInSeconds: 120,
   silentRequestTimeoutInSeconds: 15,
   userStore: new WebStorageStateStore({
     store: typeof window !== 'undefined' ? window.sessionStorage : new InMemoryWebStorage(),

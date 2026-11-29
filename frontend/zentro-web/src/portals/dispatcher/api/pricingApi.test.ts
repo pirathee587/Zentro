@@ -272,7 +272,7 @@ describe('toPricingError', () => {
 
     expect(error).toEqual({
       kind: 'network',
-      message: 'We could not reach Zentro. Check your connection and try again.',
+      message: 'We could not reach SwiftDrop. Check your connection and try again.',
       fieldErrors: {},
     });
   });

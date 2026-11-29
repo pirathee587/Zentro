@@ -22,7 +22,7 @@ describe('public portal routes', () => {
     (path) => {
       renderAt(path);
       expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Zentro home page/i })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('link', { name: /(?:SwiftDrop|Zentro) home page/i })).toHaveAttribute('href', '/');
     },
   );
 

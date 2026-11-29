@@ -240,7 +240,7 @@ export function ModernForgotPasswordPage() {
           <div className="absolute inset-0">
             <img
               src={DELIVERY_WAREHOUSE_IMAGE}
-              alt="Zentro delivery parcel logistics"
+              alt="SwiftDrop delivery parcel logistics"
               className="w-full h-full object-cover"
             />
           </div>
@@ -288,7 +288,7 @@ export function ModernForgotPasswordPage() {
                   Create a new password.
                 </h1>
                 <p className="text-sm text-gray-500">
-                  Choose a new password for your Zentro account.
+                  Choose a new password for your SwiftDrop account.
                 </p>
               </div>
 
@@ -483,7 +483,7 @@ export function ModernForgotPasswordPage() {
                   Forgot your password?
                 </h1>
                 <p className="text-sm text-gray-500 leading-relaxed">
-                  Enter the email address associated with your Zentro account and we will send you a 6-digit verification code to reset your password.
+                  Enter the email address associated with your SwiftDrop account and we will send you a 6-digit verification code to reset your password.
                 </p>
               </div>
 

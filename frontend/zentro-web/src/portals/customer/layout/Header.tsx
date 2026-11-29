@@ -49,8 +49,8 @@ export const Header: React.FC = () => {
   return (
     <header className="sd-header-wrap" role="banner">
       <div className="sd-header">
-        {/* Logo pill "SwiftDrop" (Customer portal: box logo + SwiftDrop) */}
-        <LogoPill to="/customer" ariaLabel="SwiftDrop Customer Home" />
+        {/* Logo pill "SwiftDrop Customer" */}
+        <LogoPill to="/customer" role="Customer" ariaLabel="SwiftDrop Customer Home" />
 
         {/* Center pill nav (scrolls horizontally on small screens) */}
         <div className="sd-nav-scroll-wrap" role="region" aria-label="Main Navigation Scroll">
@@ -64,7 +64,7 @@ export const Header: React.FC = () => {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`sd-nav-link ${isActive ? 'is-active' : ''}`}
+                  className={`sd-nav-link ${isActive ? 'active is-active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
                 >
                   {item.label}
@@ -91,11 +91,20 @@ export const Header: React.FC = () => {
           <NotificationBell portal="CUSTOMER" />
 
           {/* Profile button (circular, --card background) */}
-          <div className="sd-profile-menu-wrap" ref={profileRef} onKeyDown={event => {
-            if (event.key === 'Escape' && profileOpen) {
-              event.preventDefault(); setProfileOpen(false); profileRef.current?.querySelector('button')?.focus();
-            }
-          }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setProfileOpen(false); }}>
+          <div
+            className="sd-profile-menu-wrap"
+            ref={profileRef}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && profileOpen) {
+                event.preventDefault();
+                setProfileOpen(false);
+                profileRef.current?.querySelector('button')?.focus();
+              }
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setProfileOpen(false);
+            }}
+          >
             <BaseButton
               type="button"
               onClick={() => setProfileOpen((prev) => !prev)}
@@ -108,53 +117,30 @@ export const Header: React.FC = () => {
             </BaseButton>
 
             {profileOpen && (
-              <div className="sd-profile-menu" id="customer-profile-panel">
-                <div className="sd-profile-info">
-                  <div className="sd-profile-name">{displayName}</div>
-                  <div className="sd-profile-role">{displayRole}</div>
+              <div className="sd-profile-dropdown" id="customer-profile-panel">
+                <div className="sd-profile-user-info">
+                  <div className="sd-profile-avatar-row">
+                    <div className="sd-profile-avatar-icon" aria-hidden="true">
+                      <UserIcon size={18} strokeWidth={1.75} />
+                    </div>
+                    <div className="sd-profile-text-col">
+                      <strong className="sd-profile-name">{displayName}</strong>
+                      {user?.email && <span className="sd-profile-email">{user.email}</span>}
+                      <small className="sd-profile-role">{displayRole}</small>
+                    </div>
+                  </div>
                 </div>
-
-                <BaseButton
+                <hr className="sd-dropdown-divider" />
+                <button
                   type="button"
-                  className="sd-btn sd-btn-outline sd-btn-small"
+                  className="sd-dropdown-logout-btn"
                   onClick={() => {
                     setProfileOpen(false);
                     void logout();
                   }}
                 >
                   Sign out
-                </BaseButton>
-
-                {user?.roles?.includes('COURIER') && (
-                  <Link
-                    to="/courier"
-                    className="sd-btn sd-btn-outline sd-btn-small"
-                    onClick={() => setProfileOpen(false)}
-                    style={{ textAlign: 'center', textDecoration: 'none' }}
-                  >
-                    Courier Portal
-                  </Link>
-                )}
-                {user?.roles?.includes('DISPATCHER') && (
-                  <Link
-                    to="/dispatcher"
-                    className="sd-btn sd-btn-outline sd-btn-small"
-                    onClick={() => setProfileOpen(false)}
-                    style={{ textAlign: 'center', textDecoration: 'none' }}
-                  >
-                    Dispatch Desk
-                  </Link>
-                )}
-                {user?.roles?.includes('MERCHANT') && (
-                  <Link
-                    to="/merchant/dashboard"
-                    className="sd-btn sd-btn-outline sd-btn-small"
-                    onClick={() => setProfileOpen(false)}
-                    style={{ textAlign: 'center', textDecoration: 'none' }}
-                  >
-                    Merchant Portal
-                  </Link>
-                )}
+                </button>
               </div>
             )}
           </div>

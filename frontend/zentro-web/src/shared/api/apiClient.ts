@@ -3,6 +3,14 @@ import { env } from '@/shared/config/env';
 let token: string | undefined;
 export const setAccessToken=(value:string|undefined) => { token=value; };
 export const getAccessToken=() => token;
+
+export type TokenRefreshHandler = () => Promise<string | undefined>;
+let tokenRefreshHandler: TokenRefreshHandler | undefined;
+
+export const setTokenRefreshHandler = (handler: TokenRefreshHandler | undefined) => {
+  tokenRefreshHandler = handler;
+};
+
 export const apiClient=axios.create({baseURL:env.VITE_API_BASE_URL,timeout:5000});
 
 export type ApiProblem = {
@@ -55,11 +63,49 @@ apiClient.interceptors.request.use((config) => {
   if (token && !config.headers.Authorization) config.headers.Authorization=`Bearer ${token}`;
   return config;
 });
+interface RetriableRequestConfig extends AxiosRequestConfig {
+  _retry?: boolean;
+}
+
+let refreshPromise: Promise<string | undefined> | null = null;
+
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
-  (error: unknown) => Promise.reject(axios.isAxiosError(error) && !(error instanceof ApiClientError)
-    ? new ApiClientError(error)
-    : error),
+  async (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      const originalRequest = error.config as RetriableRequestConfig | undefined;
+      // Do not attempt refresh for login requests or if already retried
+      if (
+        originalRequest &&
+        !originalRequest._retry &&
+        tokenRefreshHandler &&
+        !originalRequest.url?.includes('/api/v1/auth/login')
+      ) {
+        originalRequest._retry = true;
+        try {
+          if (!refreshPromise) {
+            refreshPromise = tokenRefreshHandler().finally(() => {
+              refreshPromise = null;
+            });
+          }
+          const newToken = await refreshPromise;
+          if (newToken) {
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${newToken}`;
+            return apiClient(originalRequest);
+          }
+        } catch {
+          // Token refresh failed; fall through to normal 401 error rejection
+        }
+      }
+    }
+
+    return Promise.reject(
+      axios.isAxiosError(error) && !(error instanceof ApiClientError)
+        ? new ApiClientError(error)
+        : error,
+    );
+  },
 );
 
 export function withBearerToken<D = unknown, P = unknown>(
@@ -74,6 +120,6 @@ export function friendlyApiError(error: unknown, fallback: string): string {
   if (error.response?.status === 401) return 'Your session has expired. Please sign in again.';
   if (error.response?.status === 403) return 'Your account does not have permission to do that.';
   if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return 'The request timed out. Please check your connection and try again.';
-  if (!error.response) return 'We could not reach Zentro. Check your connection and try again.';
+  if (!error.response) return 'We could not reach SwiftDrop. Check your connection and try again.';
   return fallback;
 }

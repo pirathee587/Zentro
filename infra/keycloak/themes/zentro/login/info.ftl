@@ -1,7 +1,7 @@
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=false; section>
   <#if section = "header">
-    <span class="zentro-login-brand"><span class="zentro-login-mark">z</span>zentro</span>
+    <span class="zentro-login-brand"><span class="zentro-login-mark" style="font-family: inherit; font-size: 16px;">⚡</span>SwiftDrop</span>
     <span class="zentro-login-title">A quick update</span>
   <#elseif section = "form">
     <div class="zentro-message" role="status" aria-live="polite">

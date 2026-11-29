@@ -246,7 +246,8 @@ html[data-theme="dark"] .sd-nav-link:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 
-.sd-nav-link.is-active {
+.sd-nav-link.is-active,
+.sd-nav-link.active {
   background: var(--dark);
   color: var(--onDark);
   font-weight: 600;
@@ -329,6 +330,124 @@ html[data-theme="dark"] .sd-nav-link:hover {
 
 .sd-profile-menu-wrap {
   position: relative;
+}
+
+.sd-profile-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  background: var(--card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  z-index: 50;
+  animation: sdFadeIn 0.15s ease-out;
+}
+
+html[data-theme="dark"] .sd-profile-dropdown {
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+.sd-profile-user-info {
+  padding: 8px 10px;
+}
+
+.sd-profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sd-profile-avatar-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.sd-profile-text-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sd-profile-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sd-profile-email {
+  font-size: 11px;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sd-profile-role {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.sd-dropdown-divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+
+.sd-dropdown-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 8px;
+  transition: background 0.12s ease;
+}
+
+.sd-dropdown-item:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+html[data-theme="dark"] .sd-dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sd-dropdown-logout-btn {
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--err);
+  background: none;
+  border: none;
+  text-align: left;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+  width: 100%;
+}
+
+.sd-dropdown-logout-btn:hover {
+  background: rgba(220, 38, 38, 0.08);
 }
 
 .sd-profile-menu {
@@ -2367,57 +2486,62 @@ html[data-theme="dark"] .sd-receipt-list-row:hover:not(.is-selected) {
    ========================================================================== */
 
 .sd-chat-area {
-  height: 290px;
-  max-height: 290px;
+  height: 300px;
+  max-height: 300px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 6px 4px 6px 0;
+  gap: 12px;
+  padding: 8px 6px 8px 2px;
   scroll-behavior: smooth;
 }
 
 .sd-chat-msg {
   padding: 10px 14px;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.5;
   word-break: break-word;
+  transition: all 0.15s ease;
 }
 
 .sd-chat-msg.is-user {
   align-self: flex-end;
   background: var(--y);
-  color: #222;
+  color: var(--ink);
   border-radius: 16px 16px 4px 16px;
   max-width: 82%;
   font-weight: 500;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .sd-chat-msg.is-assistant {
   align-self: flex-start;
-  background: #3a3a3a;
-  color: #f5f5f0;
+  background: var(--surface);
+  color: var(--panel-text);
+  border: 1px solid var(--line);
   border-radius: 16px 16px 16px 4px;
   max-width: 85%;
+  line-height: 1.55;
 }
 
 .sd-chat-msg.is-typing {
   align-self: flex-start;
-  background: #3a3a3a;
-  color: #a8a8a5;
+  background: var(--surface);
+  color: var(--panel-muted);
+  border: 1px solid var(--line);
   border-radius: 14px;
   font-style: italic;
-  font-size: 13px;
+  font-size: 12.5px;
   padding: 8px 14px;
 }
 
 .sd-chat-msg.is-error {
   align-self: flex-start;
-  background: rgba(201, 59, 43, 0.25);
-  border: 1px solid rgba(201, 59, 43, 0.45);
-  color: #f7a99f;
+  background: rgba(201, 59, 43, 0.15);
+  border: 1px solid var(--err);
+  color: var(--err);
   border-radius: 14px;
-  padding: 8px 12px;
+  padding: 8px 14px;
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -2432,20 +2556,22 @@ html[data-theme="dark"] .sd-receipt-list-row:hover:not(.is-selected) {
 }
 
 .sd-chat-chip {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--panel-text);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--line);
   border-radius: 9999px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
   font-family: inherit;
 }
 
 .sd-chat-chip:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: var(--y);
+  transform: translateY(-1px);
 }
 
 .sd-chat-input-bar {
@@ -2458,23 +2584,24 @@ html[data-theme="dark"] .sd-receipt-list-row:hover:not(.is-selected) {
 .sd-chat-input {
   flex: 1;
   min-width: 0;
-  background: #1c1c1c;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #f5f5f0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--panel-text);
   border-radius: 14px;
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-family: inherit;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .sd-chat-input:focus {
   outline: none;
   border-color: var(--y);
+  box-shadow: 0 0 0 2px rgba(255, 122, 47, 0.2);
 }
 
 .sd-chat-input::placeholder {
-  color: rgba(245, 244, 243, 0.45);
+  color: var(--panel-muted);
 }
 
 /* Common Questions Accordion */
@@ -2533,11 +2660,11 @@ html[data-theme="dark"] .sd-receipt-list-row:hover:not(.is-selected) {
 }
 
 .sd-page-title {
-  font-size: clamp(32px, 3.8vw, 42px);
-  font-weight: 300;
-  letter-spacing: -0.5px;
-  margin: 0 0 6px 0;
-  line-height: 1.15;
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  margin: 0 0 4px 0;
+  line-height: 1.25;
   color: var(--ink);
 }
 
