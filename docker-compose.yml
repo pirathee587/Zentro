@@ -3,8 +3,7 @@
 
 services:
   # ── Backend micro‑services ──────────────────────────────
-  # All backend Dockerfiles expect the build context to be backend/
-  # because they COPY pom.xml, libs/, and sibling service pom.xml files.
+  # Backend Dockerfiles use the repository root context for shared build files and contracts.
 
   identity-partner-service:
     build:
@@ -29,8 +28,8 @@ services:
 
   api-gateway:
     build:
-      context: ./backend
-      dockerfile: api-gateway/Dockerfile
+      context: .
+      dockerfile: backend/api-gateway/Dockerfile
     container_name: zentro-api-gateway
     env_file:
       - ./backend/api-gateway/.env
