@@ -229,6 +229,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!current || current.expired) {
       setAccessToken(undefined);
       setOidcUser(null);
+      void oidcManager.removeUser();
       return undefined;
     }
     setAccessToken(current.access_token);

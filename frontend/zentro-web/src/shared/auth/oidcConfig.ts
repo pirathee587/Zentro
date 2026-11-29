@@ -56,6 +56,25 @@ oidcManager.signinSilent = async function (args) {
   return originalSigninSilent(args);
 };
 
+const originalSigninRedirect = oidcManager.signinRedirect.bind(oidcManager);
+oidcManager.signinRedirect = async function (args) {
+  // If an external identity provider (such as Google OAuth) is explicitly requested, proceed with Keycloak broker
+  if (args?.extraQueryParams?.kc_idp_hint) {
+    return originalSigninRedirect(args);
+  }
+  // For standard user authentication or session recovery, navigate to the official application /login page
+  if (typeof window !== 'undefined' && window.location && window.location.origin) {
+    const returnTo = (args?.state as { returnTo?: string })?.returnTo || '/';
+    const entryPoint = (args?.state as { entryPoint?: string })?.entryPoint;
+    const target = new URL('/login', window.location.origin);
+    if (returnTo && returnTo !== '/') target.searchParams.set('returnTo', returnTo);
+    if (entryPoint === 'merchant') target.searchParams.set('mode', 'merchant');
+    window.location.replace(target.toString());
+    return;
+  }
+  return originalSigninRedirect(args);
+};
+
 /** Remove tokens left by older builds that persisted OIDC users in localStorage. */
 export function clearLegacyStoredTokens(): void {
   if (typeof window === 'undefined') return;

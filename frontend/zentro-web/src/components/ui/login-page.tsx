@@ -47,7 +47,7 @@ export function ModernLoginPage({ kind = 'customer' }: LoginPageProps) {
 
   const from = stateData?.from ?? searchParams.get('returnTo') ?? undefined;
 
-  if (user) {
+  if (user && user.accessToken) {
     let targetDashboard: string | null = null;
     const fromPath = stateData?.from ?? searchParams.get('returnTo') ?? undefined;
     const isValidFrom = fromPath && !isAuthPath(fromPath) && !fromPath.startsWith('//') ? fromPath : null;
