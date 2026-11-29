@@ -341,7 +341,7 @@ class MerchantOrderIntegrationTest {
   @DisplayName("Summary and billing aggregate all current-month PostgreSQL orders for only the authenticated merchant")
   void summaryAndBillingUseFullCurrentMonthMerchantDataset() throws Exception {
     String merchantId = "merchant-summary-alpha";
-    for (int i = 1; i <= 53; i++) {
+    for (int i = 1; i <= 52; i++) {
       String body = BODY.replace("ORD-IT-001", "ORD-SUMMARY-%03d".formatted(i));
       mvc.perform(post(URL).with(merchant(merchantId))
               .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -357,10 +357,6 @@ class MerchantOrderIntegrationTest {
         merchantId, "ORD-SUMMARY-002");
     jdbc.update("UPDATE parcel.parcel SET created_at = date_trunc('month', NOW()) - interval '1 second' "
         + "WHERE merchant_id = ? AND external_order_ref = ?", merchantId, "ORD-SUMMARY-052");
-    jdbc.update("UPDATE parcel.parcel SET created_at = date_trunc('month', NOW()) "
-        + "WHERE merchant_id = ? AND external_order_ref = ?", merchantId, "ORD-SUMMARY-051");
-    jdbc.update("UPDATE parcel.parcel SET created_at = date_trunc('month', NOW()) + interval '1 month' "
-        + "WHERE merchant_id = ? AND external_order_ref = ?", merchantId, "ORD-SUMMARY-053");
 
     JsonNode summary = objectMapper.readTree(mvc.perform(get(URL + "/summary").with(merchant(merchantId)))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());

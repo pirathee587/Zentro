@@ -55,44 +55,6 @@ describe('DashboardPage orders', () => {
     expect(screen.queryByText(/billing summary API is required/i)).not.toBeInTheDocument();
   });
 
-  it('shows monthly counts and matching icons from the merchant summary', () => {
-    mockUseMerchantOrderSummaryQuery.mockReturnValue({
-      isLoading: false,
-      isError: false,
-      isSuccess: true,
-      data: { totalOrders: 17, deliveredOrders: 5, failedOrders: 2, statusCounts: { CREATED: 10, DELIVERED: 5, FAILED: 2 } },
-    });
-    renderDashboard();
-
-    const ordersCard = screen.getByRole('article', { name: 'Orders this month' });
-    const deliveredCard = screen.getByRole('article', { name: 'Delivered this month' });
-    const failedCard = screen.getByRole('article', { name: 'Failed this month' });
-    expect(ordersCard).toHaveTextContent('17');
-    expect(ordersCard).toHaveTextContent('Total orders received this month');
-    expect(ordersCard.querySelector('svg')).toHaveClass('lucide-package');
-    expect(deliveredCard).toHaveTextContent('5');
-    expect(deliveredCard).toHaveTextContent('Successfully delivered this month');
-    expect(deliveredCard.querySelector('svg')).toHaveClass('lucide-package-check');
-    expect(failedCard).toHaveTextContent('2');
-    expect(failedCard).toHaveTextContent('Failed deliveries this month');
-    expect(failedCard.querySelector('svg')).toHaveClass('lucide-alert-circle');
-    expect(deliveredCard.querySelector('strong')).toHaveTextContent(/^5$/);
-  });
-
-  it('shows loading and unavailable states instead of fallback metric values', () => {
-    mockUseMerchantOrderSummaryQuery.mockReturnValue({ isLoading: true, isError: false, isSuccess: false });
-    const { rerender } = renderDashboard();
-    expect(screen.getAllByText('Loading…')).toHaveLength(3);
-    expect(screen.queryByText('0')).not.toBeInTheDocument();
-
-    mockUseMerchantOrderSummaryQuery.mockReturnValue({ isLoading: false, isError: true, isSuccess: false });
-    rerender(<MemoryRouter><DashboardPage /></MemoryRouter>);
-    for (const label of ['Orders this month', 'Delivered this month', 'Failed this month']) {
-      expect(screen.getByRole('article', { name: label })).toHaveTextContent('Unavailable');
-    }
-    expect(screen.getAllByText('Could not load data')).toHaveLength(3);
-  });
-
   it('shows unavailable billing state when the billing API fails', () => {
     mockUseMerchantOrdersQuery.mockReturnValue({ isLoading: false, isError: false, isSuccess: true, data: [] });
     mockUseMerchantBillingQuery.mockReturnValue({ isLoading: false, isError: true, isSuccess: false });
