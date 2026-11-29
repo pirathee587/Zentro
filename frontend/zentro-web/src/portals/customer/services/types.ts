@@ -75,7 +75,7 @@ export interface Notification {
 
 export interface DashboardData {
   liveParcel?: Parcel | null;
-  unavailable?: { courier: string; notifications: string };
+  unavailable?: { courier: string; notifications?: string };
   greeting: string;
   userName?: string;
   activeCount: number;
