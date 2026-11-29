@@ -105,8 +105,8 @@ export function DashboardPage() {
   const totalOrders = summary.data?.totalOrders ?? 0;
   const deliveredOrders = summary.data?.deliveredOrders ?? 0;
   const failedOrders = summary.data?.failedOrders ?? 0;
-  const createdOrders = summary.data?.statusCounts.CREATED ?? 0;
-  const inProgressOrders = ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].reduce((n, status) => n + (summary.data?.statusCounts[status] ?? 0), 0);
+  const createdOrders = summary.data?.statusCounts?.CREATED ?? 0;
+  const inProgressOrders = ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].reduce((n, status) => n + (summary.data?.statusCounts?.[status] ?? 0), 0);
   const deliveredPercentage = totalOrders > 0
     ? Math.round((deliveredOrders / totalOrders) * 100)
     : 0;
@@ -245,11 +245,11 @@ export function DashboardPage() {
             </div>
             <div className="sd-health-row">
               <span className="sd-health-label">Deliveries succeeded</span>
-              <span className="sd-health-val">{webhookDeliveries.isSuccess ? webhookDeliveries.data.items.filter(item => item.status === 'DELIVERED' || item.status === 'SUCCEEDED').length : 'Unavailable'}</span>
+              <span className="sd-health-val">{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'DELIVERED' || item.status === 'SUCCEEDED').length : 'Unavailable'}</span>
             </div>
             <div className="sd-health-row">
               <span className="sd-health-label">Retries exhausted</span>
-              <span className="sd-health-val">{webhookDeliveries.isSuccess ? webhookDeliveries.data.items.filter(item => item.status === 'FAILED' || item.status === 'DEAD').length : 'Unavailable'}</span>
+              <span className="sd-health-val">{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'FAILED' || item.status === 'DEAD').length : 'Unavailable'}</span>
             </div>
           </div>
           <p className="sd-cell-mute" style={{ marginTop: 12 }}>

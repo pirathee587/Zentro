@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCircle, AlertTriangle, Package } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { useAuth } from '@/shared/auth/useAuth';
@@ -105,19 +105,13 @@ function NotificationList({ portal, history = false, close }: { portal: Role; hi
         </li>
       ))}
     </ul>
-    {history ? (
+    {history && (
       <nav aria-label="Notification pages" className="zentro-inbox-pagination">
         <Button disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button>
         <span> Page {page + 1} </span>
         <Button disabled={!query.data || (page + 1) * 20 >= query.data.total} onClick={() => setPage(p => p + 1)}>Next</Button>
       </nav>
-    ) : (query.data?.items && query.data.items.length > 0) ? (
-      <div className="zentro-inbox-footer">
-        <Link to={`${home(portal)}/notifications`} onClick={close} className="zentro-inbox-view-all">
-          View all notifications
-        </Link>
-      </div>
-    ) : null}
+    )}
   </>;
 }
 

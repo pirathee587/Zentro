@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowLeft, ArrowRight, Mail, Lock } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/shared/auth/useAuth';
-import { isAuthPath } from '@/shared/auth/authContext';
+import { isAuthPath, sanitizeReturnTo } from '@/shared/auth/authContext';
 import { routeForRoles } from '@/shared/config/roles';
 import { ZentroAuthAnimatedBackground } from './ZentroAuthAnimatedBackground';
 
@@ -45,12 +45,12 @@ export function ModernLoginPage({ kind = 'customer' }: LoginPageProps) {
   const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const from = stateData?.from ?? searchParams.get('returnTo') ?? undefined;
+  const rawFrom = stateData?.from ?? searchParams.get('returnTo') ?? undefined;
+  const from = sanitizeReturnTo(rawFrom);
 
   if (user && user.accessToken) {
     let targetDashboard: string | null = null;
-    const fromPath = stateData?.from ?? searchParams.get('returnTo') ?? undefined;
-    const isValidFrom = fromPath && !isAuthPath(fromPath) && !fromPath.startsWith('//') ? fromPath : null;
+    const isValidFrom = sanitizeReturnTo(rawFrom);
 
     if (loginMode === 'merchant' || isMerchantRequested) {
       if (user.roles.includes('MERCHANT') || user.merchantStatus === 'APPROVED') {
@@ -92,7 +92,7 @@ export function ModernLoginPage({ kind = 'customer' }: LoginPageProps) {
 
     setLoading(true);
     try {
-      const cleanFrom = from && !isAuthPath(from) && !from.startsWith('//') ? from : undefined;
+      const cleanFrom = sanitizeReturnTo(from);
       if (loginWithCredentials) {
         const result = await loginWithCredentials(value, password, cleanFrom, loginMode);
         if (result.success && result.targetDashboard) {

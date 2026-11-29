@@ -1,5 +1,6 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { env } from '@/shared/config/env';
+import { sanitizeReturnTo } from './authContext';
 
 const authority = `${env.VITE_KEYCLOAK_URL}/realms/${env.VITE_KEYCLOAK_REALM}`;
 
@@ -64,10 +65,11 @@ oidcManager.signinRedirect = async function (args) {
   }
   // For standard user authentication or session recovery, navigate to the official application /login page
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
-    const returnTo = (args?.state as { returnTo?: string })?.returnTo || '/';
+    const rawReturnTo = (args?.state as { returnTo?: string })?.returnTo;
+    const cleanReturnTo = sanitizeReturnTo(rawReturnTo);
     const entryPoint = (args?.state as { entryPoint?: string })?.entryPoint;
     const target = new URL('/login', window.location.origin);
-    if (returnTo && returnTo !== '/') target.searchParams.set('returnTo', returnTo);
+    if (cleanReturnTo && cleanReturnTo !== '/') target.searchParams.set('returnTo', cleanReturnTo);
     if (entryPoint === 'merchant') target.searchParams.set('mode', 'merchant');
     window.location.replace(target.toString());
     return;

@@ -67,3 +67,19 @@ export function isAuthPath(path?: string | null): boolean {
     clean === '/silent-callback'
   );
 }
+
+/** Sanitizes returnTo to guarantee safe intra-application redirection without open redirect vulnerabilities. */
+export function sanitizeReturnTo(path?: string | null): string | undefined {
+  if (!path || typeof path !== 'string') return undefined;
+  const trimmed = path.trim();
+  // Must be a relative path starting with '/' and not a protocol-relative '//' or backslash bypass '/\'
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return undefined;
+  if (isAuthPath(trimmed)) return undefined;
+  try {
+    const parsed = new URL(trimmed, 'http://localhost');
+    if (parsed.origin !== 'http://localhost') return undefined;
+    return parsed.pathname + parsed.search + parsed.hash;
+  } catch {
+    return undefined;
+  }
+}
