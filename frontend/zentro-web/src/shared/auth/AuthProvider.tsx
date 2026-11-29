@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildr
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { User } from 'oidc-client-ts';
-import { apiClient, setAccessToken, withBearerToken } from '@/shared/api/apiClient';
+import { apiClient, setAccessToken, setTokenRefreshHandler, withBearerToken } from '@/shared/api/apiClient';
 import { queryClient } from '@/shared/api/queryClient';
 import { ErrorState, Spinner } from '@/shared/ui';
 import { mapSupportedRoles, routeForRoles } from '@/shared/config/roles';
@@ -65,8 +65,8 @@ const SSO_RESTORE_SUPPRESSED_KEY = 'zentro.sso-restore-suppressed';
 const SWITCH_ACCOUNT_QUERY_KEY = 'switch_account';
 const SIGNED_OUT_QUERY_KEY = 'zentro_signed_out';
 const IDENTITY_CONFLICT_QUERY_KEY = 'identity_conflict';
-export const IDENTITY_CONFLICT_MESSAGE = 'This email address is already registered with a different Zentro sign-in. '
-  + 'Sign in with the method you originally used (for example your email and password), or contact Zentro support to link your sign-in methods.';
+export const IDENTITY_CONFLICT_MESSAGE = 'This email address is already registered with a different SwiftDrop sign-in. '
+  + 'Sign in with the method you originally used (for example your email and password), or contact SwiftDrop support to link your sign-in methods.';
 
 /** S1 refused to create a second business profile for an email owned by another identity. */
 function isIdentityConflict(error: unknown): boolean {
@@ -216,6 +216,62 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const accessToken = oidcUser?.access_token;
   useEffect(() => setAccessToken(accessToken), [accessToken]);
 
+  const refreshAccessToken = useCallback(async (force = false) => {
+    let current = await oidcManager.getUser();
+    const expiresSoon = current?.expires_at !== undefined && current.expires_at - Date.now() / 1000 < 120;
+    if (force || !current || current.expired || expiresSoon) {
+      try {
+        current = (await oidcManager.signinSilent()) ?? null;
+      } catch {
+        current = await oidcManager.getUser();
+      }
+    }
+    if (!current || current.expired) {
+      setAccessToken(undefined);
+      setOidcUser(null);
+      return undefined;
+    }
+    setAccessToken(current.access_token);
+    setOidcUser(current);
+    return current.access_token;
+  }, []);
+
+  useEffect(() => {
+    setTokenRefreshHandler(() => refreshAccessToken(true));
+    return () => {
+      setTokenRefreshHandler(undefined);
+    };
+  }, [refreshAccessToken]);
+
+  useEffect(() => {
+    const onExpiring = () => {
+      void refreshAccessToken(true);
+    };
+    if (typeof oidcManager.events?.addAccessTokenExpiring === 'function') {
+      oidcManager.events.addAccessTokenExpiring(onExpiring);
+    }
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void refreshAccessToken();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.addEventListener('focus', handleVisibilityOrFocus);
+    }
+
+    return () => {
+      if (typeof oidcManager.events?.removeAccessTokenExpiring === 'function') {
+        oidcManager.events.removeAccessTokenExpiring(onExpiring);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+        window.removeEventListener('focus', handleVisibilityOrFocus);
+      }
+    };
+  }, [refreshAccessToken]);
+
   const profileQuery = useQuery({
     queryKey: ['current-user', oidcUser?.profile.sub],
     enabled: Boolean(accessToken),
@@ -240,12 +296,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         // Access tokens can expire while the Keycloak session is still active.
         // Renew once and retry the profile request before treating the user as signed out.
         if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error;
-        const renewedUser = await oidcManager.signinSilent({ extraQueryParams: { prompt: 'none' } });
-        if (!renewedUser || renewedUser.expired) throw error;
-        setAccessToken(renewedUser.access_token);
-        setOidcUser(renewedUser);
+        const renewedToken = await refreshAccessToken(true);
+        if (!renewedToken) throw error;
         return (await apiClient.get<AppProfile>('/api/v1/users/me', {
-          ...withBearerToken(renewedUser.access_token),
+          ...withBearerToken(renewedToken),
           signal,
         })).data;
       }
@@ -527,22 +581,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (identityConflict) void logout(`/login?${IDENTITY_CONFLICT_QUERY_KEY}=1`);
   }, [identityConflict, logout]);
-
-  const refreshAccessToken = useCallback(async (force = false) => {
-    let current = await oidcManager.getUser();
-    const expiresSoon = current?.expires_at !== undefined && current.expires_at - Date.now() / 1000 < 60;
-    if (force || !current || current.expired || expiresSoon) {
-      current = await oidcManager.signinSilent({ extraQueryParams: { prompt: 'none' } }) ?? null;
-    }
-    if (!current || current.expired) {
-      setAccessToken(undefined);
-      setOidcUser(null);
-      return undefined;
-    }
-    setAccessToken(current.access_token);
-    setOidcUser(current);
-    return current.access_token;
-  }, []);
 
   const contextValue = useMemo<Auth>(() => ({
     user,

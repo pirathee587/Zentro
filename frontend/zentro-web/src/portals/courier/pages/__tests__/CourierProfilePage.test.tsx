@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext } from '@/shared/auth/authContext';
 import { auditAccessibility } from '@/shared/testing/accessibility';
@@ -47,8 +47,11 @@ function renderComponent(user: unknown = mockAuth.user) {
   const tree = (value: unknown) => (
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={{ ...mockAuth, user: value } as never}>
-        <MemoryRouter>
-          <CourierProfilePage />
+        <MemoryRouter initialEntries={['/courier/profile']}>
+          <Routes>
+            <Route path="/courier/profile" element={<CourierProfilePage />} />
+            <Route path="/login" element={<p>Login Page</p>} />
+          </Routes>
         </MemoryRouter>
       </AuthContext.Provider>
     </QueryClientProvider>
@@ -254,7 +257,7 @@ describe('CourierProfilePage', () => {
     });
     renderComponent();
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
-    expect(mockAuth.login).toHaveBeenCalledWith('/courier/profile', undefined, 'staff');
+    expect(await screen.findByText('Login Page')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Full Name/)).not.toBeInTheDocument();
   });
   it('supports labeled keyboard-accessible fields without DOM accessibility violations', async () => {

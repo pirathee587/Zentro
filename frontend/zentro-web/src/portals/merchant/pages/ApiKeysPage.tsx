@@ -98,7 +98,7 @@ export function ApiKeysPage() {
             <div className="sd-secret-panel-box">
               <strong ref={secretHeading} tabIndex={-1}>Copy and store this key now</strong>
               <p className="sd-cell-mute" style={{ fontSize: 12, margin: '4px 0 8px' }}>
-                For security, Zentro will not show the full key again.
+                For security, SwiftDrop will not show the full key again.
               </p>
               <code className="sd-secret-code-pill">
                 {secret}

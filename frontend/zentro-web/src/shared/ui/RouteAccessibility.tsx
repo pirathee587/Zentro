@@ -15,7 +15,7 @@ const pageNames: [RegExp, string][] = [
 export function RouteAccessibility({ portal }: { portal: string }) {
   const { pathname } = useLocation();
   useEffect(() => {
-    document.title = `${pageNames.find(([pattern]) => pattern.test(pathname))?.[1] ?? portal} | Zentro`;
+    document.title = `${pageNames.find(([pattern]) => pattern.test(pathname))?.[1] ?? portal} | SwiftDrop`;
     const main = document.querySelector('main');
     if (main) {
       if (!main.id) main.id = 'main-content';

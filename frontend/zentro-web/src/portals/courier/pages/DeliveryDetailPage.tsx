@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/useAuth';
@@ -22,7 +22,8 @@ export function DeliveryDetailPage() {
   return <DeliveryDetail key={`${principalCacheScope(user?.id)}:${deliveryId}`} deliveryId={deliveryId} />;
 }
 function DeliveryDetail({ deliveryId }: { deliveryId: string }) {
-  const { user, login } = useAuth();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const client = useQueryClient();
   const token = user?.accessToken || '';
   const scope = principalCacheScope(user?.id);
@@ -87,7 +88,7 @@ function DeliveryDetail({ deliveryId }: { deliveryId: string }) {
     <section className="staff-hero"><div><p className="courier-detail-eyebrow">Courier delivery</p><h1>{trackingRef || 'Delivery details'}</h1>
       {!unavailable && <p className="courier-delivery-id">{trackingRef ? 'Tracking reference' : 'Tracking reference unavailable'}</p>}</div></section>
     {failure ? <div className="courier-alert is-error" role="alert"><span>{unavailable ? 'Delivery not available' : deliveryError(failure)}</span>
-      {expired ? <Button onClick={() => void login(`/courier/deliveries/${deliveryId}`, undefined, 'staff')}>Sign in again</Button>
+      {expired ? <Button onClick={() => navigate('/login', { state: { from: `/courier/deliveries/${deliveryId}` } })}>Sign in again</Button>
         : !unavailable && <Button onClick={() => { void delivery.refetch().then(result => { if (result.isSuccess) void proof.refetch(); }); }}>Refresh</Button>}</div>
       : delivery.isPending || proof.isPending ? <p role="status">Loading delivery…</p>
         : <section className="courier-section courier-card courier-detail-card">

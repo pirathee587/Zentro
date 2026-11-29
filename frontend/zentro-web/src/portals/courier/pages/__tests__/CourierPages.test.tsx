@@ -3,7 +3,7 @@ import { dashboardDelivery, dashboardEnvelope } from './dashboardFixtures';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { ReactNode } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext } from '@/shared/auth/authContext';
 import * as api from '../../api/deliveryApi';
@@ -44,7 +44,12 @@ function mount(page: ReactNode, user: unknown = account) {
           } as never
         }
       >
-        <MemoryRouter>{page}</MemoryRouter>
+        <MemoryRouter>
+          <Routes>
+            <Route path="*" element={page} />
+            <Route path="/login" element={<p>Login Page</p>} />
+          </Routes>
+        </MemoryRouter>
       </AuthContext.Provider>
     </QueryClientProvider>
   );
@@ -212,7 +217,7 @@ describe('Courier secondary page security and accessibility', () => {
       .mockRejectedValue({ isAxiosError: true, response: { status: 401 } });
     mount(<CourierRoutePage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
-    expect(login).toHaveBeenCalledWith('/', undefined, 'staff');
+    expect(await screen.findByText('Login Page')).toBeInTheDocument();
     expect(read).toHaveBeenCalledTimes(1);
   });
   it('rejects malformed assignment data rather than inventing a delivery', async () => {

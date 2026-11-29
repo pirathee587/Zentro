@@ -238,6 +238,62 @@ describe('MerchantApprovalsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('handles 409 conflict idempotently when server status matches requested decision', async () => {
+    let callCount = 0;
+    server.use(
+      http.get('*/api/v1/admin/merchants', () => {
+        callCount++;
+        if (callCount > 1) {
+          // On second call (refetch after 409), server already has APPROVED
+          return HttpResponse.json([
+            { ...PENDING_APP, status: 'APPROVED', reviewedAt: '2026-01-16T12:00:00Z' },
+            APPROVED_APP,
+            REJECTED_APP,
+          ]);
+        }
+        return HttpResponse.json([PENDING_APP, APPROVED_APP, REJECTED_APP]);
+      }),
+      http.patch('*/api/v1/admin/merchants/:id', () =>
+        HttpResponse.json({ message: 'Already reviewed' }, { status: 409 }),
+      ),
+    );
+
+    renderApprovals();
+    await screen.findByText('Pending Corp');
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+    expect(
+      await screen.findByText(/Pending Corp is already approved\./i),
+    ).toBeInTheDocument();
+  });
+
+  it('handles 409 conflict and shows conflict error when server status differs from requested decision', async () => {
+    let callCount = 0;
+    server.use(
+      http.get('*/api/v1/admin/merchants', () => {
+        callCount++;
+        if (callCount > 1) {
+          // On second call (refetch after 409), server already has REJECTED
+          return HttpResponse.json([
+            { ...PENDING_APP, status: 'REJECTED', rejectionReason: 'Reviewed by another admin' },
+            APPROVED_APP,
+            REJECTED_APP,
+          ]);
+        }
+        return HttpResponse.json([PENDING_APP, APPROVED_APP, REJECTED_APP]);
+      }),
+      http.patch('*/api/v1/admin/merchants/:id', () =>
+        HttpResponse.json({ message: 'Already reviewed' }, { status: 409 }),
+      ),
+    );
+
+    renderApprovals();
+    await screen.findByText('Pending Corp');
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+    expect(
+      await screen.findByText(/Conflict: Pending Corp has already been rejected by another dispatcher\./i),
+    ).toBeInTheDocument();
+  });
+
   it('does not display action buttons when no access token', () => {
     renderApprovals({ ...DISPATCHER_AUTH, accessToken: '' });
     // No applications should load (query disabled)

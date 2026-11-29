@@ -49,25 +49,75 @@ function NotificationList({ portal, history = false, close }: { portal: Role; hi
       if (item.target.startsWith(`${home(portal)}/`)) { navigate(item.target); close?.(); }
     } catch { /* The mutation error is displayed below. */ }
   };
+  const unreadCount = query.data?.unread ?? 0;
   return <>
-    <div className="zentro-inbox-heading"><h2>{history ? 'Notification history' : 'Notifications'}</h2>
-      <Button onClick={() => readAll.mutate()} disabled={!query.data?.unread || readAll.isPending}>Mark all as read</Button></div>
-    {query.isPending && <p role="status">Loading notifications…</p>}
-    {query.isError && <p role="alert">{unavailable(query.error) ? 'Notifications are not available yet.' : 'Could not load notifications.'} <Button onClick={() => void query.refetch()}>Try again</Button></p>}
-    {(read.isError || readAll.isError) && <p role="alert">Could not mark notifications as read. Please try again.</p>}
-    {query.data?.items.length === 0 && <p>No notifications yet.</p>}
-    <ul className="zentro-inbox-list">{query.data?.items.map(item => <li key={item.id} className={item.readAt ? '' : 'zentro-inbox-unread'}>
-      <Button type="button" onClick={() => void open(item)} disabled={read.isPending}>
-        <span aria-hidden="true">{item.type.includes('FAILED') || item.type.includes('REJECTED') || item.type.includes('BLOCKED')
-          ? <AlertTriangle size={18} /> : item.type.includes('DELIVERED') || item.type.includes('COMPLETED') ? <CheckCircle size={18} /> : <Package size={18} />}</span>
-        <span><strong>{item.title}</strong>{!item.readAt && <span className="zentro-inbox-new"> Unread</span>}
-          <span className="zentro-inbox-message">{item.message}</span>
-          <time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString()}</time></span>
+    <div className="zentro-inbox-heading">
+      <div className="zentro-inbox-title-wrap">
+        <h2>{history ? 'Notification history' : 'Notifications'}</h2>
+        {unreadCount > 0 && <span className="zentro-inbox-count-badge">{unreadCount} new</span>}
+      </div>
+      <Button
+        onClick={() => readAll.mutate()}
+        disabled={!query.data?.unread || readAll.isPending}
+        className="zentro-inbox-mark-read"
+      >
+        Mark all as read
       </Button>
-    </li>)}</ul>
-    {history ? <nav aria-label="Notification pages"><Button disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button>
-      <span> Page {page + 1} </span><Button disabled={!query.data || (page + 1) * 20 >= query.data.total} onClick={() => setPage(p => p + 1)}>Next</Button></nav>
-      : <Link to={`${home(portal)}/notifications`} onClick={close}>View all notifications</Link>}
+    </div>
+    {query.isPending && <p role="status" className="zentro-inbox-status">Loading notifications…</p>}
+    {query.isError && (
+      <p role="alert" className="zentro-inbox-error">
+        {unavailable(query.error) ? 'Notifications are not available yet.' : 'Could not load notifications.'}{' '}
+        <Button onClick={() => void query.refetch()}>Try again</Button>
+      </p>
+    )}
+    {(read.isError || readAll.isError) && (
+      <p role="alert" className="zentro-inbox-error">Could not mark notifications as read. Please try again.</p>
+    )}
+    {query.data?.items.length === 0 && (
+      <div className="zentro-inbox-empty">
+        <CheckCircle className="zentro-inbox-empty-icon" size={24} aria-hidden="true" />
+        <p className="zentro-inbox-empty-title">You're all caught up.</p>
+      </div>
+    )}
+    <ul className="zentro-inbox-list">
+      {query.data?.items.map(item => (
+        <li key={item.id} className={item.readAt ? '' : 'zentro-inbox-unread'}>
+          <Button type="button" onClick={() => void open(item)} disabled={read.isPending}>
+            <span className="zentro-inbox-icon" aria-hidden="true">
+              {item.type.includes('FAILED') || item.type.includes('REJECTED') || item.type.includes('BLOCKED') ? (
+                <AlertTriangle size={18} />
+              ) : item.type.includes('DELIVERED') || item.type.includes('COMPLETED') ? (
+                <CheckCircle size={18} />
+              ) : (
+                <Package size={18} />
+              )}
+            </span>
+            <span className="zentro-inbox-item-body">
+              <span className="zentro-inbox-item-header">
+                <strong>{item.title}</strong>
+                {!item.readAt && <span className="zentro-inbox-new"> Unread</span>}
+              </span>
+              <span className="zentro-inbox-message">{item.message}</span>
+              <time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString()}</time>
+            </span>
+          </Button>
+        </li>
+      ))}
+    </ul>
+    {history ? (
+      <nav aria-label="Notification pages" className="zentro-inbox-pagination">
+        <Button disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button>
+        <span> Page {page + 1} </span>
+        <Button disabled={!query.data || (page + 1) * 20 >= query.data.total} onClick={() => setPage(p => p + 1)}>Next</Button>
+      </nav>
+    ) : (query.data?.items && query.data.items.length > 0) ? (
+      <div className="zentro-inbox-footer">
+        <Link to={`${home(portal)}/notifications`} onClick={close} className="zentro-inbox-view-all">
+          View all notifications
+        </Link>
+      </div>
+    ) : null}
   </>;
 }
 

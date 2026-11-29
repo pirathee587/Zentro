@@ -42,6 +42,7 @@ function renderPages(path = `/courier/deliveries/${parcelId}`) {
     <MemoryRouter initialEntries={[path]}><Routes>
       <Route path="/courier" element={<TodayDeliveriesPage />} />
       <Route path="/courier/deliveries/:deliveryId" element={<DeliveryDetailPage />} />
+      <Route path="/login" element={<p>Login Page</p>} />
     </Routes></MemoryRouter>
   </AuthContext.Provider></QueryClientProvider>);
   return { ...view, client };
@@ -306,7 +307,7 @@ describe('assigned-delivery access and recovery', () => {
     expect(calls).toBe(1);
     if (status === 401) {
       fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
-      expect(auth.login).toHaveBeenCalledWith('/courier', undefined, 'staff');
+      expect(await screen.findByText('Login Page')).toBeInTheDocument();
     }
   });
   it('retries a list dependency failure explicitly', async () => {

@@ -246,7 +246,7 @@ export const HistoryPage: React.FC = () => {
                     <Button
                       variant="outline"
                       size="small"
-                      onClick={() => navigate('/login')}
+                      onClick={() => navigate('/login', { state: { from: '/customer/history' } })}
                     >
                       Sign in again
                     </Button>

@@ -1,12 +1,13 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/shared/auth/useAuth';
 import { Button, ErrorState, Spinner } from '@/shared/ui';
 import { routeForRoles } from '@/shared/config/roles';
 import { isAuthPath } from '@/shared/auth/authContext';
 
 export function CallbackPage() {
-  const { user, login, loading } = useAuth();
+  const { user, loading } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   if (!user) {
     return loading ? (
@@ -14,7 +15,7 @@ export function CallbackPage() {
     ) : (
       <section className="auth-card">
         <ErrorState message="We could not complete sign in. Please try again." />
-        <Button onClick={() => void login('/')}>Try again</Button>
+        <Button onClick={() => navigate('/login')}>Try again</Button>
       </section>
     );
   }

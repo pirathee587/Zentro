@@ -52,7 +52,7 @@ describe('notification portals', () => {
     cleanup();
     vi.mocked(notificationApi.list).mockResolvedValue({ page: 0, items: [], unread: 0, total: 0 });
     mount(<NotificationHistory portal="CUSTOMER" />);
-    expect(await screen.findByText('No notifications yet.')).toBeInTheDocument();
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
   });
   it('shows a recoverable history error', async () => {
     auth('CUSTOMER'); vi.mocked(notificationApi.list).mockRejectedValue(new Error('offline'));
@@ -71,6 +71,26 @@ describe('notification portals', () => {
     expect(vi.mocked(useInboxStream).mock.calls.at(-1)?.[1]).toBeUndefined();
     vi.mocked(notificationApi.list).mockResolvedValue({ page: 0, total: 0, unread: 0, items: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('No notifications yet.')).toBeInTheDocument();
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
+  });
+  it('closes dropdown and restores focus on Escape key', async () => {
+    auth('CUSTOMER');
+    mount(<NotificationBell portal="CUSTOMER" />);
+    const bellBtn = await screen.findByRole('button', { name: 'View notifications, 1 unread' });
+    fireEvent.click(bellBtn);
+    expect(await screen.findByText('Parcel delivered')).toBeInTheDocument();
+    expect(screen.getByText('1 new')).toBeInTheDocument();
+
+    const inbox = screen.getByLabelText('Notifications');
+    fireEvent.keyDown(inbox, { key: 'Escape' });
+    expect(screen.queryByText('Parcel delivered')).not.toBeInTheDocument();
+  });
+  it('renders clean empty state with caught up notice', async () => {
+    auth('CUSTOMER');
+    vi.mocked(notificationApi.list).mockResolvedValue({ page: 0, items: [], unread: 0, total: 0 });
+    mount(<NotificationBell portal="CUSTOMER" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'View notifications' }));
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
+    expect(screen.queryByText('No notifications yet.')).not.toBeInTheDocument();
   });
 });

@@ -277,7 +277,7 @@ export function SignupPage() {
           <div className="absolute inset-0">
             <img
               src={DELIVERY_WAREHOUSE_IMAGE}
-              alt="Zentro delivery parcels"
+              alt="SwiftDrop delivery parcels"
               className="w-full h-full object-cover"
             />
           </div>
@@ -289,7 +289,7 @@ export function SignupPage() {
             <>
               <div className="mb-6">
                 <span className="block text-xs font-semibold tracking-[0.16em] text-orange-600 uppercase mb-2">
-                  JOIN ZENTRO
+                  JOIN SWIFTDROP
                 </span>
                 <h1 className="text-3xl font-bold text-gray-900 mb-2">
                   Create an Account

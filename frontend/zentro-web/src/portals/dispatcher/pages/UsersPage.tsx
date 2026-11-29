@@ -68,12 +68,15 @@ function DeleteUserModal({
   const [error, setError] = useState('');
 
   const isSelf = user.id === currentUser?.userId || (Boolean(currentUser?.email) && user.email.toLowerCase() === currentUser?.email?.toLowerCase());
+  const deleting = useRef(false);
 
   const handleDelete = async () => {
     if (isSelf) {
       setError('You cannot delete your own account.');
       return;
     }
+    if (deleting.current) return;
+    deleting.current = true;
     setLoading(true);
     setError('');
     try {
@@ -88,6 +91,7 @@ function DeleteUserModal({
       const detail = problem?.detail || problem?.message;
       setError(detail || friendlyApiError(err, 'Failed to delete user account.'));
       setLoading(false);
+      deleting.current = false;
     }
   };
 
@@ -123,7 +127,7 @@ function DeleteUserModal({
             Are you sure you want to permanently delete <strong>{user.name || user.email}</strong> (<code>{user.email}</code>)?
           </p>
           <p style={{ color: 'var(--err)', fontSize: '13px', background: 'var(--warm-pale)', padding: '10px', borderRadius: '6px', border: '1px solid var(--warm-pale)' }}>
-            This will permanently delete the user in Keycloak and remove all associated profile data in Zentro.
+            This will permanently delete the user in Keycloak and remove all associated profile data in SwiftDrop.
           </p>
 
           {error && <div className="staff-error" role="alert" style={{ marginBottom: '12px' }}>{error}</div>}

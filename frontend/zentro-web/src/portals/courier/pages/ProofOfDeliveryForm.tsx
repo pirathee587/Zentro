@@ -56,11 +56,11 @@ export function ProofOfDeliveryForm({ save, reconcile, saved }: Props) {
         setErrors(Object.fromEntries(['recipientName', 'notes', 'proofReference']
           .filter(field => typeof fields[field] === 'string').map(field => [field, 'Check this field.'])));
       }
-      setError(deliveryError(failure)); setUncertain(true);
       try {
         const existing = await reconcile();
-        if (existing) { saved(existing); setError(''); setUncertain(false); }
+        if (existing) { saved(existing); setError(''); setUncertain(false); return; }
       } catch { /* Preserve inputs until the saved result can be checked. */ }
+      setError(deliveryError(failure)); setUncertain(true);
     } finally { busy.current = false; setPending(false); }
   }
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);

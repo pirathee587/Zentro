@@ -1,6 +1,6 @@
 import { NotificationBell } from '@/shared/domain/notifications/NotificationBell';
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/shared/auth/useAuth';
 import {
   useTheme,
@@ -100,62 +100,56 @@ export function MerchantLayout() {
             <NotificationBell portal="MERCHANT" />
 
             {/* User profile dropdown button */}
-            <div className="sd-profile-menu-wrap" ref={profileRef}>
+            <div
+              className="sd-profile-menu-wrap"
+              ref={profileRef}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && profileOpen) {
+                  event.preventDefault();
+                  setProfileOpen(false);
+                  profileRef.current?.querySelector('button')?.focus();
+                }
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setProfileOpen(false);
+              }}
+            >
               <Button
                 type="button"
                 onClick={() => setProfileOpen((prev) => !prev)}
                 className="sd-icon-btn"
                 aria-label="Merchant account menu"
                 aria-expanded={profileOpen}
+                aria-controls="merchant-profile-panel"
                 title="Account"
               >
                 <UserIcon size={20} strokeWidth={2} />
               </Button>
 
               {profileOpen && (
-                <div className="sd-profile-dropdown" role="menu">
+                <div className="sd-profile-dropdown" id="merchant-profile-panel">
                   <div className="sd-profile-user-info">
-                    <strong>{displayName}</strong>
-                    <small>{displayRole}</small>
+                    <div className="sd-profile-avatar-row">
+                      <div className="sd-profile-avatar-icon" aria-hidden="true">
+                        <UserIcon size={18} strokeWidth={1.75} />
+                      </div>
+                      <div className="sd-profile-text-col">
+                        <strong className="sd-profile-name">{displayName}</strong>
+                        {user?.email && <span className="sd-profile-email">{user.email}</span>}
+                        <small className="sd-profile-role">{displayRole}</small>
+                      </div>
+                    </div>
                   </div>
-                  <hr className="sd-dropdown-divider" />
-                  <Link
-                    to="/merchant/dashboard/orders"
-                    className="sd-dropdown-item"
-                    role="menuitem"
-                    onClick={() => setProfileOpen(false)}
-                  >
-                    Orders
-                  </Link>
-                  <Link
-                    to="/merchant/dashboard/billing"
-                    className="sd-dropdown-item"
-                    role="menuitem"
-                    onClick={() => setProfileOpen(false)}
-                  >
-                    Billing
-                  </Link>
-                  {user?.roles?.includes('CUSTOMER') && (
-                    <Link
-                      to="/customer"
-                      className="sd-dropdown-item"
-                      role="menuitem"
-                      onClick={() => setProfileOpen(false)}
-                    >
-                      Customer Portal
-                    </Link>
-                  )}
                   <hr className="sd-dropdown-divider" />
                   <Button
                     type="button"
                     className="sd-dropdown-logout-btn"
-                    role="menuitem"
                     onClick={() => {
                       setProfileOpen(false);
                       void logout();
                     }}
                   >
-                    Log out
+                    Sign out
                   </Button>
                 </div>
               )}

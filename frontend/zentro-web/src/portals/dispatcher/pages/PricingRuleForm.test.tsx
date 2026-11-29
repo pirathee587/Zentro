@@ -212,7 +212,7 @@ describe('PricingRuleForm', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm and save' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We could not reach Zentro. Check your connection and try again. Your changes are kept.',
+      'We could not reach SwiftDrop. Check your connection and try again. Your changes are kept.',
     );
     expect(screen.getByLabelText('Base fee (LKR)')).toHaveValue('600');
     expect(screen.getByLabelText('Express surcharge (LKR)')).toHaveValue('350');

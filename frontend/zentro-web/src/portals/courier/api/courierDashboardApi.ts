@@ -37,7 +37,7 @@ function dashboardMessage(kind: ErrorKind): string {
     case 'profile': return 'Your courier profile could not be verified. Please contact dispatch.';
     case 'ownership': return 'Your assignments have changed. Refresh to see your current deliveries.';
     case 'dependency': return 'Delivery dashboard data is temporarily unavailable. Please try again later.';
-    case 'network': return 'We could not reach Zentro. Check your connection and try again.';
+    case 'network': return 'We could not reach SwiftDrop. Check your connection and try again.';
     default: return 'The delivery dashboard could not be loaded. Please try again later.';
   }
 }

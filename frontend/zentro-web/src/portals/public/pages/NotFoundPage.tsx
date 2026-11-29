@@ -8,7 +8,7 @@ export function NotFoundPage() {
     <main id="main-content" className="p-6">
       <h1>Page not found</h1>
       <p>The page you asked for does not exist.</p>
-      <Link to="/">Go to the Zentro home page</Link>
+      <Link to="/">Go to the SwiftDrop home page</Link>
     </main>
   </>;
 }

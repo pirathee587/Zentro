@@ -20,7 +20,7 @@ function responseStatus(error: unknown): number | undefined {
 }
 
 export function MerchantApplicationPage() {
-  const { user, login, refreshAccessToken } = useAuth();
+  const { user, refreshAccessToken } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -110,7 +110,7 @@ export function MerchantApplicationPage() {
           if (user?.roles.includes('MERCHANT')) {
             navigate('/merchant/dashboard', { replace: true });
           } else {
-            void login('/merchant/dashboard', undefined, 'merchant');
+            navigate('/login', { state: { from: '/merchant/dashboard', mode: 'merchant' } });
           }
         }}
       >
@@ -121,12 +121,77 @@ export function MerchantApplicationPage() {
   }
 
   if (status === 'PENDING') {
-    return <section className="auth-card merchant-application-card">
-      <span className="eyebrow">APPLICATION STATUS</span>
-      <h1>Your application is <em>PENDING.</em></h1>
-      <p>Your business profile is pending review. We'll update this page when a decision is made.</p>
-      <Button variant="secondary" onClick={() => { setForcedPending(false); void application.refetch(); }}>Refresh status</Button>
-    </section>;
+    const businessName = application.data?.businessName || form.businessName;
+    const businessRegNo = form.businessRegNo;
+    const contactPhone = form.contactPhone;
+
+    return (
+      <section className="auth-card merchant-application-card" aria-labelledby="status-heading">
+        <span className="eyebrow">APPLICATION STATUS</span>
+        <h1 id="status-heading">Your application is <em>PENDING.</em></h1>
+        <p>Your business profile is pending review. We'll update this page when a decision is made.</p>
+
+        {/* Real Backend Status Progress Indicator */}
+        <div className="merchant-status-stepper">
+          <div className="merchant-status-step-header">
+            <span className="merchant-status-pulse-dot" aria-hidden="true" />
+            <strong>Step 2 of 3: Dispatcher Review in Progress</strong>
+          </div>
+
+          <div className="merchant-status-steps-list">
+            <div className="merchant-status-step-done">
+              <span>✓</span>
+              <span>1. Registration details submitted</span>
+            </div>
+            <div className="merchant-status-step-current">
+              <span>●</span>
+              <span>2. Operations verification &amp; approval</span>
+            </div>
+            <div className="merchant-status-step-pending">
+              <span>○</span>
+              <span>3. Dashboard &amp; API credentials activation</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Submitted Business Details (if available) */}
+        {businessName && (
+          <div className="merchant-status-details-card">
+            <div className="merchant-status-details-row">
+              <span className="merchant-status-details-label">Business name</span>
+              <strong className="merchant-status-details-value">{businessName}</strong>
+            </div>
+            {businessRegNo && (
+              <div className="merchant-status-details-row">
+                <span className="merchant-status-details-label">Registration No</span>
+                <strong className="merchant-status-details-value">{businessRegNo}</strong>
+              </div>
+            )}
+            {contactPhone && (
+              <div className="merchant-status-details-row">
+                <span className="merchant-status-details-label">Contact Phone</span>
+                <strong className="merchant-status-details-value">{contactPhone}</strong>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="merchant-status-actions">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setForcedPending(false);
+              void application.refetch();
+            }}
+          >
+            Refresh status
+          </Button>
+          <small className="merchant-status-hint">
+            Decisions take effect immediately once approved by dispatch operations.
+          </small>
+        </div>
+      </section>
+    );
   }
 
   if (status === 'SUSPENDED') {

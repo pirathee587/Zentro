@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CheckCircle2, MapPin, Package, RefreshCw, Truck } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { useAuth } from '@/shared/auth/useAuth';
@@ -62,7 +62,8 @@ export function TodayDeliveriesPage() {
   return <CourierToday key={principalCacheScope(user?.id)} />;
 }
 function CourierToday() {
-  const { user, login } = useAuth();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const query = useCourierTodayDashboard(page);
   const result = user?.accessToken && !query.isError ? query.data : undefined;
@@ -81,7 +82,7 @@ function CourierToday() {
     {!user?.accessToken && <p role="status">Sign in to view your deliveries.</p>}
     {query.isError && <div className="ct-alert" role="alert"><p>{dashboardErrorMessage(query.error)}</p>
       {query.error instanceof CourierDashboardError && query.error.kind === 'unauthorized'
-        ? <Button onClick={() => void login('/courier', undefined, 'staff')}>Sign in again</Button>
+        ? <Button onClick={() => navigate('/login', { state: { from: '/courier' } })}>Sign in again</Button>
         : canRetry && <Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>}</div>}
     {dashboard && <>
       <section className="ct-stats" aria-label="Delivery statistics">

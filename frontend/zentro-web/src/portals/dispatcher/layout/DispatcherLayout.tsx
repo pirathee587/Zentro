@@ -1,6 +1,6 @@
 import { NotificationBell } from '@/shared/domain/notifications/NotificationBell';
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/shared/auth/useAuth';
 import {
   useTheme,
@@ -106,80 +106,56 @@ export function DispatcherLayout() {
             <NotificationBell portal="DISPATCHER" />
 
             {/* User profile dropdown button */}
-            <div className="sd-profile-menu-wrap" ref={profileRef}>
+            <div
+              className="sd-profile-menu-wrap"
+              ref={profileRef}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && profileOpen) {
+                  event.preventDefault();
+                  setProfileOpen(false);
+                  profileRef.current?.querySelector('button')?.focus();
+                }
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setProfileOpen(false);
+              }}
+            >
               <Button
                 type="button"
                 onClick={() => setProfileOpen((prev) => !prev)}
                 className="sd-icon-btn"
                 aria-label="Dispatcher account menu"
                 aria-expanded={profileOpen}
+                aria-controls="dispatcher-profile-panel"
                 title="Account"
               >
                 <UserIcon size={20} strokeWidth={2} />
               </Button>
 
               {profileOpen && (
-                <div className="sd-profile-dropdown" role="menu">
+                <div className="sd-profile-dropdown" id="dispatcher-profile-panel">
                   <div className="sd-profile-user-info">
-                    <strong>{displayName}</strong>
-                    <small>{displayRole}</small>
+                    <div className="sd-profile-avatar-row">
+                      <div className="sd-profile-avatar-icon" aria-hidden="true">
+                        <UserIcon size={18} strokeWidth={1.75} />
+                      </div>
+                      <div className="sd-profile-text-col">
+                        <strong className="sd-profile-name">{displayName}</strong>
+                        {user?.email && <span className="sd-profile-email">{user.email}</span>}
+                        <small className="sd-profile-role">{displayRole}</small>
+                      </div>
+                    </div>
                   </div>
-                  <hr className="sd-dropdown-divider" />
-                  <Link
-                    to="/dispatcher/users"
-                    className="sd-dropdown-item"
-                    role="menuitem"
-                    onClick={() => setProfileOpen(false)}
-                  >
-                    User Management
-                  </Link>
-                  <Link
-                    to="/dispatcher/merchant-approvals"
-                    className="sd-dropdown-item"
-                    role="menuitem"
-                    onClick={() => setProfileOpen(false)}
-                  >
-                    Merchant Applications
-                  </Link>
-                  <Link
-                    to="/dispatcher/integration-attempts"
-                    className="sd-dropdown-item"
-                    role="menuitem"
-                    onClick={() => setProfileOpen(false)}
-                  >
-                    Notification Logs
-                  </Link>
-                  {user?.roles?.includes('COURIER') && (
-                    <Link
-                      to="/courier"
-                      className="sd-dropdown-item"
-                      role="menuitem"
-                      onClick={() => setProfileOpen(false)}
-                    >
-                      Courier Portal
-                    </Link>
-                  )}
-                  {user?.roles?.includes('CUSTOMER') && (
-                    <Link
-                      to="/customer"
-                      className="sd-dropdown-item"
-                      role="menuitem"
-                      onClick={() => setProfileOpen(false)}
-                    >
-                      Customer Portal
-                    </Link>
-                  )}
                   <hr className="sd-dropdown-divider" />
                   <Button
                     type="button"
                     className="sd-dropdown-logout-btn"
-                    role="menuitem"
                     onClick={() => {
                       setProfileOpen(false);
                       void logout();
                     }}
                   >
-                    Log out
+                    Sign out
                   </Button>
                 </div>
               )}

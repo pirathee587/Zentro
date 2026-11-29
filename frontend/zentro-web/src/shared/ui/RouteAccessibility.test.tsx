@@ -9,11 +9,11 @@ it('provides a skip link and focuses main on route changes with non-personal pag
   render(<MemoryRouter initialEntries={['/customer/history']}><RouteAccessibility portal="Customer dashboard" />
     <Routes><Route path="*" element={<main><h1>Synthetic account name</h1><Link to="/customer/track/PRIVATE-ID">Track parcel</Link></main>} /></Routes>
   </MemoryRouter>);
-  expect(document.title).toBe('Delivery history | Zentro');
+  expect(document.title).toBe('Delivery history | SwiftDrop');
   expect(screen.getByRole('main')).toHaveFocus();
   expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main-content');
   await user.click(screen.getByRole('link', { name: 'Track parcel' }));
-  expect(document.title).toBe('Track a parcel | Zentro');
+  expect(document.title).toBe('Track a parcel | SwiftDrop');
   expect(document.title).not.toMatch(/PRIVATE|Synthetic/);
   expect(screen.getByRole('main')).toHaveFocus();
 });

@@ -31,11 +31,11 @@ export async function getProof(id: string, token: string, signal?: AbortSignal):
   }
 }
 export async function submitProof(id: string, body: SubmitProofRequest, token: string): Promise<ProofResponse> {
-  return (await apiClient.post<ProofResponse>(`${path(id)}/proof`, body, auth(token))).data;
+  return (await apiClient.post<ProofResponse>(`${path(id)}/proof`, body, { ...auth(token), timeout: 30000 })).data;
 }
 export async function submitProofPhoto(id: string, body: SubmitProofRequest, photo: File, token: string, idempotencyKey: string, onProgress?: (value: number) => void): Promise<ProofResponse> {
   const form = new FormData(); form.append('recipientName', body.recipientName); if (body.notes) form.append('notes', body.notes); form.append('proofReference', body.proofReference); form.append('photo', photo);
-  return (await apiClient.post<ProofResponse>(`${path(id)}/proof-photo`, form, { ...auth(token), headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': idempotencyKey }, onUploadProgress: event => onProgress?.(event.total ? Math.round(event.loaded * 100 / event.total) : 0) })).data;
+  return (await apiClient.post<ProofResponse>(`${path(id)}/proof-photo`, form, { ...auth(token), timeout: 60000, headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': idempotencyKey }, onUploadProgress: event => onProgress?.(event.total ? Math.round(event.loaded * 100 / event.total) : 0) })).data;
 }
 export async function acceptDelivery(id: string, token: string): Promise<unknown> {
   return (await apiClient.post(`${path(id)}/accept`, {}, auth(token))).data;

@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, PackageOpen } from 'lucide-react';
 import { Button } from '@/shared/ui';
-import { useAuth } from '@/shared/auth/useAuth';
 import { deliveryError, deliverySessionExpired, type CompletionState } from '../api/deliveryApi';
 import { completionLabels } from './courierPageUtils';
 import { CourierDashboardError, dashboardErrorMessage } from '../api/courierDashboardApi';
@@ -42,7 +41,7 @@ export function ReadState({
   error?: unknown;
   retry: () => void;
 }) {
-  const { login } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
   if (loading)
     return (
@@ -57,7 +56,7 @@ export function ReadState({
       <h2>Delivery records unavailable</h2>
       <p>{error instanceof CourierDashboardError ? dashboardErrorMessage(error) : deliveryError(error)}</p>
       {deliverySessionExpired(error) || error instanceof CourierDashboardError && error.kind === 'unauthorized' ? (
-        <Button onClick={() => void login(location.pathname + location.search, undefined, 'staff')}>
+        <Button onClick={() => navigate('/login', { state: { from: location.pathname + location.search } })}>
           Sign in again
         </Button>
       ) : (

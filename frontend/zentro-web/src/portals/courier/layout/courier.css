@@ -4,7 +4,7 @@
 
 .courier-portal.sd-courier-shell {
   min-height: 100vh;
-  background: linear-gradient(135deg, var(--bg1, #e9eaec) 20%, var(--bg2, #f6efc9) 100%) fixed;
+  background: linear-gradient(180deg, #fcfaf7 0%, #f8f7f3 100%) fixed;
   color: var(--ink, #1f1f1f);
   font-family: var(--sd-font, 'Outfit', system-ui, -apple-system, sans-serif);
   display: flex;
@@ -187,19 +187,55 @@ html[data-theme="dark"] .sd-profile-dropdown {
 }
 
 .sd-profile-user-info {
-  padding: 10px 12px;
+  padding: 8px 10px;
+}
+
+.sd-profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sd-profile-avatar-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface, #f5f4ef);
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink, #1f1f1f);
+  flex-shrink: 0;
+}
+
+.sd-profile-text-col {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
+  min-width: 0;
 }
 
-.sd-profile-user-info strong {
-  font-size: 14px;
+.sd-profile-name {
+  font-size: 13px;
+  font-weight: 600;
   color: var(--ink, #1f1f1f);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.sd-profile-user-info small {
+.sd-profile-email {
   font-size: 11px;
+  color: var(--mute, #686868);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sd-profile-role {
+  font-size: 10px;
+  font-weight: 600;
   color: var(--mute, #686868);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -270,11 +306,11 @@ html[data-theme="dark"] .sd-dropdown-item:hover {
 
 .sd-page-title {
   margin: 0;
-  font-size: clamp(30px, 3.5vw, 42px);
-  font-weight: 500;
-  letter-spacing: -0.6px;
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.4px;
   color: var(--ink, #1f1f1f);
-  line-height: 1.15;
+  line-height: 1.25;
 }
 
 .sd-page-subtitle {
@@ -409,8 +445,8 @@ html[data-theme="dark"] .sd-card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #ffd84d;
-  color: #1f1f1f;
+  background: var(--z-orange, #ff7a2f);
+  color: #ffffff;
   font-size: 13px;
   font-weight: 600;
   padding: 8px 18px;
@@ -419,10 +455,11 @@ html[data-theme="dark"] .sd-card {
   cursor: pointer;
   transition: transform 0.12s ease, filter 0.12s ease;
   white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(255, 122, 47, 0.25);
 }
 
 .sd-btn-yellow:hover {
-  filter: brightness(0.96);
+  background: var(--z-orange-strong, #ff6418);
   transform: translateY(-1px);
 }
 
@@ -486,8 +523,8 @@ html[data-theme="dark"] .sd-btn-pill-light {
   align-items: center;
   padding: 4px 14px;
   border-radius: 9999px;
-  background: #ffd84d;
-  color: #1f1f1f;
+  background: var(--z-orange-soft, #fff0e4);
+  color: var(--z-orange-strong, #ff6418);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;

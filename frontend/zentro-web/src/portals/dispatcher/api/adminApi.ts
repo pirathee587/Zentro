@@ -56,11 +56,11 @@ export async function updateUser(
   userId: string,
   request: AdminUpdateUserRequest,
 ): Promise<AdminUserProfile> {
-  return (await apiClient.patch<AdminUserProfile>(`/api/v1/admin/users/${userId}`, request)).data;
+  return (await apiClient.patch<AdminUserProfile>(`/api/v1/admin/users/${userId}`, request, { timeout: 30000 })).data;
 }
 
 export async function deleteUser(userId: string): Promise<void> {
-  await apiClient.delete(`/api/v1/admin/users/${userId}`);
+  await apiClient.delete(`/api/v1/admin/users/${userId}`, { timeout: 30000 });
 }
 
 export type CreateCourierRequest = {
@@ -131,7 +131,9 @@ export async function reviewMerchantApplication(
   request: ReviewMerchantRequest,
 ): Promise<MerchantApplication> {
   return (
-    await apiClient.patch<MerchantApplication>(`/api/v1/admin/merchants/${applicationId}`, request)
+    await apiClient.patch<MerchantApplication>(`/api/v1/admin/merchants/${applicationId}`, request, {
+      timeout: 30000,
+    })
   ).data;
 }
 
@@ -140,7 +142,11 @@ export async function suspendMerchantApplication(
   reason: string,
 ): Promise<MerchantApplication> {
   return (
-    await apiClient.patch<MerchantApplication>(`/api/v1/admin/merchants/${applicationId}/suspend`, { reason })
+    await apiClient.patch<MerchantApplication>(
+      `/api/v1/admin/merchants/${applicationId}/suspend`,
+      { reason },
+      { timeout: 30000 },
+    )
   ).data;
 }
 
@@ -148,6 +154,10 @@ export async function reinstateMerchantApplication(
   applicationId: string,
 ): Promise<MerchantApplication> {
   return (
-    await apiClient.patch<MerchantApplication>(`/api/v1/admin/merchants/${applicationId}/reinstate`)
+    await apiClient.patch<MerchantApplication>(
+      `/api/v1/admin/merchants/${applicationId}/reinstate`,
+      undefined,
+      { timeout: 30000 },
+    )
   ).data;
 }

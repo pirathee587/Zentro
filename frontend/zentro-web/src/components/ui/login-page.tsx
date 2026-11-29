@@ -45,11 +45,11 @@ export function ModernLoginPage({ kind = 'customer' }: LoginPageProps) {
   const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const from = stateData?.from;
+  const from = stateData?.from ?? searchParams.get('returnTo') ?? undefined;
 
   if (user) {
     let targetDashboard: string | null = null;
-    const fromPath = stateData?.from;
+    const fromPath = stateData?.from ?? searchParams.get('returnTo') ?? undefined;
     const isValidFrom = fromPath && !isAuthPath(fromPath) && !fromPath.startsWith('//') ? fromPath : null;
 
     if (loginMode === 'merchant' || isMerchantRequested) {
@@ -139,7 +139,7 @@ export function ModernLoginPage({ kind = 'customer' }: LoginPageProps) {
           <div className="absolute inset-0">
             <img
               src={DELIVERY_WAREHOUSE_IMAGE}
-              alt="Zentro delivery parcels"
+              alt="SwiftDrop delivery parcels"
               className="w-full h-full object-cover"
             />
           </div>
@@ -217,7 +217,7 @@ export function ModernLoginPage({ kind = 'customer' }: LoginPageProps) {
                 </p>
               ) : (
                 <small id="auth-email-hint" className="sr-only">
-                  Use your Zentro account email.
+                  Use your SwiftDrop account email.
                 </small>
               )}
             </div>
@@ -320,7 +320,7 @@ export function ModernLoginPage({ kind = 'customer' }: LoginPageProps) {
           {/* Bottom Links with Customer/Merchant Switcher */}
           <div className="mt-6 text-center space-y-2 text-xs">
             <p className="text-gray-500">
-              New to Zentro?{' '}
+              New to SwiftDrop?{' '}
               <Link
                 to={loginMode === 'merchant' ? "/register?intent=merchant" : "/register"}
                 className="text-orange-600 hover:text-orange-700 font-semibold"
