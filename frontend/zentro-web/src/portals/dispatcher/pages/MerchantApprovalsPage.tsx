@@ -10,7 +10,6 @@ import {
   reviewMerchantApplication,
   listUsers,
   type AdminUserProfile,
-  type MerchantApplication,
 } from '../api/adminApi';
 import { listCouriersAdmin, updateCourierAdmin } from '../api/courierAdminApi';
 import {

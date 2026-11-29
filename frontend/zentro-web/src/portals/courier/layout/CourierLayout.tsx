@@ -160,7 +160,7 @@ export function CourierLayout() {
                     </div>
                   </div>
                   <hr className="sd-dropdown-divider" />
-                  <button
+                  <Button
                     type="button"
                     className="sd-dropdown-logout-btn"
                     onClick={() => {
@@ -169,7 +169,7 @@ export function CourierLayout() {
                     }}
                   >
                     Sign out
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

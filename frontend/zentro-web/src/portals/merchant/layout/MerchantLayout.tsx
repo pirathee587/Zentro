@@ -141,7 +141,7 @@ export function MerchantLayout() {
                     </div>
                   </div>
                   <hr className="sd-dropdown-divider" />
-                  <button
+                  <Button
                     type="button"
                     className="sd-dropdown-logout-btn"
                     onClick={() => {
@@ -150,7 +150,7 @@ export function MerchantLayout() {
                     }}
                   >
                     Sign out
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

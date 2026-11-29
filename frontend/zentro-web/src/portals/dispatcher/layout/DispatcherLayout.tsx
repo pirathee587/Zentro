@@ -147,7 +147,7 @@ export function DispatcherLayout() {
                     </div>
                   </div>
                   <hr className="sd-dropdown-divider" />
-                  <button
+                  <Button
                     type="button"
                     className="sd-dropdown-logout-btn"
                     onClick={() => {
@@ -156,7 +156,7 @@ export function DispatcherLayout() {
                     }}
                   >
                     Sign out
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

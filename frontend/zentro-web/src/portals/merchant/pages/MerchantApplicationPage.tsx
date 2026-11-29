@@ -20,7 +20,7 @@ function responseStatus(error: unknown): number | undefined {
 }
 
 export function MerchantApplicationPage() {
-  const { user, login, refreshAccessToken } = useAuth();
+  const { user, refreshAccessToken } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();

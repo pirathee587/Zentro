@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, PackageOpen } from 'lucide-react';
 import { Button } from '@/shared/ui';
-import { useAuth } from '@/shared/auth/useAuth';
 import { deliveryError, deliverySessionExpired, type CompletionState } from '../api/deliveryApi';
 import { completionLabels } from './courierPageUtils';
 import { CourierDashboardError, dashboardErrorMessage } from '../api/courierDashboardApi';

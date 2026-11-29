@@ -131,7 +131,7 @@ export const Header: React.FC = () => {
                   </div>
                 </div>
                 <hr className="sd-dropdown-divider" />
-                <button
+                <BaseButton
                   type="button"
                   className="sd-dropdown-logout-btn"
                   onClick={() => {
@@ -140,7 +140,7 @@ export const Header: React.FC = () => {
                   }}
                 >
                   Sign out
-                </button>
+                </BaseButton>
               </div>
             )}
           </div>
