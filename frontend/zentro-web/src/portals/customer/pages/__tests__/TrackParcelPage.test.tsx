@@ -227,6 +227,26 @@ describe('TrackView and Tracking Pages', () => {
     });
   });
 
+  it('tracks the synthetic production sample parcel from the empty state', async () => {
+    const getParcelSpy = vi.spyOn(customerApi, 'getParcel').mockResolvedValue(mockInProgressParcel);
+
+    render(
+      <MemoryRouter initialEntries={['/track']}>
+        <ToastProvider>
+          <TrackView />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText(/Tracking number/i)).toHaveAttribute('placeholder', 'e.g. ZT-TA405D79KK');
+    fireEvent.click(screen.getByRole('button', { name: 'Track sample shipment (ZT-TA405D79KK)' }));
+
+    await waitFor(() => {
+      expect(getParcelSpy).toHaveBeenCalledWith('ZT-TA405D79KK', false);
+    });
+    expect(screen.getByLabelText(/Tracking number/i)).toHaveValue('ZT-TA405D79KK');
+  });
+
   it('shows "No parcel found for that number" error with role="alert" when parcel does not exist', async () => {
     vi.spyOn(customerApi, 'getParcel').mockResolvedValue(null);
 

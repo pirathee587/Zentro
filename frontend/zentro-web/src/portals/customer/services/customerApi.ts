@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { getDashboardData, getCustomerDelivery } from './dashboardGraphql';
-import { graphqlQuery } from '@/shared/api/graphqlClient';
+import { graphqlQuery, GraphqlRequestError } from '@/shared/api/graphqlClient';
 import { apiClient, getAccessToken } from '@/shared/api/apiClient';
 import { customerApiConfig } from './config';
 import { normalizeParcelStatus, formatMoney, formatDate } from './formatters';
@@ -440,15 +440,32 @@ export async function getParcel(idOrRef: string, publicOnly = false): Promise<Pa
     const owned = await getCustomerDelivery(reference);
     if (owned) return owned;
   }
-  const { publicTracking } = await graphqlQuery<{ publicTracking: RawTrackingPayload | null }>(
-    `query CustomerTracking($trackingRef: String!) {
-      publicTracking(trackingRef: $trackingRef) {
-        trackingRef status category size description originCity destinationCity estimatedDays
-        estimatedDeliveryDate createdAt deliveredAt failureReason
-        events { id title description occurredAt status }
-      }
-    }`, { trackingRef: reference.toUpperCase() });
+  let publicTracking: RawTrackingPayload | null;
+  try {
+    ({ publicTracking } = await graphqlQuery<{ publicTracking: RawTrackingPayload | null }>(
+      `query CustomerTracking($trackingRef: String!) {
+        publicTracking(trackingRef: $trackingRef) {
+          trackingRef status category size description originCity destinationCity estimatedDays
+          estimatedDeliveryDate createdAt deliveredAt failureReason
+          events { id title description occurredAt status }
+        }
+      }`, { trackingRef: reference.toUpperCase() }));
+  } catch (error) {
+    // S4 reports an unknown reference as a GraphQL error; its public REST endpoint answers 404 for the
+    // same reference. Only a confirmed 404 becomes "not found"; any other failure is still reported.
+    if (error instanceof GraphqlRequestError && await isUnknownPublicReference(reference)) return null;
+    throw error;
+  }
   return publicTracking ? normalizeParcelRecord(publicTracking) : null;
+}
+
+async function isUnknownPublicReference(reference: string): Promise<boolean> {
+  try {
+    await apiClient.get(`/api/v1/tracking/${encodeURIComponent(reference.toUpperCase())}`);
+    return false;
+  } catch (error) {
+    return axios.isAxiosError(error) && error.response?.status === 404;
+  }
 }
 
 export function subscribeToParcel(idOrRef: string, callback: (parcel: Parcel) => void, publicOnly = false): () => void {

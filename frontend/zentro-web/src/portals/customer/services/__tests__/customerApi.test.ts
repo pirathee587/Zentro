@@ -88,6 +88,26 @@ describe('customer API gateway integration without production mock fallbacks', (
     const record=await getParcel(booking.trackingRef, true);
     expect(record?.trackingRef).toBe(booking.trackingRef);
   });
+  it('reports an unknown public reference as not found once the public endpoint confirms 404', async () => {
+    setAccessToken(undefined);
+    server.use(
+      http.post('*/graphql', () => HttpResponse.json({ errors: [{
+        message: 'An unexpected error occurred while processing the request.', extensions: { classification: 'INTERNAL_ERROR' } }] })),
+      http.get('*/api/v1/tracking/:ref', ({ params }) => params.ref === 'ZT-MISSING01'
+        ? HttpResponse.json({ status: 404, title: 'Not Found' }, { status: 404 })
+        : new HttpResponse(null, { status: 500 })),
+    );
+    expect(await getParcel('zt-missing01')).toBeNull();
+  });
+  it('still reports a tracking failure when the public endpoint does not confirm a missing parcel', async () => {
+    setAccessToken(undefined);
+    server.use(
+      http.post('*/graphql', () => HttpResponse.json({ errors: [{
+        message: 'An unexpected error occurred while processing the request.', extensions: { classification: 'INTERNAL_ERROR' } }] })),
+      http.get('*/api/v1/tracking/:ref', () => new HttpResponse(null, { status: 503 })),
+    );
+    await expect(getParcel('ZT-MISSING01')).rejects.toBeDefined();
+  });
   it('does not bypass a private GraphQL service outage through public tracking', async () => {
     server.use(http.post('*/graphql',()=>HttpResponse.error()));
     await expect(getParcel(booking.trackingRef)).rejects.toBeDefined();
