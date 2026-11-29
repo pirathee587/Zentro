@@ -38,7 +38,11 @@ export function useMerchantWebhookQuery(enabled = true) {
 
 export function useMerchantOrderSummaryQuery(enabled = true) {
   const { user, refreshAccessToken } = useAuth();
-  return useQuery({ queryKey: merchantQueryKeys.summary(user?.id), enabled: Boolean(user?.accessToken) && enabled,
+  return useQuery({
+    queryKey: merchantQueryKeys.summary(user?.id),
+    enabled: Boolean(user?.accessToken) && enabled,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     queryFn: ({ signal }) => getMerchantOrderSummary({ accessToken: user?.accessToken, refreshAccessToken, signal }) });
 }
 
