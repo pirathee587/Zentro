@@ -108,7 +108,7 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
     {trends.length > 0 && <section className="sd-card cs-card" aria-label="Last 30 days">
       <h2>Earnings trend</h2>
       <ul className="courier-finance-trend">{trends.map(point => <li key={point.date}>
-        <span>{point.date} ? {currency.format(point.amountLkr)} </span>
+        <span><time dateTime={point.date}>{point.date}</time>{' · '}{currency.format(point.amountLkr)}</span>
         <meter min={0} max={maximum} value={point.amountLkr} aria-label={point.date} />
       </li>)}</ul>
     </section>}

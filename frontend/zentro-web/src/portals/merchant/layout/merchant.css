@@ -999,6 +999,28 @@ html[data-theme="dark"] .sd-filter-pill.is-active {
   color: var(--ink, #1f1f1f);
 }
 
+.merchant-webhooks-page .sd-grid-2col > .sd-card {
+  min-width: 0;
+}
+
+.merchant-webhooks-page .sd-health-row {
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.merchant-webhooks-page .sd-health-val-code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.merchant-webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.75rem;
+}
+
 /* Dark Card Webhook List Items */
 .sd-webhook-event-list {
   display: flex;

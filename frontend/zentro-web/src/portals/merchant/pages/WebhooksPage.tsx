@@ -16,7 +16,7 @@ export function WebhooksPage() {
   const [url, setUrl] = useState(''); const [secret, setSecret] = useState('');
   const submit = async (event: React.FormEvent) => { event.preventDefault(); try { const result = await register.mutateAsync(url); setSecret(result.secret); setCopyNotice(''); setUrl(''); register.reset(); } catch { /* mutation error rendered below */ } };
   const registered = config.data;
-  return <main className="sd-page-container" aria-label="Merchant Webhooks">
+  return <main className="sd-page-container merchant-webhooks-page" aria-label="Merchant Webhooks">
     <div className="sd-page-header"><div className="sd-page-title-group"><h1 className="sd-page-title">Webhooks</h1><p className="sd-page-subtitle">Configure your endpoint and review delivery attempts.</p></div></div>
     <div className="sd-grid-2col" style={{ gap: 24, alignItems: 'start' }}>
       <section className="sd-card"><h2 className="sd-card-title">Configuration</h2>
@@ -28,8 +28,8 @@ export function WebhooksPage() {
         {registered && <p className="sd-cell-mute">
           Verification: {registered.verificationStatus === 'VERIFIED' ? 'Verified'
             : registered.verificationStatus === 'FAILED' ? 'Failed' : 'Unverified'}
-          {registered.verificationAttemptedAt && <> ? {new Date(registered.verificationAttemptedAt).toLocaleString()}</>}
-          {registered.verificationHttpStatus && <> ? HTTP {registered.verificationHttpStatus}</>}
+          {registered.verificationAttemptedAt && <>{' · '}{new Date(registered.verificationAttemptedAt).toLocaleString()}</>}
+          {registered.verificationHttpStatus && <>{' · '}HTTP {registered.verificationHttpStatus}</>}
         </p>}
         <form onSubmit={submit} style={{ marginTop: 20 }}><label className="sd-input-label" htmlFor="webhook-url">Endpoint URL</label><Input id="webhook-url" type="url" required value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com/webhooks"/><Button type="submit" disabled={register.isPending} style={{ marginTop: 12 }}>{registered ? 'Replace endpoint' : 'Register endpoint'}</Button></form>
         {(register.isError || disable.isError || enable.isError || rotate.isError || test.isError) && <p role="alert">{friendlyApiError(register.error || disable.error || enable.error || rotate.error || test.error, 'Webhook update failed.')}</p>}
@@ -42,7 +42,7 @@ export function WebhooksPage() {
           <Button type="button" onClick={() => { setSecret(''); setCopyNotice(''); }}>Hide signing secret</Button>
           {copyNotice && <p>{copyNotice}</p>}
         </div>}
-        {registered?.active && <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><Button type="button" disabled={test.isPending} onClick={() => test.mutate()}>Send test event</Button><Button type="button" disabled={rotate.isPending} onClick={async () => { if (!window.confirm('Rotate the signing secret? Update your receiver before verifying new deliveries.')) return; try { setSecret((await rotate.mutateAsync()).secret); setCopyNotice(''); rotate.reset(); } catch { /* mutation error rendered above */ } }}>Rotate secret</Button><Button type="button" disabled={disable.isPending} onClick={() => { if (window.confirm('Disable this webhook endpoint?')) disable.mutate(); }}>Disable endpoint</Button></div>}
+        {registered?.active && <div className="merchant-webhook-actions"><Button type="button" disabled={test.isPending} onClick={() => test.mutate()}>Send test event</Button><Button type="button" disabled={rotate.isPending} onClick={async () => { if (!window.confirm('Rotate the signing secret? Update your receiver before verifying new deliveries.')) return; try { setSecret((await rotate.mutateAsync()).secret); setCopyNotice(''); rotate.reset(); } catch { /* mutation error rendered above */ } }}>Rotate secret</Button><Button type="button" disabled={disable.isPending} onClick={() => { if (window.confirm('Disable this webhook endpoint?')) disable.mutate(); }}>Disable endpoint</Button></div>}
         {registered && !registered.active && <Button type="button" disabled={enable.isPending} onClick={() => enable.mutate()}>Enable endpoint</Button>}
       </section>
       <section className="sd-card"><h2 className="sd-card-title">Delivery history</h2>
