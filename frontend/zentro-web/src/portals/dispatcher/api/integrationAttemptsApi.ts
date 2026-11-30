@@ -15,6 +15,7 @@ export type IntegrationAttempt = {
   parcelStatus?: string;
   channel?: string;
   responseStatus?: number | null;
+  merchantId?: string | null;
 };
 
 type HistoryResponse = {
@@ -27,16 +28,6 @@ type HistoryResponse = {
 };
 
 export async function getIntegrationAttempts(page = 0, size = 25): Promise<HistoryResponse> {
-  const [notifications, webhooks] = await Promise.all([
-    apiClient.get<HistoryResponse>('/api/v1/admin/notification-attempts', { params: { page, size } }),
-    apiClient.get<HistoryResponse>('/api/v1/admin/webhook-deliveries', { params: { page, size } }),
-  ]);
-  return {
-    notifications: notifications.data.notifications,
-    webhooks: webhooks.data.webhooks,
-    page,
-    size,
-    totalNotifications: notifications.data.totalNotifications,
-    totalWebhooks: webhooks.data.totalWebhooks,
-  };
+  const response = await apiClient.get<HistoryResponse>('/api/v1/admin/webhook-deliveries', { params: { page, size } });
+  return response.data;
 }

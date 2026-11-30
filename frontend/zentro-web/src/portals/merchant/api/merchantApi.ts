@@ -82,7 +82,7 @@ const MERCHANT_API_KEY_PATH = '/api/v1/merchants/api-key';
 const MERCHANT_ORDERS_PATH = '/api/v1/merchant/orders';
 const MERCHANT_WEBHOOK_PATH = '/api/v1/merchant/webhooks';
 
-export type MerchantWebhook = { id: string; url: string; active: boolean; secretPrefix: string; createdAt: string; updatedAt: string };
+export type MerchantWebhook = { verificationStatus?: string; verificationAttemptedAt?: string | null; verificationHttpStatus?: number | null; id: string; url: string; active: boolean; secretPrefix: string; createdAt: string; updatedAt: string };
 export type MerchantWebhookDelivery = { id: string; eventId: string; eventType: string; parcelId: string; status: string; attempts: number; responseStatus: number | null; lastError: string | null; nextAttemptAt: string | null; createdAt: string; updatedAt: string };
 export type MerchantWebhookDeliveryPage = { items: MerchantWebhookDelivery[]; page: number; size: number; total: number };
 export type MerchantWebhookSecret = { id: string; url: string; secret: string; secretPrefix: string; active: boolean };
@@ -144,6 +144,13 @@ export function getMerchantWebhookDeliveries(auth: MerchantApiAuth, page = 0, si
 }
 export function registerMerchantWebhook(auth: MerchantApiAuth, url: string) {
   return withMerchantAuth(auth, async token => (await apiClient.post<MerchantWebhookSecret>(MERCHANT_WEBHOOK_PATH, { url }, authorization(token))).data);
+}
+export function retryMerchantWebhook(auth: MerchantApiAuth, deliveryId: string) {
+  return withMerchantAuth(auth, token => apiClient.post(
+    `${MERCHANT_WEBHOOK_PATH}/deliveries/${encodeURIComponent(deliveryId)}/retry`, undefined, authorization(token)));
+}
+export function testMerchantWebhook(auth: MerchantApiAuth) {
+  return withMerchantAuth(auth, async token => (await apiClient.post<MerchantWebhook>(`${MERCHANT_WEBHOOK_PATH}/test`, undefined, authorization(token))).data);
 }
 export function enableMerchantWebhook(auth: MerchantApiAuth) {
   return withMerchantAuth(auth, token => apiClient.post(`${MERCHANT_WEBHOOK_PATH}/enable`, undefined, authorization(token)));

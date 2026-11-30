@@ -11,10 +11,14 @@ public record WebhookSubscriptionResponse(
     boolean active,
     String secretPrefix,
     OffsetDateTime createdAt,
-    OffsetDateTime updatedAt
+    OffsetDateTime updatedAt,
+    String verificationStatus,
+    OffsetDateTime verificationAttemptedAt,
+    Integer verificationHttpStatus
 ) {
   public static WebhookSubscriptionResponse from(WebhookSubscription subscription) {
     return new WebhookSubscriptionResponse(subscription.id(), subscription.url(), subscription.active(),
-        subscription.secretPrefix(), subscription.createdAt(), subscription.updatedAt());
+        subscription.secretPrefix(), subscription.createdAt(), subscription.updatedAt(),
+        subscription.verificationStatus(), subscription.verificationAttemptedAt(), subscription.verificationHttpStatus());
   }
 }

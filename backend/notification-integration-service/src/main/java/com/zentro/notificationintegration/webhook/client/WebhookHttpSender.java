@@ -118,6 +118,7 @@ public class WebhookHttpSender {
   }
   private WebhookSendResult sendPinned(SignedRequest request) {
     HttpPost http = new HttpPost(request.url());
+    http.setHeader("Content-Type", "application/json");
     http.setHeader("User-Agent", USER_AGENT);
     http.setHeader(EVENT_ID_HEADER, request.eventId());
     http.setHeader(EVENT_TYPE_HEADER, request.eventType());

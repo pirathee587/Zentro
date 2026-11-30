@@ -59,7 +59,7 @@ public class WebhookDeliveryRepository {
       rs.getString("last_error"),
       rs.getObject("next_attempt_at", OffsetDateTime.class),
       rs.getObject("created_at", OffsetDateTime.class),
-      rs.getObject("updated_at", OffsetDateTime.class));
+      rs.getObject("updated_at", OffsetDateTime.class),rs.getString("merchant_id"));
 
   private final JdbcTemplate jdbc;
 
@@ -173,9 +173,17 @@ public class WebhookDeliveryRepository {
   }
 
   public ReplayResult replayFailed(UUID id, String dispatcherSubject, String disabledError) {
+    return replayFailed(id,dispatcherSubject,disabledError,null);
+  }
+
+  public ReplayResult replayFailed(UUID id,String subject,String disabledError,String merchantScope) {
     var status = jdbc.query("""
-        SELECT status, last_error FROM notification.webhook_delivery WHERE id = ? FOR UPDATE
-        """, (rs, n) -> new String[] {rs.getString("status"), rs.getString("last_error")}, id)
+        SELECT d.status,d.last_error,s.active FROM notification.webhook_delivery d
+          JOIN notification.webhook_subscription s ON s.id=d.subscription_id
+        WHERE d.id=? AND (CAST(? AS varchar) IS NULL OR s.merchant_id=?)
+        FOR UPDATE OF d
+        """, (rs, n) -> new String[] {rs.getString("status"),rs.getString("last_error"),
+            Boolean.toString(rs.getBoolean("active"))}, id,merchantScope,merchantScope)
         .stream().findFirst();
     if (status.isEmpty()) {
       return ReplayResult.NOT_FOUND;
@@ -183,7 +191,7 @@ public class WebhookDeliveryRepository {
     if (!"FAILED".equals(status.get()[0])) {
       return ReplayResult.NOT_FAILED;
     }
-    if (disabledError.equals(status.get()[1])) {
+    if (disabledError.equals(status.get()[1]) || !Boolean.parseBoolean(status.get()[2])) {
       return ReplayResult.DISABLED;
     }
     Integer existing = jdbc.queryForObject("""
@@ -193,9 +201,9 @@ public class WebhookDeliveryRepository {
       return ReplayResult.ALREADY_REPLAYED;
     }
     jdbc.update("""
-        INSERT INTO notification.webhook_delivery_replay (delivery_id, dispatcher_subject)
-        VALUES (?, ?)
-        """, id, dispatcherSubject);
+        INSERT INTO notification.webhook_delivery_replay (delivery_id, dispatcher_subject, actor_role)
+        VALUES (?, ?, ?)
+        """,id,subject,merchantScope == null ? "DISPATCHER" : "MERCHANT");
     jdbc.update("""
         UPDATE notification.webhook_delivery
            SET status = 'RETRY', attempts = 0, response_status = NULL, last_error = NULL,
@@ -213,7 +221,7 @@ public class WebhookDeliveryRepository {
   public List<WebhookDelivery> listByMerchant(String merchantId, int limit, long offset, String status) {
     return jdbc.query("""
         SELECT d.id, d.subscription_id, d.event_id, d.event_type, d.parcel_id, d.status, d.attempts,
-               d.response_status, d.last_error, d.next_attempt_at, d.created_at, d.updated_at
+               d.response_status, d.last_error, d.next_attempt_at, d.created_at, d.updated_at, s.merchant_id
           FROM notification.webhook_delivery d
           JOIN notification.webhook_subscription s ON s.id = d.subscription_id
          WHERE s.merchant_id = ? AND (CAST(? AS varchar) IS NULL OR d.status = ?)
@@ -237,10 +245,10 @@ public class WebhookDeliveryRepository {
 
   public List<WebhookDelivery> listHistory(int limit, long offset) {
     return jdbc.query("""
-        SELECT id, subscription_id, event_id, event_type, parcel_id, status, attempts,
-               response_status, last_error, next_attempt_at, created_at, updated_at
-          FROM notification.webhook_delivery
-         ORDER BY created_at DESC, id
+        SELECT d.id,d.subscription_id,d.event_id,d.event_type,d.parcel_id,d.status,d.attempts,
+               d.response_status,d.last_error,d.next_attempt_at,d.created_at,d.updated_at,s.merchant_id
+          FROM notification.webhook_delivery d JOIN notification.webhook_subscription s ON s.id=d.subscription_id
+         ORDER BY d.created_at DESC,d.id
          LIMIT ? OFFSET ?
         """, ROW_MAPPER, limit, offset);
   }

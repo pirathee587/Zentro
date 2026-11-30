@@ -7,7 +7,7 @@ function date(value: string) {
   return Number.isNaN(parsed.getTime()) ? 'Date unavailable' : parsed.toLocaleString();
 }
 
-function AttemptTable({ rows, title }: { rows: IntegrationAttempt[]; title: string }) {
+function AttemptTable({ rows, title, webhook = false }: { rows: IntegrationAttempt[]; title: string; webhook?: boolean }) {
   return (
     <section className="staff-section">
       <div className="staff-section-heading">
@@ -17,13 +17,15 @@ function AttemptTable({ rows, title }: { rows: IntegrationAttempt[]; title: stri
         {!rows.length ? <div className="staff-empty">No attempts recorded.</div> : (
           <div className="staff-table-wrap">
             <table className="staff-table">
-              <thead><tr><th>Event</th><th>Status</th><th>Attempts</th><th>Last error</th><th>Updated</th></tr></thead>
+              <thead><tr><th>Event</th><th>Status</th><th>Attempts</th>{webhook && <><th>Merchant</th><th>HTTP</th></>}<th>Last error</th><th>Next attempt</th><th>Updated</th></tr></thead>
               <tbody>{rows.map((row) => (
                 <tr key={row.id}>
-                  <td><strong>{row.eventType}</strong><small>{row.trackingRef || row.parcelId}</small></td>
+                  <td><strong>{row.eventType}</strong><small>{row.eventId}</small></td>
                   <td><span className={`staff-status staff-status-${row.status.toLowerCase()}`}>{row.status}</span></td>
                   <td>{row.attempts}</td>
+                  {webhook && <><td>{row.merchantId || 'Unavailable'}</td><td>{row.responseStatus ?? 'None'}</td></>}
                   <td>{row.lastError || '—'}</td>
+                  <td>{row.nextAttemptAt ? date(row.nextAttemptAt) : 'None scheduled'}</td>
                   <td>{date(row.updatedAt)}</td>
                 </tr>
               ))}</tbody>
@@ -62,7 +64,7 @@ export function IntegrationAttemptsPage() {
       </div>}
       {!loading && !error && data && <>
         <AttemptTable rows={data.notifications} title={`Notifications (${data.totalNotifications})`} />
-        <AttemptTable rows={data.webhooks} title={`Webhooks (${data.totalWebhooks})`} />
+        <AttemptTable rows={data.webhooks} title={`Webhooks (${data.totalWebhooks})`} webhook />
       </>}
     </main>
   );

@@ -1,4 +1,3 @@
-import { enableMerchantWebhook } from '../api/merchantApi';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/useAuth';
 import { principalCacheScope, queryKeys } from '@/shared/api/queryKeys';
@@ -13,6 +12,9 @@ import {
   issueMerchantApiKey,
   revokeMerchantApiKey,
   getMerchantWebhook,
+  enableMerchantWebhook,
+  testMerchantWebhook,
+  retryMerchantWebhook,
   getMerchantWebhookDeliveries,
   registerMerchantWebhook,
   disableMerchantWebhook,
@@ -61,6 +63,22 @@ export function useMerchantWebhookDeliveriesQuery(enabled = true, page = 0, refr
 export function useRegisterMerchantWebhookMutation() {
   const { user, refreshAccessToken } = useAuth(); const client = useQueryClient();
   return useMutation({ mutationFn: (url: string) => registerMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }, url), onSuccess: () => client.invalidateQueries({ queryKey: merchantQueryKeys.webhook(user?.id) }) });
+}
+export function useRetryMerchantWebhookMutation() {
+  const { user, refreshAccessToken } = useAuth();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => retryMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }, id),
+    onSuccess: () => client.invalidateQueries({ queryKey: merchantQueryKeys.webhookDeliveries(user?.id) }),
+  });
+}
+export function useTestMerchantWebhookMutation() {
+  const { user, refreshAccessToken } = useAuth();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => testMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }),
+    onSuccess: () => client.invalidateQueries({ queryKey: merchantQueryKeys.webhook(user?.id) }),
+  });
 }
 export function useEnableMerchantWebhookMutation() {
   const { user, refreshAccessToken } = useAuth();

@@ -38,7 +38,8 @@ public record AttemptHistoryResponse(
       String lastError,
       OffsetDateTime nextAttemptAt,
       OffsetDateTime createdAt,
-      OffsetDateTime updatedAt) {
+      OffsetDateTime updatedAt,
+      String merchantId) {
     public WebhookAttempt(
         UUID id,
         UUID eventId,
@@ -51,7 +52,7 @@ public record AttemptHistoryResponse(
         OffsetDateTime nextAttemptAt,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt) {
-      this(id, eventId, parcelId, eventType, status, attempts, responseStatus, null, lastError, nextAttemptAt, createdAt, updatedAt);
+      this(id, eventId, parcelId, eventType, status, attempts, responseStatus, null, lastError, nextAttemptAt, createdAt, updatedAt, null);
     }
   }
 }

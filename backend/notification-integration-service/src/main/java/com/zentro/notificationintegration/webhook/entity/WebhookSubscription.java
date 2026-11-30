@@ -18,5 +18,17 @@ public record WebhookSubscription(
     String secretPrefix,
     boolean active,
     OffsetDateTime createdAt,
-    OffsetDateTime updatedAt
-) {}
+    OffsetDateTime updatedAt,
+    String verificationStatus,
+    OffsetDateTime verificationAttemptedAt,
+    Integer verificationHttpStatus
+) {
+  public WebhookSubscription(UUID id,String merchantId,String url,String secretCiphertext,String secretPrefix,
+      boolean active,OffsetDateTime createdAt,OffsetDateTime updatedAt) {
+    this(id,merchantId,url,secretCiphertext,secretPrefix,active,createdAt,updatedAt,"UNVERIFIED",null,null);
+  }
+  @Override public String toString() {
+    return "WebhookSubscription[id=" + id + ", active=" + active + ", verificationStatus=" + verificationStatus + "]";
+  }
+
+}

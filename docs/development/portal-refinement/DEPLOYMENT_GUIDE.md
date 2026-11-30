@@ -16,3 +16,8 @@ S3 V10 adds nullable evidence columns to `dispatch.proof_revision` and leaves th
 Apply S3 V11 after V10. V11 creates the rate, earnings and payout tables without backfilling. Earned amounts belong to the approved revision's courier. A confirmed delivery without a rate remains awaiting rate until the first dispatcher rate is set. Future rate changes apply prospectively. The earnings service records manual payments only.
 
 Before enabling earnings notifications, provision the `notification.earnings` Kafka topic and roll out the S5 inbox consumer that understands it. Earnings and payout events are written with the S3 transactions and use the existing outbox and inbox deduplication. An image rollback should leave the additive schema in place. Reconcile manual payouts before replaying any interrupted operational step.
+
+
+## Merchant endpoint verification
+
+Apply S5 V9 before rolling out the S5 code that reads endpoint verification. The migration adds fields to each merchant subscription and defaults historical endpoints to unverified. Rollback can leave the columns in place. Confirm the effective S5 webhook flag, broker configuration, outbox publishing and encryption key provisioning before enabling delivery. The verification action will only send when webhook delivery is enabled. Use a controlled HTTPS receiver to verify TLS, signing, retry handling and recorded history.

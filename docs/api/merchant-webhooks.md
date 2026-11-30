@@ -24,8 +24,19 @@ Base path `/api/v1/merchant/webhooks`, through the gateway (route to S5, `ROLE_M
 | `GET /api/v1/merchant/webhooks` | Current configuration, never the secret | `200` |
 | `DELETE /api/v1/merchant/webhooks` | Disable the endpoint; nothing more is sent | `204` |
 | `POST /api/v1/merchant/webhooks/enable` | Revalidate and re-enable the current endpoint, keeping the signing key | `204` |
+| `POST /api/v1/merchant/webhooks/test` | Send one signed verification event to the current enabled endpoint | `200` with verification state, or `429` within the test cooldown |
 | `POST /api/v1/merchant/webhooks/secret` | Rotate the signing secret of the active endpoint | `200`, body includes the new `secret` |
 | `GET /api/v1/merchant/webhooks/deliveries?page=0&size=20` | Own delivery attempts, newest first (`size` 1-100). Optional `status` is one of `PENDING`, `RETRY`, `SUCCEEDED`, `FAILED` | `200` |
+| `POST /api/v1/merchant/webhooks/deliveries/{deliveryId}/retry` | Schedule one audited replay of an owned failed delivery while its endpoint is enabled | `202` |
+
+A test uses the same signature and headers as a normal delivery. It uses event type `webhook.test` and a body of the following form. It contains no parcel or recipient data and does not count toward parcel delivery history.
+
+```json
+{"eventId":"00000000-0000-4000-8000-000000000001","eventType":"webhook.test","occurredAt":"2026-11-30T12:00:00Z","payload":{"test":true}}
+```
+
+An HTTP 2xx test response records the endpoint as verified. Other responses or connection failures record failure. Replacing the URL or rotating the signing key clears verification. Verify the signature and timestamp on the exact request bytes before returning 2xx. An enabled endpoint may be unverified.
+
 
 Rules:
 - **Identity:** the merchant is always the token subject. There is no merchant id in the path, so a merchant can only see or change its own endpoint and deliveries. Without a registered endpoint the API returns `404`.

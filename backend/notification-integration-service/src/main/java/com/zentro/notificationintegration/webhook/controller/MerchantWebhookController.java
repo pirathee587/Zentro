@@ -7,9 +7,16 @@ import com.zentro.notificationintegration.webhook.dto.response.WebhookSubscripti
 import com.zentro.notificationintegration.webhook.exception.MerchantVerificationException;
 import com.zentro.notificationintegration.webhook.exception.WebhookNotFoundException;
 import com.zentro.notificationintegration.webhook.service.WebhookSubscriptionService;
+import com.zentro.notificationintegration.webhook.service.WebhookVerificationService;
 import com.zentro.notificationintegration.webhook.service.WebhookSubscriptionService.Registration;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.UUID;
+import com.zentro.notificationintegration.webhook.config.WebhookProperties;
+import com.zentro.notificationintegration.webhook.service.WebhookReplayService;
+import com.zentro.notificationintegration.webhook.repository.WebhookDeliveryRepository.ReplayResult;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -37,8 +44,16 @@ public class MerchantWebhookController {
 
   private final WebhookSubscriptionService service;
 
-  public MerchantWebhookController(WebhookSubscriptionService service) {
+  private final WebhookVerificationService verification;
+  private final WebhookReplayService replay;
+  private final WebhookProperties properties;
+
+  public MerchantWebhookController(WebhookSubscriptionService service,WebhookVerificationService verification,
+      WebhookReplayService replay,WebhookProperties properties) {
     this.service = service;
+    this.verification = verification;
+    this.replay = replay;
+    this.properties = properties;
   }
 
   /** Registers or replaces the endpoint: 201 when new, 200 when replaced. The secret is in this response only. */
@@ -72,6 +87,12 @@ public class MerchantWebhookController {
     return ResponseEntity.noContent().build();
   }
 
+  @PostMapping("/test")
+  public ResponseEntity<WebhookSubscriptionResponse> sendTest(@AuthenticationPrincipal Jwt jwt) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        .body(verification.test(merchantId(jwt),jwt.getTokenValue()));
+  }
+
   /** Rotates the signing secret of the active endpoint; the new secret is in this response only. */
   @PostMapping(value = "/secret", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<WebhookSecretResponse> rotateSecret(@AuthenticationPrincipal Jwt jwt) {
@@ -87,6 +108,16 @@ public class MerchantWebhookController {
       @RequestParam(name = "status", required = false) com.zentro.notificationintegration.webhook.entity.WebhookDeliveryStatus status) {
     String owner = merchantId(jwt);
     return status == null ? service.deliveries(owner, page, size) : service.deliveries(owner, page, size, status);
+  }
+
+  @PostMapping("/deliveries/{deliveryId}/retry")
+  public ResponseEntity<Void> retry(@PathVariable("deliveryId") UUID deliveryId,@AuthenticationPrincipal Jwt jwt) {
+    if (!properties.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Webhook delivery is unavailable.");
+    ReplayResult result = replay.replayForMerchant(deliveryId,merchantId(jwt));
+    if (result != ReplayResult.REPLAYED)
+      throw new ResponseStatusException(result == ReplayResult.NOT_FOUND ? HttpStatus.NOT_FOUND : HttpStatus.CONFLICT,
+          "This delivery is unavailable for retry.");
+    return ResponseEntity.accepted().build();
   }
 
   private static String merchantId(Jwt jwt) {

@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class WebhookSubscriptionRepository {
   private static final String COLUMNS =
-      "id, merchant_id, url, secret_ciphertext, secret_prefix, active, created_at, updated_at";
+      "id, merchant_id, url, secret_ciphertext, secret_prefix, active, created_at, updated_at, verification_status, verification_attempted_at, verification_http_status";
   private static final RowMapper<WebhookSubscription> ROW_MAPPER = (rs, n) -> new WebhookSubscription(
       rs.getObject("id", UUID.class),
       rs.getString("merchant_id"),
@@ -21,7 +21,9 @@ public class WebhookSubscriptionRepository {
       rs.getString("secret_prefix"),
       rs.getBoolean("active"),
       rs.getObject("created_at", OffsetDateTime.class),
-      rs.getObject("updated_at", OffsetDateTime.class));
+      rs.getObject("updated_at", OffsetDateTime.class),
+      rs.getString("verification_status"),rs.getObject("verification_attempted_at",OffsetDateTime.class),
+      rs.getObject("verification_http_status",Integer.class));
 
   private final JdbcTemplate jdbc;
 
@@ -53,6 +55,7 @@ public class WebhookSubscriptionRepository {
                secret_ciphertext = EXCLUDED.secret_ciphertext,
                secret_prefix = EXCLUDED.secret_prefix,
                active = true,
+               verification_status = 'UNVERIFIED', verification_attempted_at = NULL, verification_http_status = NULL,
                updated_at = now()
         RETURNING\s""" + COLUMNS, ROW_MAPPER, merchantId, url, secretCiphertext, secretPrefix);
   }
@@ -61,9 +64,27 @@ public class WebhookSubscriptionRepository {
   public Optional<WebhookSubscription> updateSecret(String merchantId, String secretCiphertext, String secretPrefix) {
     return jdbc.query("""
         UPDATE notification.webhook_subscription
-           SET secret_ciphertext = ?, secret_prefix = ?, updated_at = now()
+           SET secret_ciphertext = ?, secret_prefix = ?, updated_at = now(),
+               verification_status = 'UNVERIFIED', verification_attempted_at = NULL, verification_http_status = NULL
          WHERE merchant_id = ? AND active
         RETURNING\s""" + COLUMNS, ROW_MAPPER, secretCiphertext, secretPrefix, merchantId).stream().findFirst();
+  }
+
+  public Optional<OffsetDateTime> startVerification(WebhookSubscription subscription) {
+    return jdbc.query("""
+        UPDATE notification.webhook_subscription SET verification_attempted_at=clock_timestamp()
+        WHERE id=? AND active AND updated_at=?
+          AND (verification_attempted_at IS NULL OR verification_attempted_at<now()-interval '30 seconds')
+        RETURNING verification_attempted_at
+        """,(row,i)->row.getObject(1,OffsetDateTime.class),subscription.id(),subscription.updatedAt()).stream().findFirst();
+  }
+
+  public boolean finishVerification(WebhookSubscription subscription,OffsetDateTime attempt,Integer status) {
+    String result = status != null && status >= 200 && status < 300 ? "VERIFIED" : "FAILED";
+    return jdbc.update("""
+        UPDATE notification.webhook_subscription SET verification_status=?,verification_http_status=?
+        WHERE id=? AND active AND updated_at=? AND verification_attempted_at=?
+        """,result,status,subscription.id(),subscription.updatedAt(),attempt) == 1;
   }
 
   public boolean activate(String merchantId, String verifiedUrl) {
