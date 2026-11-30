@@ -49,12 +49,11 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
       var registration = call("POST", "/api/v1/merchant/webhooks", merchant, hookBody.toString());
       assertThat(registration.statusCode()).isEqualTo(201);
       String signingSecret = JSON.readTree(registration.body()).path("secret").asText();
-      String parcel = verifyPhotoAndFinance(merchant);
-      verifyDeliveredWebhook(receiver, merchant, parcel, signingSecret);
+      verifyPhotoAndFinance(merchant, receiver, signingSecret);
     }
   }
 
-  private String verifyPhotoAndFinance(String merchant) throws Exception {
+  private void verifyPhotoAndFinance(String merchant, MockWebServer receiver, String signingSecret) throws Exception {
     var booking = call("POST", "/api/v1/merchant/orders", merchant, orderBody());
     assertThat(booking.statusCode()).isEqualTo(201);
     String parcel = JSON.readTree(booking.body()).path("id").asText();
@@ -137,6 +136,7 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
     assertThat(recorded.path("paymentReference").asText()).isEqualTo("synthetic-payment");
     assertThat(recorded.path("amountLkr").decimalValue()).isEqualByComparingTo("125.50");
     assertThat(recorded.path("deliveryCount").asInt()).isEqualTo(1);
+    verifyDeliveredWebhook(receiver, merchant, parcel, signingSecret);
 
     Awaitility.await().atMost(Duration.ofSeconds(90)).pollInterval(Duration.ofSeconds(1)).untilAsserted(() -> {
       try (var db = DriverManager.getConnection(jdbcUrl("tracking_reporting_db"), "tracking_user", "tracking-only");
@@ -154,7 +154,6 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
       JSON.readTree(inbox.body()).path("items").forEach(item -> types.add(item.path("type").asText()));
       assertThat(types).contains("EARNING_RECORDED", "PAYOUT_RECORDED");
     });
-    return parcel;
   }
 
   private void verifyDeliveredWebhook(MockWebServer receiver, String merchant, String parcel, String secret) throws Exception {
