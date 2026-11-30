@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, friendlyApiError, withBearerToken } from '@/shared/api/apiClient';
 import { principalCacheScope } from '@/shared/api/queryKeys';
 import { useAuth } from '@/shared/auth/useAuth';
-import { Button } from '@/shared/ui';
+import { Button, Checkbox, Input, Select } from '@/shared/ui';
 import './earnings.css';
 
 type Entry = {
@@ -105,20 +105,20 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
       {currentRate.isPending ? <p>Loading rate...</p> : currentRate.isError ? <p role="alert">Could not load the current rate.</p>
         : <p>{currentRate.data?.rate ? currency.format(currentRate.data.rate.amountLkr) : 'No rate configured.'}</p>}
       <form className="courier-finance-fields" onSubmit={event => submit(event, configure.mutate)}>
-        <label>Rate in LKR <input type="number" min="0.01" step="0.01" value={rate} onChange={event => setRate(event.target.value)} required /></label>
+        <label>Rate in LKR <Input type="number" min="0.01" step="0.01" value={rate} onChange={event => setRate(event.target.value)} required /></label>
         <Button type="submit" disabled={configure.isPending}>Save rate</Button>
       </form>
     </section>}
     <section className="sd-card cs-card">
       <h2>Delivery earnings and payout history</h2>
       <div className="courier-finance-fields">
-        {dispatcher && <label>Courier profile ID <input value={courier} onChange={event => { setCourier(event.target.value.trim()); resetFilters(); }} /></label>}
-        <label> From <input type="date" value={from} onChange={event => { setFrom(event.target.value); resetFilters(); }} /></label>
-        <label> To <input type="date" value={to} onChange={event => { setTo(event.target.value); resetFilters(); }} /></label>
-        <label> Status <select value={status} onChange={event => { setStatus(event.target.value); resetFilters(); }}>
+        {dispatcher && <label>Courier profile ID <Input value={courier} onChange={event => { setCourier(event.target.value.trim()); resetFilters(); }} /></label>}
+        <label> From <Input type="date" value={from} onChange={event => { setFrom(event.target.value); resetFilters(); }} /></label>
+        <label> To <Input type="date" value={to} onChange={event => { setTo(event.target.value); resetFilters(); }} /></label>
+        <label> Status <Select value={status} onChange={event => { setStatus(event.target.value); resetFilters(); }}>
           <option value="ALL">All</option><option value="UNPAID">Unpaid</option><option value="PAID">Paid</option>
           <option value="RATE_PENDING">Awaiting rate</option>
-        </select></label>
+        </Select></label>
       </div>
       {!validFilters && <p role="status">Check the date range and courier ID.</p>}
       {validFilters && entries.isPending && <p role="status">Loading delivery earnings...</p>}
@@ -129,7 +129,7 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
           <thead><tr>{dispatcher && <th>Select / Courier</th>}<th>Tracking reference</th><th>Completed</th>
             <th>Applied rate</th><th>Payment</th></tr></thead>
           <tbody>{entries.data.map(x => <tr key={x.parcelId}>
-            {dispatcher && <td>{x.amountLkr !== null && !x.payoutId && <input type="checkbox"
+            {dispatcher && <td>{x.amountLkr !== null && !x.payoutId && <Checkbox
               aria-label={'Select ' + (x.trackingReference || x.parcelId)}
               disabled={payout.isPending || Boolean(selection[0] && selection[0].courierProfileId !== x.courierProfileId)}
               checked={selection.some(item => item.parcelId === x.parcelId)}
@@ -147,9 +147,9 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
     {dispatcher && selection.length > 0 && <form className="sd-card courier-finance-fields" onSubmit={event => submit(event, payout.mutate)}>
       <h2>Record a manual payout</h2>
       <p>{selection.length} selected deliveries.</p>
-      <label>Payment reference <input value={reference} onChange={event => setReference(event.target.value)} maxLength={160} required /></label>
-      <label> Payment date <input type="date" value={paidOn} onChange={event => setPaidOn(event.target.value)} required /></label>
-      <label className="courier-finance-confirm"> <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required />
+      <label>Payment reference <Input value={reference} onChange={event => setReference(event.target.value)} maxLength={160} required /></label>
+      <label> Payment date <Input type="date" value={paidOn} onChange={event => setPaidOn(event.target.value)} required /></label>
+      <label className="courier-finance-confirm"> <Checkbox checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required />
         I confirm this payment has already been made.</label>
       <Button type="submit" disabled={!confirmed || payout.isPending}>Record payout</Button>
     </form>}

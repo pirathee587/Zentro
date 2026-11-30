@@ -312,7 +312,7 @@ abstract class DisposableGatewayStack {
     Path jar = MODULE.getParent().resolve(module + "/target/" + module + "-0.1.0-SNAPSHOT.jar");
     if (!java.nio.file.Files.isRegularFile(jar)) throw new IllegalStateException("Expected packaged service jar: " + jar);
     ProcessBuilder builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-        "-Xms96m", "-Xmx256m", "-Xlog:gc:file=" + MODULE.resolve("target/gc-" + module + ".log"), "-jar", jar.toString());
+        "-XX:ActiveProcessorCount=2", "-Xms96m", "-Xmx256m", "-Xlog:gc:file=" + MODULE.resolve("target/gc-" + module + ".log"), "-jar", jar.toString());
     // Do not inherit Spring options, credentials, proxies or service destinations from the host.
     builder.environment().keySet().removeIf(key -> !java.util.Set.of(
         "SYSTEMROOT", "WINDIR", "TMP", "TEMP", "PATH", "HOME", "USERPROFILE", "LANG").contains(key.toUpperCase(java.util.Locale.ROOT)));
@@ -349,7 +349,7 @@ abstract class DisposableGatewayStack {
     try {
       Awaitility.await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofMillis(250)).until(() -> {
       if (!process.isAlive()) throw new IllegalStateException(module + " exited during startup");
-      try { return HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health")).timeout(Duration.ofSeconds(3)).GET().build(),
+      try { return HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health/liveness")).timeout(Duration.ofSeconds(3)).GET().build(),
           HttpResponse.BodyHandlers.discarding()).statusCode() == 200; }
       catch (Exception ignored) { return false; }
       });

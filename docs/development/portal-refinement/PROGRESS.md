@@ -41,3 +41,10 @@ Local checkpoints: `de34402` theme/layout and Courier request, `b1ace23` session
 - Merchant endpoint work adds S5 V9, a signed `webhook.test` verification event with a cooldown, persisted verification state, and a merchant-owned manual replay sharing the dispatcher replay limit and audit. The merchant UI shows test status, one-time secret controls, status filters and retry. Dispatcher history includes merchant and HTTP outcome details and uses one request for both result sets.
 - Finance HTTP errors use the existing safe problem response and reject unconfirmed manual payments. Verify the finance authorization fixture and latest gateway run before calling the feature complete.
 - Remaining verification includes the post-change full frontend run, complete gateway photo and earnings flow, actual isolated Supabase policies, controlled HTTPS merchant deliveries, browser logout for all roles, before-and-after performance, and populated portal pages in both themes.
+
+## December 1 checkpoint
+
+- Finance authorization, concurrent payout, S5 delivery integration, and controlled HTTPS webhook transport passed their selected checks. Dispatcher webhook history can page through results and request the existing audited replay.
+- Production-bundle browser measurements are recorded in TEST_REPORT.md. The optimization removes one dashboard request on an already enriched assignment and lowers the cold median in this sample. End-to-end API timing and portal-to-portal comparison remain open.
+- The four-role browser logout harness uses isolated Keycloak and a loopback profile fixture. Its current run has not passed all roles. Keep integration findings distinct from the frontend logout unit tests.
+- The gateway fixture still needs a passing full run on the latest code. Use the existing command in DEMO_GUIDE.md. Direct live production checks remain outside this work.

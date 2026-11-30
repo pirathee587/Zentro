@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Input } from '@/shared/ui';
+import { Button, Input, Select } from '@/shared/ui';
 import { friendlyApiError } from '@/shared/api/apiClient';
 import { useMerchantWebhookQuery, useMerchantWebhookDeliveriesQuery, useRegisterMerchantWebhookMutation, useDisableMerchantWebhookMutation, useEnableMerchantWebhookMutation, useTestMerchantWebhookMutation, useRetryMerchantWebhookMutation, useRotateMerchantWebhookSecretMutation } from '../hooks/useMerchantQueries';
 
@@ -46,10 +46,10 @@ export function WebhooksPage() {
         {registered && !registered.active && <Button type="button" disabled={enable.isPending} onClick={() => enable.mutate()}>Enable endpoint</Button>}
       </section>
       <section className="sd-card"><h2 className="sd-card-title">Delivery history</h2>
-      <label>Delivery status <select value={status} onChange={event => { setStatus(event.target.value); setPage(0); }}>
+      <label>Delivery status <Select value={status} onChange={event => { setStatus(event.target.value); setPage(0); }}>
         <option value="">All</option><option value="PENDING">Pending</option><option value="RETRY">Retry scheduled</option>
         <option value="SUCCEEDED">Succeeded</option><option value="FAILED">Failed</option>
-      </select></label>{deliveries.isLoading && <p className="sd-cell-mute">Loading delivery attempts…</p>}{deliveries.isError && <div role="alert"><p>{friendlyApiError(deliveries.error, 'Could not load delivery history.')}</p><Button type="button" onClick={() => void deliveries.refetch()}>Retry</Button></div>}{deliveries.isSuccess && deliveries.data.items.length === 0 && <p className="sd-cell-mute">No webhook delivery attempts yet.</p>}{deliveries.data?.items.length ? <div className="sd-table-wrap"><table className="sd-table"><thead><tr><th>Event</th><th>Event ID</th><th>Status</th><th>Attempts</th><th>Last response</th><th>Next attempt</th><th>Created</th><th>Action</th></tr></thead><tbody>{deliveries.data.items.map(item => <tr key={item.id}><td>{item.eventType}</td><td><code>{item.eventId}</code></td><td>{item.status}</td><td>{item.attempts}</td><td>{item.responseStatus ?? item.lastError ?? '—'}</td><td>{item.nextAttemptAt ? new Date(item.nextAttemptAt).toLocaleString() : 'None scheduled'}</td><td>{new Date(item.createdAt).toLocaleString()}</td>
+      </Select></label>{deliveries.isLoading && <p className="sd-cell-mute">Loading delivery attempts…</p>}{deliveries.isError && <div role="alert"><p>{friendlyApiError(deliveries.error, 'Could not load delivery history.')}</p><Button type="button" onClick={() => void deliveries.refetch()}>Retry</Button></div>}{deliveries.isSuccess && deliveries.data.items.length === 0 && <p className="sd-cell-mute">No webhook delivery attempts yet.</p>}{deliveries.data?.items.length ? <div className="sd-table-wrap"><table className="sd-table"><thead><tr><th>Event</th><th>Event ID</th><th>Status</th><th>Attempts</th><th>Last response</th><th>Next attempt</th><th>Created</th><th>Action</th></tr></thead><tbody>{deliveries.data.items.map(item => <tr key={item.id}><td>{item.eventType}</td><td><code>{item.eventId}</code></td><td>{item.status}</td><td>{item.attempts}</td><td>{item.responseStatus ?? item.lastError ?? '—'}</td><td>{item.nextAttemptAt ? new Date(item.nextAttemptAt).toLocaleString() : 'None scheduled'}</td><td>{new Date(item.createdAt).toLocaleString()}</td>
         <td>{registered?.active && item.status === 'FAILED' && <Button type="button" variant="secondary"
           disabled={retry.isPending} onClick={() => retry.mutate(item.id)}>Retry delivery</Button>}</td></tr>)}</tbody></table></div> : null}<div aria-label="Delivery history pages">
         <Button type="button" variant="secondary" disabled={page === 0 || deliveries.isFetching} onClick={() => setPage(page - 1)}>Previous page</Button>
