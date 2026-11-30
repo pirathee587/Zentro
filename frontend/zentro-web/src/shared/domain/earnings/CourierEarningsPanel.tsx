@@ -4,6 +4,7 @@ import { apiClient, friendlyApiError, withBearerToken } from '@/shared/api/apiCl
 import { principalCacheScope } from '@/shared/api/queryKeys';
 import { useAuth } from '@/shared/auth/useAuth';
 import { Button } from '@/shared/ui';
+import './earnings.css';
 
 type Entry = {
   parcelId: string; courierProfileId: string; trackingReference: string; completedAt: string;
@@ -85,16 +86,16 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
   }
   const trends = summary.data?.trend ?? [];
   const maximum = Math.max(0, ...trends.map(point => point.amountLkr));
-  return <>
+  return <div className="courier-finance">
     {summary.isError && <p role="alert">{friendlyApiError(summary.error, 'Could not load earnings totals.')}</p>}
     {summary.isPending && <p role="status">Loading earnings totals...</p>}
     {summary.data && <section className="sd-card cs-card" aria-label="Earnings totals">
-      <dl>{amounts.map(([label, key]) => <div key={key}><dt>{label}</dt><dd>{currency.format(summary.data.totals[key])}</dd></div>)}</dl>
+      <dl className="courier-finance-totals">{amounts.map(([label, key]) => <div key={key}><dt>{label}</dt><dd>{currency.format(summary.data.totals[key])}</dd></div>)}</dl>
       {summary.data.totals.awaitingRate > 0 && <p>{summary.data.totals.awaitingRate} deliveries are awaiting the first configured rate.</p>}
     </section>}
     {trends.length > 0 && <section className="sd-card cs-card" aria-label="Last 30 days">
       <h2>Earnings trend</h2>
-      <ul>{trends.map(point => <li key={point.date}>
+      <ul className="courier-finance-trend">{trends.map(point => <li key={point.date}>
         <span>{point.date} ? {currency.format(point.amountLkr)} </span>
         <meter min={0} max={maximum} value={point.amountLkr} aria-label={point.date} />
       </li>)}</ul>
@@ -103,14 +104,14 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
       <h2>Delivery rate</h2>
       {currentRate.isPending ? <p>Loading rate...</p> : currentRate.isError ? <p role="alert">Could not load the current rate.</p>
         : <p>{currentRate.data?.rate ? currency.format(currentRate.data.rate.amountLkr) : 'No rate configured.'}</p>}
-      <form onSubmit={event => submit(event, configure.mutate)}>
+      <form className="courier-finance-fields" onSubmit={event => submit(event, configure.mutate)}>
         <label>Rate in LKR <input type="number" min="0.01" step="0.01" value={rate} onChange={event => setRate(event.target.value)} required /></label>
         <Button type="submit" disabled={configure.isPending}>Save rate</Button>
       </form>
     </section>}
     <section className="sd-card cs-card">
       <h2>Delivery earnings and payout history</h2>
-      <div>
+      <div className="courier-finance-fields">
         {dispatcher && <label>Courier profile ID <input value={courier} onChange={event => { setCourier(event.target.value.trim()); resetFilters(); }} /></label>}
         <label> From <input type="date" value={from} onChange={event => { setFrom(event.target.value); resetFilters(); }} /></label>
         <label> To <input type="date" value={to} onChange={event => { setTo(event.target.value); resetFilters(); }} /></label>
@@ -143,16 +144,16 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
       {offset > 0 && <Button type="button" onClick={() => { setOffset(offset - 100); setSelection([]); }}>Previous</Button>}
       {entries.data?.length === 100 && <Button type="button" onClick={() => { setOffset(offset + 100); setSelection([]); }}>Next</Button>}
     </section>
-    {dispatcher && selection.length > 0 && <form className="sd-card" onSubmit={event => submit(event, payout.mutate)}>
+    {dispatcher && selection.length > 0 && <form className="sd-card courier-finance-fields" onSubmit={event => submit(event, payout.mutate)}>
       <h2>Record a manual payout</h2>
       <p>{selection.length} selected deliveries.</p>
       <label>Payment reference <input value={reference} onChange={event => setReference(event.target.value)} maxLength={160} required /></label>
       <label> Payment date <input type="date" value={paidOn} onChange={event => setPaidOn(event.target.value)} required /></label>
-      <label> <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required />
+      <label className="courier-finance-confirm"> <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required />
         I confirm this payment has already been made.</label>
       <Button type="submit" disabled={!confirmed || payout.isPending}>Record payout</Button>
     </form>}
     {(configure.isError || payout.isError) && <p role="alert">{friendlyApiError(configure.error || payout.error, 'Could not save this change.')}</p>}
     {saved && <p role="status">{saved}</p>}
-  </>;
+  </div>;
 }
