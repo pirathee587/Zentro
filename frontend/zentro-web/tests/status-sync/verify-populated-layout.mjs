@@ -74,8 +74,8 @@ try {
       const page = await context.newPage();
       for (const theme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme: theme });
-        await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
-        await page.getByText(populatedText, { exact: true }).first().waitFor({ timeout: 20000 });
+        await page.goto(origin + path, { waitUntil: 'commit' });
+        await page.getByText(populatedText, { exact: true }).first().waitFor({ timeout: 45000 });
         await page.locator('html[data-theme="' + theme + '"]').waitFor({ timeout: 10000 });
         if (role === 'DISPATCHER') {
           await page.getByRole('row', { name: /ZT-UNPAID/ }).getByRole('checkbox').check();

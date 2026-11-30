@@ -75,6 +75,7 @@ describe('OIDC callback processing', () => {
     window.sessionStorage.setItem('zentro.sso-restore-suppressed', '1');
     fireEvent.click(guard);
     await waitFor(() => expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/courier', entryPoint: 'staff' }, extraQueryParams: { prompt: 'login' } }));
+    expect(window.sessionStorage.getItem('zentro.sso-restore-suppressed')).toBe('1');
   });
 
   it('starts only one authorization redirect when sign-in is triggered repeatedly', async () => {

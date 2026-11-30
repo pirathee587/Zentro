@@ -538,7 +538,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     signinRedirectInFlight = true;
     setAuthError('');
     const suppressRestoreOnFailure = window.sessionStorage.getItem(SSO_RESTORE_SUPPRESSED_KEY) === '1';
-    window.sessionStorage.removeItem(SSO_RESTORE_SUPPRESSED_KEY);
+    if (options?.reauthenticate !== false) window.sessionStorage.removeItem(SSO_RESTORE_SUPPRESSED_KEY);
     // After an explicit sign-out the previous account must never be reused silently.
     const forceCredentials = options?.reauthenticate !== false || suppressRestoreOnFailure;
     try {

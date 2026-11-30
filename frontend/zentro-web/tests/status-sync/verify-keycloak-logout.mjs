@@ -7,7 +7,6 @@ import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const app = 'http://localhost:28174';
-const api = 'http://127.0.0.1:28175';
 const roles = { CUSTOMER: '/customer', COURIER: '/courier', DISPATCHER: '/dispatcher', MERCHANT: '/merchant/dashboard' };
 const realm = 'logout-fixture';
 const password = randomUUID();
@@ -21,6 +20,11 @@ writeFileSync(realmPath, JSON.stringify({
     clientId: 'zentro-web', enabled: true, publicClient: true, standardFlowEnabled: true,
     redirectUris: [app + '/*'], webOrigins: [app],
     attributes: {'post.logout.redirect.uris': app + '/*', 'pkce.code.challenge.method':'S256'},
+    protocolMappers: [{
+      name: 'Portal roles', protocol: 'openid-connect', protocolMapper: 'oidc-usermodel-realm-role-mapper',
+      config: {'claim.name':'realm_access.roles', 'jsonType.label':'String', multivalued:'true',
+        'id.token.claim':'true', 'access.token.claim':'true'},
+    }],
   }],
   users: Object.keys(roles).map(role => ({
     username: role.toLowerCase(), enabled: true, emailVerified: true, email: role.toLowerCase()+'@fixture.test',
@@ -32,20 +36,24 @@ function docker(...args) { return execFileSync('docker', args, {encoding:'utf8',
 async function ready(url, name) {
   const deadline = Date.now() + 120000;
   while (Date.now() < deadline) {
-    if (await fetch(url,{signal:AbortSignal.timeout(2500)}).then(r=>r.ok).catch(()=>false)) return;
+    const controller = new AbortController();
+    const requestTimeout = setTimeout(() => controller.abort(), 2500);
+    try {
+      if (await fetch(url, {signal:controller.signal}).then(r=>r.ok).catch(()=>false)) return;
+    } finally {
+      clearTimeout(requestTimeout);
+    }
     await new Promise(r=>setTimeout(r,500));
   }
   throw Error(name + ' did not become ready');
 }
 async function openPortal(page, role) {
-  await page.goto(app + '/login', {waitUntil:'domcontentloaded'});
-  await page.evaluate(async ({route}) => {
-    // Use the app's ordinary OIDC flow storage and callback, with the local realm's login screen.
-    const config = await import('/src/shared/auth/oidcConfig.ts');
-    const sdk = await import('/node_modules/.vite/deps/oidc-client-ts.js');
-    const userManager = new sdk.UserManager(config.oidcConfig);
-    setTimeout(() => void userManager.signinRedirect({state:{returnTo:route,entryPoint:route.startsWith('/merchant')?'merchant':'customer'},extraQueryParams:{prompt:'login'}}), 100);
-  }, {route:roles[role]});
+  const login = new URL('/login', app);
+  login.searchParams.set('returnTo', roles[role]);
+  if (role === 'MERCHANT') login.searchParams.set('mode', 'merchant');
+  await page.goto(login.toString(), {waitUntil:'domcontentloaded'});
+  // Exercise the portal's explicit OIDC sign-in action through the local Keycloak login screen.
+  await page.getByRole('button', {name:'Continue with Google'}).click();
   await page.locator('#username').fill(role.toLowerCase());
   await page.locator('#password').fill(password);
   await page.locator('#kc-login').click();
@@ -65,7 +73,7 @@ async function assertSessionEnded(context, keycloak) {
     assert.equal(new URL((await result).url()).searchParams.get('error'),'login_required');
   } finally { await probe.close(); }
 }
-(async () => {
+async function verifyLogout() {
   let container, vite, browser;
   try {
     container = docker('run','--rm','-d','--name',prefix,'-p','127.0.0.1::8080',
@@ -84,17 +92,27 @@ async function assertSessionEnded(context, keycloak) {
       for (const line of lines) console.log(line);
       throw error;
     }
+    console.log('Isolated Keycloak realm is ready');
     vite=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','localhost','--port','28174','--strictPort'],
-      {env:{...process.env,VITE_API_BASE_URL:api,VITE_KEYCLOAK_URL:kc,VITE_KEYCLOAK_REALM:realm,VITE_KEYCLOAK_CLIENT_ID:'zentro-web'},stdio:'ignore',windowsHide:true});
+      {env:{...process.env,VITE_API_BASE_URL:app,VITE_KEYCLOAK_URL:kc,VITE_KEYCLOAK_REALM:realm,VITE_KEYCLOAK_CLIENT_ID:'zentro-web'},stdio:'ignore',windowsHide:true});
     await ready(app+'/login','Isolated frontend');
+    console.log('Isolated frontend is ready');
     browser=await chromium.launch({channel:'chrome'});
     for (const role of Object.keys(roles)) {
       const context=await browser.newContext();
+      let step = 'sign-in';
       try {
         await context.route('**/*', route => {
           const u=new URL(route.request().url());
-          if (u.origin===app || u.origin===kc) return route.continue();
-          if (u.origin!==api) return route.abort();
+          if (u.origin===kc) {
+            if (u.pathname.endsWith('/protocol/openid-connect/auth') && u.searchParams.has('kc_idp_hint')) {
+              u.searchParams.delete('kc_idp_hint');
+              return route.continue({url:u.toString()});
+            }
+            return route.continue();
+          }
+          if (u.origin!==app) return route.abort();
+          if (!u.pathname.startsWith('/api/') && u.pathname!=='/graphql') return route.continue();
           if (u.pathname==='/api/v1/users/me' && route.request().headers().authorization) {
             const token=route.request().headers().authorization.split(' ')[1];
             const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
@@ -105,29 +123,36 @@ async function assertSessionEnded(context, keycloak) {
         const page=await context.newPage();
         await openPortal(page,role);
         console.log(role + ': authenticated in the isolated realm');
+        step = 'second tab';
         const tab=await context.newPage();
         await tab.goto(app+roles[role],{waitUntil:'domcontentloaded'});
         const userStorage=await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('oidc.user:')).map(k=>[k,sessionStorage.getItem(k)]));
         await tab.evaluate(storage => storage.forEach(([k,v])=>sessionStorage.setItem(k,v)),userStorage);
         await tab.goto(app+roles[role],{waitUntil:'domcontentloaded'});
         await tab.locator('.'+role.toLowerCase()+'-portal').first().waitFor({timeout:15000});
+        step = 'RP-initiated logout';
         await page.locator('button[aria-label*="profile" i],button[aria-label*="account" i]').first().click();
         const end=page.waitForRequest(url=>url.url().startsWith(kc+'/realms/'+realm+'/protocol/openid-connect/logout'),{timeout:15000});
         await page.getByRole('button',{name:'Sign out'}).click();
         await end;
         await page.waitForURL(url=>url.origin===app && url.pathname==='/',{timeout:20000});
+        step = 'Keycloak session probe';
         await assertSessionEnded(context,kc);
+        step = 'cross-tab state cleanup';
         await tab.waitForFunction(()=>!Object.keys(sessionStorage).some(k=>k.startsWith('oidc.user:')));
+        step = 'refresh and protected-route redirect';
         await page.reload({waitUntil:'domcontentloaded'});
         await page.goto(app+roles[role],{waitUntil:'domcontentloaded'});
         await page.waitForURL(url=>url.origin===app && url.pathname==='/login',{timeout:15000});
+        step = 'browser history';
         await page.goBack({waitUntil:'domcontentloaded'});
         assert.equal(new URL(page.url()).origin,app);
         assert.equal(await page.locator('.'+role.toLowerCase()+'-portal').count(),0);
+        step = 'explicit re-login';
         await openPortal(page,role);
         console.log(role+': login, cross-tab logout, refresh, protected route, back and re-login passed');
       } catch(error) {
-        console.log(role+': '+error.name+' '+String(error.message).split('\n')[0].replace(/\/realms\/[^ ]+/g,'/[oidc]'));
+        console.log(role+' ('+step+'): '+error.name+' '+String(error.message).split('\n')[0].replace(/\/realms\/[^ ]+/g,'/[oidc]'));
         process.exitCode=1;
       } finally { await context.close(); }
     }
@@ -137,4 +162,6 @@ async function assertSessionEnded(context, keycloak) {
     try { if(container) docker('stop',container); }
     finally { unlinkSync(realmPath); rmdirSync(fixture); }
   }
-})().catch(error=>{console.log(error.message);process.exitCode=1;});
+}
+
+await verifyLogout().catch(error=>{console.log(error.message);process.exitCode=1;});
