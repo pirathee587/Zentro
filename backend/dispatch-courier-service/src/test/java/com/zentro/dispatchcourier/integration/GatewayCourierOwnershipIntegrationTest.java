@@ -72,7 +72,7 @@ class GatewayCourierOwnershipIntegrationTest {
         .path("access_token").asText();
     for (String name : List.of("a", "b", "DISPATCHER", "CUSTOMER", "MERCHANT", "SERVICE"))
       tokens.put(name, createClient(admin, name, name.length() == 1 ? "COURIER" : name));
-    jdbc.execute("TRUNCATE dispatch.proof_completion_attempt, dispatch.proof_review_audit, dispatch.proof_review, dispatch.proof_revision, dispatch.proof_upload_stage, dispatch.proof_of_delivery, dispatch.delivery_assignment");
+    jdbc.execute("TRUNCATE dispatch.courier_earning, dispatch.courier_payout, dispatch.courier_earning_rate, dispatch.proof_completion_attempt, dispatch.proof_review_audit, dispatch.proof_review, dispatch.proof_revision, dispatch.proof_upload_stage, dispatch.proof_of_delivery, dispatch.delivery_assignment");
     for (String name : List.of("a", "b")) {
       var courier = new IdentityCourierClient.Courier(UUID.randomUUID(), UUID.randomUUID(), "Synthetic Courier", true, "ACTIVE");
       when(identity.currentCourier(tokens.get(name))).thenReturn(courier);

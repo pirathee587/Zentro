@@ -229,6 +229,8 @@ abstract class DisposableGatewayStack {
         Map.entry("SERVICE_CLIENT_ID", "zentro-parcel-service"), Map.entry("SERVICE_CLIENT_SECRET", PARCEL_SERVICE_SECRET),
         Map.entry("KAFKA_BOOTSTRAP_SERVERS", KAFKA.getBootstrapServers()),
         Map.entry("OUTBOX_PUBLISHER_ENABLED", "true"),
+        Map.entry("ZENTRO_ASSIGNMENT_ELIGIBLE_STATUSES", "CREATED,PICKED_UP"),
+        Map.entry("ZENTRO_ASSIGNMENT_DISPATCH_BASE_URL", fixtureUrl(18083)),
         Map.entry("GRPC_SERVER_PORT", Integer.toString(fixtureGrpcPort(9082))));
     s2 = launch("parcel-pricing-service", fixturePort(18082), parcelConfiguration);
     s5 = launch("notification-integration-service", fixturePort(18085), Map.ofEntries(
@@ -290,22 +292,40 @@ abstract class DisposableGatewayStack {
     System.out.print(output);
   }
 
+  private static void assertFixtureDestinations(Map<String, String> properties) {
+    for (var entry : properties.entrySet()) {
+      String value = entry.getValue();
+      if (value.startsWith("jdbc:")) {
+        if (!value.startsWith("jdbc:postgresql://" + POSTGRES.getHost() + ":" + POSTGRES.getMappedPort(5432) + "/"))
+          throw new IllegalStateException("Service database is outside the disposable fixture");
+      } else if (value.startsWith("http://") || value.startsWith("https://")) {
+        String host = URI.create(value).getHost();
+        if (!java.util.Set.of("localhost", "127.0.0.1", "::1", "[::1]").contains(host))
+          throw new IllegalStateException("Service destination is outside loopback: " + entry.getKey());
+      }
+      if (entry.getKey().endsWith("KAFKA_BOOTSTRAP_SERVERS") && !value.equals(KAFKA.getBootstrapServers()))
+        throw new IllegalStateException("Service broker is outside the disposable fixture");
+    }
+  }
+
   protected static Process launch(String module, int port, Map<String, String> properties) throws Exception {
     Path jar = MODULE.getParent().resolve(module + "/target/" + module + "-0.1.0-SNAPSHOT.jar");
     if (!java.nio.file.Files.isRegularFile(jar)) throw new IllegalStateException("Expected packaged service jar: " + jar);
     ProcessBuilder builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
         "-Xms96m", "-Xmx256m", "-Xlog:gc:file=" + MODULE.resolve("target/gc-" + module + ".log"), "-jar", jar.toString());
+    // Do not inherit Spring options, credentials, proxies or service destinations from the host.
+    builder.environment().keySet().removeIf(key -> !java.util.Set.of(
+        "SYSTEMROOT", "WINDIR", "TMP", "TEMP", "PATH", "HOME", "USERPROFILE", "LANG").contains(key.toUpperCase(java.util.Locale.ROOT)));
+    assertFixtureDestinations(properties);
     builder.environment().putAll(properties);
-    if (KAFKA_STATUS) {
-      builder.environment().put("SPRING_CONFIG_IMPORT", "");
-      builder.environment().put("KEYCLOAK_ADMIN_URL", keycloak());
-      builder.environment().put("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN_USER);
-      builder.environment().put("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD);
-      builder.environment().put("SMTP_HOST", "127.0.0.1");
-      builder.environment().put("SMTP_PORT", "9");
-      builder.environment().put("SMTP_USER", "");
-      builder.environment().put("SMTP_PASSWORD", "");
-    }
+    builder.environment().put("SPRING_CONFIG_IMPORT", "");
+    builder.environment().put("KEYCLOAK_ADMIN_URL", keycloak());
+    builder.environment().put("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN_USER);
+    builder.environment().put("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD);
+    builder.environment().put("SMTP_HOST", "127.0.0.1");
+    builder.environment().put("SMTP_PORT", "9");
+    builder.environment().put("SMTP_USER", "");
+    builder.environment().put("SMTP_PASSWORD", "");
     builder.environment().put("SERVER_ADDRESS", "127.0.0.1");
     if (module.equals("dispatch-courier-service")) {
       // S3 Flyway is off by default (shared Supabase safety). Enable it only for this disposable Testcontainers database.

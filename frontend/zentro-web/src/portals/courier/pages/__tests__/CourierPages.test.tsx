@@ -178,26 +178,21 @@ describe('Courier history available proof records', () => {
   });
 });
 
-describe('Courier earnings without a financial API', () => {
-  it('shows an honest unavailable state without invented amounts or charts', () => {
-    const deliveries = vi.spyOn(api, 'listDeliveries');
+describe('Courier earnings', () => {
+  it('loads the authenticated courier ledger and distinguishes unpaid and unrated deliveries', async () => {
+    const read = vi.spyOn(apiClient, 'get').mockImplementation(async url => ({
+      data: url.endsWith('/summary') ? {
+        totals: { today: 350, month: 350, total: 350, paid: 0, unpaid: 350, awaitingRate: 1 },
+        trend: [{ date: '2026-11-17', amountLkr: 350 }],
+      } : [{ parcelId: id, trackingReference: 'SYNTHETIC-1', completedAt: row.assignedAt,
+        amountLkr: null, payoutId: null }],
+    }));
     mount(<CourierEarningsPage />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Earnings' })).toBeInTheDocument();
-    expect(screen.getByText('Earnings unavailable')).toBeInTheDocument();
-    expect(screen.queryByText('80%')).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(deliveries).not.toHaveBeenCalled();
-  });
-  it('provides working navigation to existing courier pages', () => {
-    mount(<CourierEarningsPage />);
-    expect(screen.getByRole('link', { name: /Today dashboard/ })).toHaveAttribute(
-      'href',
-      '/courier',
-    );
-    expect(screen.getByRole('link', { name: 'View delivery records' })).toHaveAttribute(
-      'href',
-      '/courier/history',
-    );
+    expect(await screen.findByText('SYNTHETIC-1')).toBeInTheDocument();
+    expect(screen.getByText(/deliveries are awaiting/)).toBeInTheDocument();
+    expect(read).toHaveBeenCalledWith('/api/v1/courier/earnings',
+      expect.objectContaining({ headers: { Authorization: 'Bearer synthetic-token' } }));
+    expect(screen.queryByRole('button', { name: 'Record payout' })).not.toBeInTheDocument();
   });
 });
 

@@ -61,7 +61,7 @@ class CourierWorkflowIntegrationTest {
     // HttpURLConnection's streaming client throws on a 401 POST before exposing
     // the response. Use the existing JDK client to assert actual denial responses.
     http.getRestTemplate().setRequestFactory(new org.springframework.http.client.JdkClientHttpRequestFactory());
-    jdbc.execute("TRUNCATE dispatch.proof_completion_attempt, dispatch.proof_review_audit, dispatch.proof_review, dispatch.proof_revision, dispatch.proof_upload_stage, dispatch.proof_of_delivery, dispatch.delivery_assignment");
+    jdbc.execute("TRUNCATE dispatch.courier_earning, dispatch.courier_payout, dispatch.courier_earning_rate, dispatch.proof_completion_attempt, dispatch.proof_review_audit, dispatch.proof_review, dispatch.proof_revision, dispatch.proof_upload_stage, dispatch.proof_of_delivery, dispatch.delivery_assignment");
     a = UUID.randomUUID(); b = UUID.randomUUID();
     courierA = new IdentityCourierClient.Courier(UUID.randomUUID(), UUID.randomUUID(), "A", true, "ACTIVE");
     courierB = new IdentityCourierClient.Courier(UUID.randomUUID(), UUID.randomUUID(), "B", true, "ACTIVE");
@@ -286,7 +286,7 @@ class CourierWorkflowIntegrationTest {
     submit(a, "courier-a", EVIDENCE);
     var before = proofs.find(a).orElseThrow();
     doThrow(new com.zentro.dispatchcourier.exception.CompletionFailure("PENDING", "PARCEL_SERVICE_UNAVAILABLE"))
-        .doNothing().when(parcels).complete(a);
+        .doReturn("SYNTHETIC").when(parcels).complete(a);
     new ProofCompletionWorker(proofs, parcels, 8).completePending();
     assertThat(proofs.find(a).orElseThrow().completionState()).isEqualTo("PENDING");
     // Advance durable scheduling, avoiding wall-clock sleeps; evidence remains immutable.
@@ -302,6 +302,7 @@ class CourierWorkflowIntegrationTest {
 
   @Test void courierMultipartUploadIsOwnedIdempotentAndCreatesOneRevision() {
     UUID key = UUID.randomUUID();
+    acceptAndMoveOutForDelivery(a);
     assertThat(submitPhoto(a, "courier-a", key, "Photo recipient").getStatusCode().value()).isEqualTo(201);
     assertThat(submitPhoto(a, "courier-a", key, "Photo recipient").getStatusCode().value()).isEqualTo(200);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM dispatch.proof_of_delivery WHERE parcel_id=?", Integer.class, a)).isEqualTo(1);
@@ -315,12 +316,20 @@ class CourierWorkflowIntegrationTest {
 
   @Test void storageFailureLeavesNoProofOrRevisionForRetry() {
     UUID key = UUID.randomUUID();
+    acceptAndMoveOutForDelivery(a);
     doThrow(new IllegalStateException("isolated storage unavailable")).when(storage)
         .uploadToPath(anyString(), any(), anyString());
     assertThat(submitPhoto(a, "courier-a", key, "Photo recipient").getStatusCode().is5xxServerError()).isTrue();
     assertThat(jdbc.queryForObject("SELECT count(*) FROM dispatch.proof_of_delivery", Integer.class)).isZero();
     assertThat(jdbc.queryForObject("SELECT count(*) FROM dispatch.proof_revision", Integer.class)).isZero();
     assertThat(jdbc.queryForObject("SELECT state FROM dispatch.proof_upload_stage WHERE idempotency_key=?", String.class, key)).isEqualTo("UPLOADING");
+  }
+
+  private void acceptAndMoveOutForDelivery(UUID parcel) {
+    assertThat(request(HttpMethod.POST, ROOT + "/" + parcel + "/accept", "courier-a", null)
+        .getStatusCode().value()).isEqualTo(200);
+    when(parcels.getParcel(parcel)).thenReturn(com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder()
+        .setParcelId(parcel.toString()).setStatus("OUT_FOR_DELIVERY").build());
   }
 
   @Test void simultaneousCompletionClaimsInvokeS2ExactlyOnce() throws Exception {

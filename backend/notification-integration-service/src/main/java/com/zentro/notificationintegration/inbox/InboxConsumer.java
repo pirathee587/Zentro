@@ -12,7 +12,7 @@ public class InboxConsumer {
   private final InboxEvents events;
   public InboxConsumer(InboxEvents events) { this.events=events; }
   // Container retries on exceptions; offsets are acknowledged only after the whole recipient transaction commits.
-  @KafkaListener(topics={"notification.parcel","notification.assignment","notification.proof"},
+  @KafkaListener(topics={"notification.parcel","notification.assignment","notification.proof","notification.earnings"},
       containerFactory="inboxListenerContainerFactory",
       groupId="${zentro.inbox.consumer.group:in-app-inbox-v1}")
   public void receive(ConsumerRecord<String,String> record,Acknowledgment ack) throws Exception {

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Calendar } from 'lucide-react';
@@ -84,6 +85,7 @@ export function ReportsPage() {
 
   return (
     <main className="sd-page-container sd-reports-page">
+      <Link to="/dispatcher/reports/courier-earnings">Manage courier earnings and payouts</Link>
       {/* Title */}
       <section className="sd-page-header">
         <div className="sd-page-title-group">

@@ -21,8 +21,8 @@ public class ParcelStatusClient {
     return parcel;
   }
 
-  public void complete(UUID parcelId) {
-    grpcClient.completeDelivery(parcelId);
+  public String complete(UUID parcelId) {
+    return grpcClient.completeDelivery(parcelId);
   }
 
   public Map<?, ?> updateCourierStatus(UUID parcelId, String targetStatus, String reason, String note,

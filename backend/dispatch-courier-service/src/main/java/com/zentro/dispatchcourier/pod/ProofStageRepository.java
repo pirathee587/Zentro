@@ -18,10 +18,18 @@ import org.springframework.transaction.annotation.Transactional;
     return byKey(parcel,subject,key).orElseThrow();
   }
   @Transactional public Stage begin(UUID parcel,String subject,UUID key,String path,String type,long size,String hash) {
-    var existing=byKey(parcel,subject,key); if(existing.isPresent()) return existing.get(); UUID id=UUID.randomUUID();
-    jdbc.update("INSERT INTO dispatch.proof_upload_stage(id,parcel_id,courier_subject,idempotency_key,object_path,content_type,byte_size,content_sha256,state,expires_at) VALUES(?,?,?,?,?,?,?,?, 'UPLOADING', now()+interval '24 hours')",id,parcel,subject,key,path,type,size,hash);
+    jdbc.update("""
+        INSERT INTO dispatch.proof_upload_stage
+          (id,parcel_id,courier_subject,idempotency_key,object_path,content_type,byte_size,content_sha256,state,expires_at)
+        VALUES (?,?,?,?,?,?,?,?,'UPLOADING',now()+interval '24 hours')
+        ON CONFLICT (parcel_id,courier_subject,idempotency_key) DO NOTHING
+        """, UUID.randomUUID(),parcel,subject,key,path,type,size,hash);
     return byKey(parcel,subject,key).orElseThrow();
   }
+  public void lock(UUID id) {
+    jdbc.queryForObject("SELECT id FROM dispatch.proof_upload_stage WHERE id=? FOR UPDATE", UUID.class, id);
+  }
+
   public boolean hasUploadedPhoto(UUID parcel, String subject) {
     return Boolean.TRUE.equals(jdbc.queryForObject("""
         SELECT EXISTS (SELECT 1 FROM dispatch.proof_upload_stage

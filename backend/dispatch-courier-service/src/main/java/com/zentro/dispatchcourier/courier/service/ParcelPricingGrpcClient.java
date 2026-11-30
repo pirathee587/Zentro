@@ -43,7 +43,7 @@ public class ParcelPricingGrpcClient {
     this.stub = ParcelPricingServiceGrpc.newBlockingStub(channel);
   }
 
-  public void completeDelivery(UUID parcelId) {
+  public String completeDelivery(UUID parcelId) {
     try {
       ParcelStatusUpdateResponse response = stub.withDeadlineAfter(5, TimeUnit.SECONDS)
           .completeParcelDelivery(CompleteParcelDeliveryRequest.newBuilder()
@@ -52,6 +52,7 @@ public class ParcelPricingGrpcClient {
       if (!parcelId.toString().equals(response.getParcelId()) || !"DELIVERED".equals(response.getStatus())) {
         throw new CompletionFailure("BLOCKED", "INVALID_STATUS_RESPONSE");
       }
+      return response.getTrackingRef();
     } catch (StatusRuntimeException error) {
       Status.Code code = error.getStatus().getCode();
       if (code == Status.Code.UNAUTHENTICATED) {

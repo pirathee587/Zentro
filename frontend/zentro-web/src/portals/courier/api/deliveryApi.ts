@@ -13,6 +13,7 @@ export interface SubmitProofRequest { recipientName: string; notes: string | nul
 export interface ProofResponse extends SubmitProofRequest {
   proofId: string; parcelId: string; submittedAt: string;
   completionState: CompletionState; completedAt: string | null;
+  reviewStatus?: string | null; rejectionReason?: string | null;
 }
 export const proofLimits = { recipientName: 100, notes: 500, proofReference: 200 } as const;
 const auth = (token: string, signal?: AbortSignal) => withBearerToken(token, signal ? { signal } : {});

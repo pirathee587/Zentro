@@ -3,6 +3,7 @@ package com.zentro.dispatchcourier.courier.repository;
 import com.zentro.security.observability.PropagationContext;
 import com.zentro.security.observability.PropagationMetadata;
 import com.zentro.dispatchcourier.courier.dto.SubmitProofRequest;
+import com.zentro.dispatchcourier.courier.dto.ProofResponse;
 import com.zentro.dispatchcourier.courier.entity.ProofOfDelivery;
 import com.zentro.dispatchcourier.exception.ProofException;
 import java.sql.ResultSet;
@@ -92,18 +93,60 @@ public class ProofRepository {
     return new Submission(proof, created == 1);
   }
 
+  public Optional<ProofResponse> photoResponse(UUID proofId, String path) {
+    return jdbc.query("""
+        SELECT p.id, p.parcel_id, coalesce(v.recipient_name,p.recipient_name) AS recipient_name,
+               CASE WHEN v.recipient_name IS NULL THEN p.notes ELSE v.notes END AS notes,
+               coalesce(v.proof_reference,p.proof_reference) AS proof_reference,
+               v.submitted_at, p.completion_state, p.completed_at, r.decision, r.rejection_reason
+        FROM dispatch.proof_of_delivery p
+        JOIN dispatch.proof_revision v ON v.proof_id=p.id
+        JOIN dispatch.proof_review r ON r.revision_id=v.id
+        WHERE p.id=? AND (CAST(? AS varchar) IS NULL OR v.object_path=?)
+        ORDER BY v.revision_no DESC LIMIT 1
+        """, (row, index) -> new ProofResponse(proofId, row.getObject("parcel_id", UUID.class),
+        row.getString("recipient_name"), row.getString("notes"), row.getString("proof_reference"),
+        instant(row,"submitted_at"), row.getString("completion_state"), instant(row,"completed_at"),
+        row.getString("decision"), row.getString("rejection_reason")), proofId, path, path).stream().findFirst();
+  }
+
+  @Transactional
+  public ProofOfDelivery lockPhotoAnchor(UUID parcelId, UUID profileId, UUID userId, String subject,
+      SubmitProofRequest request) {
+    var owners = jdbc.query("""
+        SELECT courier_profile_id, courier_user_id, assignment_status
+        FROM dispatch.delivery_assignment WHERE parcel_id=? FOR UPDATE
+        """, (row,index) -> List.of(row.getObject(1,UUID.class), row.getObject(2,UUID.class), row.getString(3)), parcelId);
+    if (owners.isEmpty() || !owners.getFirst().subList(0,2).equals(List.of(profileId,userId)))
+      throw new ProofException(403,"DELIVERY_FORBIDDEN","This delivery is not assigned to you.");
+    if (!"ACCEPTED".equals(owners.getFirst().get(2)))
+      throw new ProofException(409,"ASSIGNMENT_NOT_ACCEPTED","Accept this assignment before submitting a photo.");
+
+    var existing = jdbc.query("""
+        SELECT * FROM dispatch.proof_of_delivery WHERE parcel_id=? FOR UPDATE
+        """, (row, index) -> map(row), parcelId).stream().findFirst();
+    if (existing.isEmpty()) return save(parcelId, subject, request).proof();
+
+    var proof = existing.orElseThrow();
+    if (!photoResponse(proof.id(), null).map(ProofResponse::reviewStatus).filter("REJECTED"::equals).isPresent())
+      throw new ProofException(409,"PROOF_CONFLICT","This delivery already has a proof awaiting review or completion.");
+    return proof;
+  }
+
   /** One short transaction claims work. The lease survives restarts; HTTP runs after this commits. */
   @Transactional
   public Optional<Claim> claim(int maxAttempts) {
     jdbc.update("""
         UPDATE dispatch.proof_of_delivery SET completion_state = 'BLOCKED', last_error_code = 'RETRY_EXHAUSTED',
           lease_token = NULL WHERE completion_state = 'PENDING' AND attempts >= ? AND next_attempt_at <= now()
+          AND NOT EXISTS (SELECT 1 FROM dispatch.proof_revision r WHERE r.proof_id = proof_of_delivery.id)
         """, maxAttempts);
     UUID token = UUID.randomUUID();
     return jdbc.query("""
         WITH candidate AS (
-          SELECT id FROM dispatch.proof_of_delivery
+          SELECT p.id FROM dispatch.proof_of_delivery p
           WHERE completion_state = 'PENDING' AND next_attempt_at <= now() AND attempts < ?
+            AND NOT EXISTS (SELECT 1 FROM dispatch.proof_revision r WHERE r.proof_id = p.id)
           ORDER BY next_attempt_at, id FOR UPDATE SKIP LOCKED LIMIT 1
         )
         UPDATE dispatch.proof_of_delivery p SET attempts = attempts + 1, lease_token = ?,

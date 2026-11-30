@@ -3,12 +3,19 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/useAuth';
 import { Button, Input } from '@/shared/ui';
-import { acceptDelivery, deliveryAccessDenied, deliverySessionExpired, deliveryError, getDelivery, getProof, photoProofUploadUnavailable, rejectDelivery, submitProofPhoto, updateDeliveryStatus, type DeliverySummary, type ProofResponse } from '../api/deliveryApi';
+import { acceptDelivery, deliveryAccessDenied, deliverySessionExpired, deliveryError, getDelivery, getProof, rejectDelivery, submitProofPhoto, updateDeliveryStatus, type DeliverySummary, type ProofResponse } from '../api/deliveryApi';
 import { ProofOfDeliveryForm } from './ProofOfDeliveryForm';
 import { principalCacheScope, queryKeys } from '@/shared/api/queryKeys';
 import { invalidateAfterCourierProof } from '@/shared/api/queryInvalidation';
 import { useCourierTodayDashboard } from '../hooks/useCourierTodayDashboard';
 import './DeliveryDetailPage.css';
+
+const reviewMessage: Record<string, string> = {
+  COMPLETION_PENDING: 'Proof approved. Awaiting confirmed delivery.',
+  COMPLETION_PROCESSING: 'Proof approved. Delivery confirmation is in progress.',
+  COMPLETION_FAILED: 'Proof approved. Dispatch needs to retry the delivery confirmation.',
+  BLOCKED: 'Proof approved. Delivery confirmation needs operational attention.',
+};
 
 const stateMessage = {
   PENDING: 'Proof submitted — pending dispatcher review. Delivery details remain available while it is reviewed.',
@@ -85,6 +92,7 @@ function DeliveryDetail({ deliveryId }: { deliveryId: string }) {
   const nextStatus = parcelStatus === 'CREATED' ? 'PICKED_UP'
     : parcelStatus === 'PICKED_UP' ? 'IN_TRANSIT'
       : parcelStatus === 'IN_TRANSIT' ? 'OUT_FOR_DELIVERY' : null;
+  const rejectedReview = proof.data?.reviewStatus === 'REJECTED';
   const canSubmitProof = delivery.data?.assignmentStatus === 'ACCEPTED' && parcelStatus === 'OUT_FOR_DELIVERY';
   return <main className="courier-main courier-delivery-detail">
     <Link className="staff-text-link" to="/courier">Back to my deliveries</Link>
@@ -153,7 +161,9 @@ function DeliveryDetail({ deliveryId }: { deliveryId: string }) {
             <div className="courier-saved-proof-card">
               <h2>Saved proof</h2>
               <div className="courier-proof-status-banner" role="status">
-                {stateMessage[proof.data.completionState]}
+                {rejectedReview
+                  ? `Proof rejected. ${proof.data.rejectionReason || 'Submit corrected proof.'}`
+                  : reviewMessage[proof.data.reviewStatus ?? ''] ?? stateMessage[proof.data.completionState]}
               </div>
               <dl className="courier-proof-fields">
                 <dt>Proof ID</dt>
@@ -181,17 +191,14 @@ function DeliveryDetail({ deliveryId }: { deliveryId: string }) {
                 Refresh completion state
               </Button>
             </div>
-          ) : canSubmitProof ? <ProofOfDeliveryForm key={`${scope}:${deliveryId}`} save={async (request, photo, idempotencyKey, progress) => {
-            try { return await submitProofPhoto(deliveryId, request, photo, token, idempotencyKey, progress); }
-            catch (error) {
-              // The currently running pre-POD S3 returns 404 for this new route. Do not
-              // clear the delivery cache or claim the courier lost assignment ownership.
-              if (!mounted.current || photoProofUploadUnavailable(error)) throw error;
-              throw error;
-            }
-          }}
-            reconcile={() => protectedRead(() => getProof(deliveryId, token), true)} saved={saved} />
-            : <p className="courier-proof-hint" role="status">Proof of delivery becomes available once this accepted shipment is out for delivery.</p>}
+          ) : null}
+          {(!proof.data || rejectedReview) && (canSubmitProof ? <ProofOfDeliveryForm key={`${scope}:${deliveryId}`} save={(request, photo, idempotencyKey, progress) =>
+            submitProofPhoto(deliveryId, request, photo, token, idempotencyKey, progress)}
+            reconcile={async () => {
+              const existing = await protectedRead(() => getProof(deliveryId, token), true);
+              return existing?.reviewStatus === 'REJECTED' ? null : existing;
+            }} saved={saved} />
+            : <p className="courier-proof-hint" role="status">Proof of delivery becomes available once this accepted shipment is out for delivery.</p>)}
         </section>}
   </main>;
 }
