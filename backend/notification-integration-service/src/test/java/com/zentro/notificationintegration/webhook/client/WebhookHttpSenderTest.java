@@ -69,6 +69,46 @@ class WebhookHttpSenderTest {
     assertThat(sent.timeout()).contains(readTimeout);
   }
 
+  @Test
+  void connectionTransportPreservesSignedBytesAndDoesNotFollowRedirects() throws Exception {
+    var server = com.sun.net.httpserver.HttpServer.create(
+        new java.net.InetSocketAddress(java.net.InetAddress.getByName("127.0.0.1"),0),0);
+    var body = new java.util.concurrent.atomic.AtomicReference<byte[]>();
+    var signature = new java.util.concurrent.atomic.AtomicReference<String>();
+    var redirected = new java.util.concurrent.atomic.AtomicBoolean();
+    server.createContext("/receiver", exchange -> {
+      try (exchange) {
+        body.set(exchange.getRequestBody().readAllBytes());
+        signature.set(exchange.getRequestHeaders().getFirst(WebhookHttpSender.SIGNATURE_HEADER));
+        exchange.getResponseHeaders().set("Location","/redirect");
+        exchange.sendResponseHeaders(307,-1);
+      }
+    });
+    server.createContext("/redirect", exchange -> {
+      try (exchange) {
+        redirected.set(true);
+        exchange.sendResponseHeaders(204,-1);
+      }
+    });
+    server.start();
+    var properties = new com.zentro.notificationintegration.webhook.config.WebhookProperties(
+        true,true,"","fixture",null,new com.zentro.notificationintegration.webhook.config.WebhookProperties.Http(2000,3000),null);
+    var checked = new com.zentro.notificationintegration.webhook.validation.WebhookUrlValidator(properties);
+    var transport = new WebhookHttpSender(properties,checked);
+    try {
+      URI url = checked.validate("http://localhost:" + server.getAddress().getPort() + "/receiver");
+      String exact = "{\"value\":\"caf\u00e9\"}";
+      var result = transport.send(new SignedRequest(url,"fixture","parcel.created",123,"fixture-signature",exact));
+      assertThat(result.status()).isEqualTo(307);
+      assertThat(body.get()).isEqualTo(exact.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      assertThat(signature.get()).isEqualTo("fixture-signature");
+      assertThat(redirected).isFalse();
+    } finally {
+      transport.close();
+      server.stop(0);
+    }
+  }
+
   @ParameterizedTest(name = "HTTP response {0} mapped to status result")
   @ValueSource(ints = {200, 201, 204, 301, 302, 400, 401, 403, 404, 408, 429, 500, 502, 503, 504})
   @DisplayName("HTTP responses return their status code with null error")
