@@ -4,6 +4,8 @@ import com.zentro.notificationintegration.webhook.config.WebhookProperties;
 import com.zentro.notificationintegration.webhook.validation.WebhookUrlValidator;
 import com.zentro.notificationintegration.webhook.exception.InvalidWebhookUrlException;
 import jakarta.annotation.PreDestroy;
+import javax.net.ssl.SSLContext;
+import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -55,6 +57,10 @@ public class WebhookHttpSender {
 
   @Autowired
   public WebhookHttpSender(WebhookProperties properties, WebhookUrlValidator validator) {
+    this(properties,validator,null);
+  }
+
+  WebhookHttpSender(WebhookProperties properties, WebhookUrlValidator validator, SSLContext trust) {
     this.client = null;
     this.readTimeout = Duration.ofMillis(properties.http().readTimeoutMs());
     var manager = PoolingHttpClientConnectionManagerBuilder.create()
@@ -70,8 +76,10 @@ public class WebhookHttpSender {
             }
           }
           @Override public String resolveCanonicalHostname(String host) { return host; }
-        }).build();
-    this.pinnedClient = HttpClients.custom().setConnectionManager(manager)
+        });
+    if (trust != null)
+      manager.setTlsSocketStrategy(ClientTlsStrategyBuilder.create().setSslContext(trust).buildClassic());
+    this.pinnedClient = HttpClients.custom().setConnectionManager(manager.build())
         .disableRedirectHandling().disableAutomaticRetries()
         .setDefaultRequestConfig(RequestConfig.custom()
             .setConnectionRequestTimeout(Timeout.ofMilliseconds(readTimeout.toMillis()))

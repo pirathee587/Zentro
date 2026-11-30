@@ -27,7 +27,11 @@ type HistoryResponse = {
   totalWebhooks: number;
 };
 
-export async function getIntegrationAttempts(page = 0, size = 25): Promise<HistoryResponse> {
-  const response = await apiClient.get<HistoryResponse>('/api/v1/admin/webhook-deliveries', { params: { page, size } });
+export async function getIntegrationAttempts(page = 0, size = 25, signal?: AbortSignal): Promise<HistoryResponse> {
+  const response = await apiClient.get<HistoryResponse>('/api/v1/admin/webhook-deliveries', { params: { page, size }, signal });
   return response.data;
+}
+
+export async function replayIntegrationWebhook(deliveryId: string) {
+  await apiClient.post(`/api/v1/admin/webhook-deliveries/${encodeURIComponent(deliveryId)}/replay`);
 }

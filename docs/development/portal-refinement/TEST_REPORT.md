@@ -20,3 +20,11 @@
 - Type checking and 54 selected frontend tests passed after the first logout and webhook UI edits. Another full frontend run is required for the latest edits.
 - The current S5 targeted run passed all 60 tests across the transport, controller, subscription and URL policy suites. The loopback server test used the production HTTP client and verified UTF-8 payload bytes, the signature header and redirect refusal. It did not verify an external HTTPS receiver or effective production configuration.
 - Rechecked the three Compose configurations and all ten ignored private file hashes. A fetch found main still at the original baseline.
+
+
+## December 1 continuation
+
+- Finance authorization passed with disposable Postgres. A missing confirmation now yields the specific payout validation error. The concurrent payout test also passed: exactly one of two attempts recorded a payment for the same earning.
+- Current S5 targeted reactor tests passed 21 cases, including 12 webhook delivery integration cases, eight controller cases and one signed verification service case.
+- A further 23 HTTP sender tests passed. The HTTPS fixture verified the actual production transport preserves UTF-8 bytes and the signature header, refuses redirects, and fails when the endpoint name does not match its test certificate.
+- The focused frontend run passed 30 tests after fixing the dispatcher reports test provider for the new finance navigation link. A full frontend rerun and the isolated gateway scenario were started.
