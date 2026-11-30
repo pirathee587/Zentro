@@ -355,8 +355,13 @@ class MerchantOrderIntegrationTest {
         merchantId, "ORD-SUMMARY-001");
     jdbc.update("UPDATE parcel.parcel SET status = 'FAILED' WHERE merchant_id = ? AND external_order_ref = ?",
         merchantId, "ORD-SUMMARY-002");
-    jdbc.update("UPDATE parcel.parcel SET created_at = date_trunc('month', NOW()) - interval '1 second' "
-        + "WHERE merchant_id = ? AND external_order_ref = ?", merchantId, "ORD-SUMMARY-052");
+    var billingMonth = java.time.YearMonth.now(java.time.ZoneOffset.UTC);
+    var monthStart = billingMonth.atDay(1).atStartOfDay().atOffset(java.time.ZoneOffset.UTC);
+    var monthEnd = monthStart.plusMonths(1);
+    jdbc.update("UPDATE parcel.parcel SET created_at = ? WHERE merchant_id IN (?, ?)",
+        monthStart, merchantId, "merchant-summary-beta");
+    jdbc.update("UPDATE parcel.parcel SET created_at = ? WHERE merchant_id = ? AND external_order_ref = ?",
+        monthStart.minusSeconds(1), merchantId, "ORD-SUMMARY-052");
 
     JsonNode summary = objectMapper.readTree(mvc.perform(get(URL + "/summary").with(merchant(merchantId)))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -373,15 +378,14 @@ class MerchantOrderIntegrationTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     assertThat(otherMerchantSummary.get("totalOrders").asLong()).isEqualTo(1);
 
-    String month = java.time.YearMonth.now(java.time.ZoneOffset.UTC).toString();
+    String month = billingMonth.toString();
     JsonNode billing = objectMapper.readTree(mvc.perform(get(URL + "/billing").with(merchant(merchantId))
             .param("month", month))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     java.math.BigDecimal persistedFees = jdbc.queryForObject("""
         SELECT COALESCE(SUM(fee), 0) FROM parcel.parcel
-         WHERE merchant_id = ? AND created_at >= date_trunc('month', NOW())
-           AND created_at < date_trunc('month', NOW()) + interval '1 month'
-        """, java.math.BigDecimal.class, merchantId);
+         WHERE merchant_id = ? AND created_at >= ? AND created_at < ?
+        """, java.math.BigDecimal.class, merchantId, monthStart, monthEnd);
     assertThat(billing.get("month").asText()).isEqualTo(month);
     assertThat(billing.get("orderCount").asInt()).isEqualTo(51);
     assertThat(billing.get("quotedFeeTotal").decimalValue()).isEqualByComparingTo(persistedFees);

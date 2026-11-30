@@ -28,8 +28,8 @@ writeFileSync(realmPath, JSON.stringify({
         'id.token.claim':'true', 'access.token.claim':'true'},
     }],
   }],
-  users: Object.keys(roles).map(role => ({
-    username: role.toLowerCase(), enabled: true, emailVerified: true, email: role.toLowerCase()+'@fixture.test',
+  users: [...Object.keys(roles).map(role => [role, role.toLowerCase()]), ['CUSTOMER', 'different-customer']].map(([role, username]) => ({
+    username, enabled: true, emailVerified: true, email: username+'@fixture.test',
     firstName: 'Synthetic',lastName: role,realmRoles:[role], credentials:[{type:'password',value:password,temporary:false}],
   })),
 }));
@@ -49,14 +49,14 @@ async function ready(url, name) {
   }
   throw Error(name + ' did not become ready');
 }
-async function openPortal(page, role) {
+async function openPortal(page, role, username = role.toLowerCase()) {
   const login = new URL('/login', app);
   login.searchParams.set('returnTo', roles[role]);
   if (role === 'MERCHANT') login.searchParams.set('mode', 'merchant');
   await page.goto(login.toString(), {waitUntil:'domcontentloaded'});
   // Exercise the portal's explicit OIDC sign-in action through the local Keycloak login screen.
   await page.getByRole('button', {name:'Continue with Google'}).click();
-  await page.locator('#username').fill(role.toLowerCase());
+  await page.locator('#username').fill(username);
   await page.locator('#password').fill(password);
   const callback = page.waitForRequest(request => {
     const url = new URL(request.url());
@@ -122,15 +122,25 @@ async function verifyLogout() {
           }
           if (u.origin!==app) return route.abort();
           if (!u.pathname.startsWith('/api/') && u.pathname!=='/graphql') return route.continue();
-          if (u.pathname==='/api/v1/users/me' && route.request().headers().authorization) {
-            const token=route.request().headers().authorization.split(' ')[1];
+          const auth = route.request().headers().authorization;
+          if (auth && ['/api/v1/users/me', '/api/v1/parcels/mine'].includes(u.pathname)) {
+            const token=auth.split(' ')[1];
             const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
+            if (u.pathname === '/api/v1/parcels/mine' && role === 'CUSTOMER') {
+              return route.fulfill({json:{items:[{ id:claims.sub,
+                trackingRef:claims.preferred_username === 'different-customer' ? 'ZT-SECOND-SESSION' : 'ZT-FIRST-SESSION',
+                status:'DELIVERED',createdAt:'2026-11-30T08:00:00Z',originCity:'Colombo',destinationCity:'Kandy',priceLkr:500 }]}});
+            }
             return route.fulfill({json:{id:claims.sub,name:'Synthetic '+role,roles:[role],merchantStatus:'APPROVED',accountStatus:'ACTIVE'}});
           }
           return route.fulfill({status:404,json:{code:'FIXTURE'}});
         });
         const page=await context.newPage();
         await openPortal(page,role);
+        if (role === 'CUSTOMER') {
+          await page.goto(app + roles[role],{waitUntil:'commit'});
+          await page.getByText('ZT-FIRST-SESSION',{exact:true}).first().waitFor({timeout:45000});
+        }
         console.log(role + ': authenticated in the isolated realm');
         step = 'second tab';
         const tab=await context.newPage();
@@ -165,7 +175,12 @@ async function verifyLogout() {
         await onLogin;
         assert.equal(await page.locator('.'+role.toLowerCase()+'-portal').count(),0);
         step = 'explicit re-login';
-        await openPortal(page,role);
+        await openPortal(page,role,role === 'CUSTOMER' ? 'different-customer' : role.toLowerCase());
+        if (role === 'CUSTOMER') {
+          await page.goto(app + roles[role],{waitUntil:'commit'});
+          await page.getByText('ZT-SECOND-SESSION',{exact:true}).first().waitFor({timeout:45000});
+          assert.equal(await page.getByText('ZT-FIRST-SESSION',{exact:true}).count(),0);
+        }
         console.log(role+': login, cross-tab logout, refresh, protected route, back, forward and re-login passed');
       } catch(error) {
         console.log(role+' ('+step+'): '+error.name+' '+String(error.message).split('\n')[0].replace(/\/realms\/[^ ]+/g,'/[oidc]'));
