@@ -16,7 +16,7 @@ public class CourierEarningsController {
   private final CourierEarningsService earnings;
   public CourierEarningsController(CourierEarningsService earnings) { this.earnings = earnings; }
   public record RateRequest(BigDecimal amountLkr) {}
-  public record PayoutRequest(UUID courierProfileId, List<UUID> parcelIds, String paymentReference, LocalDate paidOn, boolean confirmed) {}
+  public record PayoutRequest(UUID courierProfileId, List<UUID> parcelIds, String paymentReference, LocalDate paidOn, Boolean confirmed) {}
   public record RateResponse(CourierEarningsService.Rate rate) {}
 
   @GetMapping("/api/v1/courier/earnings")
@@ -62,7 +62,7 @@ public class CourierEarningsController {
   @PostMapping("/api/v1/dispatch/earnings/payouts")
   @PreAuthorize("hasRole('DISPATCHER') and !hasRole('SERVICE')")
   public Map<String,UUID> payout(@RequestBody PayoutRequest request,@AuthenticationPrincipal Jwt actor) {
-    if (!request.confirmed())
+    if (!Boolean.TRUE.equals(request.confirmed()))
       throw new ProofException(400,"PAYOUT_CONFIRMATION_REQUIRED","Confirm the manual payment before recording it.");
     return Map.of("payoutId",earnings.recordPayout(request.courierProfileId(),request.parcelIds(),
         request.paymentReference(),request.paidOn(),actor.getSubject()));
