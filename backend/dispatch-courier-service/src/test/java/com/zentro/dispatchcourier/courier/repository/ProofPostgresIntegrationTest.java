@@ -114,7 +114,7 @@ class ProofPostgresIntegrationTest {
     assertThat(proofs.claim(8)).isEmpty();
   }
 
-  @Test void approvedPhotoEarningIsIdempotentAndKeepsItsFirstRate() {
+  @Test void approvedPhotoEarningIsIdempotentAndKeepsItsFirstRate() throws Exception {
     var earnings = new com.zentro.dispatchcourier.earnings.CourierEarningsService(jdbc);
     jdbc.update("UPDATE dispatch.delivery_assignment SET assignment_status='ACCEPTED' WHERE parcel_id=?", parcel);
     var revisions = new com.zentro.dispatchcourier.pod.ProofRevisionRepository(jdbc);
@@ -154,12 +154,27 @@ class ProofPostgresIntegrationTest {
     });
     assertThat(earnings.totals("courier",null).total()).isEqualByComparingTo("125.50");
     var today = java.time.LocalDate.now(com.zentro.dispatchcourier.earnings.CourierEarningsService.BUSINESS_ZONE);
-    var payment = transactions.execute(status -> earnings.recordPayout(profile,List.of(parcel),"fixture-payment",today,"dispatcher"));
+    var start = new CyclicBarrier(2);
+    var results = new java.util.ArrayList<java.util.concurrent.Future<java.util.Optional<UUID>>>();
+    try (var workers = Executors.newFixedThreadPool(2)) {
+      for (String reference : List.of("fixture-payment","another-payment")) {
+        results.add(workers.submit(() -> {
+          start.await(10,TimeUnit.SECONDS);
+          try {
+            return java.util.Optional.ofNullable(transactions.execute(status ->
+                earnings.recordPayout(profile,List.of(parcel),reference,today,"dispatcher")));
+          } catch (ProofException denied) {
+            assertThat(denied.code()).isEqualTo("PAYOUT_CONFLICT");
+            return java.util.Optional.empty();
+          }
+        }));
+      }
+      var successful = new java.util.ArrayList<UUID>();
+      for (var result : results) result.get(10,TimeUnit.SECONDS).ifPresent(successful::add);
+      assertThat(successful).hasSize(1);
+    }
     assertThat(earnings.totals("courier",null).paid()).isEqualByComparingTo("125.50");
-    assertThat(earnings.list("courier",null,null,null,"PAID",0).getFirst().payoutId()).isEqualTo(payment);
-    assertThatThrownBy(() -> transactions.execute(status ->
-        earnings.recordPayout(profile,List.of(parcel),"another-payment",today,"dispatcher")))
-        .isInstanceOf(ProofException.class);
+    UUID payment = earnings.list("courier",null,null,null,"PAID",0).getFirst().payoutId();
     assertThat(jdbc.queryForObject("SELECT count(*) FROM dispatch.outbox_event WHERE event_type='notification.earnings' AND (aggregate_id=? OR aggregate_id=?)",
         Integer.class,parcel,payment)).isEqualTo(2);
   }

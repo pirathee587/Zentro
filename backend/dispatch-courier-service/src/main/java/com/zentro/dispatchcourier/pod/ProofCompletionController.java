@@ -58,6 +58,7 @@ public class ProofCompletionController {
   }
   private void confirm(UUID reviewId, UUID parcelId, String actor, String reference) {
     transactions.executeWithoutResult(transaction -> {
+      earnings.lockRateSchedule();
       int changed = jdbc.update("""
           UPDATE dispatch.proof_review SET decision='COMPLETED',reviewed_by_subject=?,reviewed_at=now(),
                  completion_error_code=NULL,updated_at=now(),version=version+1
@@ -72,7 +73,7 @@ public class ProofCompletionController {
           INSERT INTO dispatch.proof_review_audit(id,review_id,from_decision,to_decision,actor_subject)
           VALUES(?,?,'COMPLETION_PROCESSING','COMPLETED',?)
           """, UUID.randomUUID(), reviewId, actor);
-      jdbc.update("UPDATE dispatch.proof_of_delivery SET completion_state='COMPLETED',completed_at=now() WHERE parcel_id=?", parcelId);
+      jdbc.update("UPDATE dispatch.proof_of_delivery SET completion_state='COMPLETED',completed_at=clock_timestamp() WHERE parcel_id=?", parcelId);
       earnings.recordConfirmed(reviewId, reference);
     });
   }

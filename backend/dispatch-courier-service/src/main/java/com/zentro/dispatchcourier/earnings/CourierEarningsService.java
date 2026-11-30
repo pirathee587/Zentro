@@ -27,7 +27,7 @@ public class CourierEarningsService {
     // Older clients and isolated stubs may omit a tracking reference. Keep the delivery
     // identifiable by parcel ID without inventing a public tracking number.
     String reference = trackingReference == null ? "" : trackingReference;
-    lockRates();
+    lockRateSchedule();
     jdbc.update("""
         INSERT INTO dispatch.courier_earning(parcel_id,review_id,courier_user_id,courier_profile_id,
             courier_subject,tracking_reference,completed_at,rate_id,amount_lkr)
@@ -62,7 +62,7 @@ public class CourierEarningsService {
         || amount.compareTo(new BigDecimal("9999999999.99")) > 0) {
       throw new ProofException(400,"INVALID_EARNING_RATE","Enter a positive LKR rate with at most two decimal places.");
     }
-    lockRates();
+    lockRateSchedule();
     UUID id = UUID.randomUUID();
     jdbc.update("INSERT INTO dispatch.courier_earning_rate (id,amount_lkr,configured_by) VALUES (?,?,?)", id, amount, actor);
     // Deliveries completed without a rate become payable at the first configured rate.
@@ -169,7 +169,8 @@ public class CourierEarningsService {
     return payout;
   }
 
-  private void lockRates() {
+  /** Hold this transaction lock before taking the authoritative completion timestamp. */
+  public void lockRateSchedule() {
     jdbc.query("SELECT pg_advisory_xact_lock(794856224)", (org.springframework.jdbc.core.RowCallbackHandler) row -> {});
   }
 }
