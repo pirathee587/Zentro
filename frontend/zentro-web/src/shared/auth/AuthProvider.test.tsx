@@ -124,8 +124,27 @@ describe('OIDC callback processing', () => {
     expect(cancel).toHaveBeenCalled();
     expect(clear).toHaveBeenCalled();
     expect(window.sessionStorage.getItem('zentro.sso-restore-suppressed')).toBe('1');
+    getUser.mockClear();
+    signinSilent.mockClear();
+    fireEvent.focus(window);
+    expect(getUser).not.toHaveBeenCalled();
+    expect(signinSilent).not.toHaveBeenCalled();
     clear.mockRestore();
     cancel.mockRestore();
+  });
+
+  it('clears the local session when another tab signs out', async () => {
+    getUser.mockResolvedValue({ expired: false, access_token: 'test-token', profile: { sub: 'customer-id', realm_access: { roles: ['CUSTOMER'] } } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><AuthProvider><AuthContext.Consumer>{auth => <p>{auth?.user ? 'Signed in' : 'Signed out'}</p>}</AuthContext.Consumer></AuthProvider></QueryClientProvider>);
+    expect(await screen.findByText('Signed in')).toBeInTheDocument();
+
+    fireEvent(window, new StorageEvent('storage', { key: 'zentro.session-sign-out', newValue: 'other-tab-event' }));
+
+    expect(await screen.findByText('Signed out')).toBeInTheDocument();
+    expect(removeUser).toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('zentro.sso-restore-suppressed')).toBe('1');
+    expect(signoutRedirect).not.toHaveBeenCalled();
   });
 
   it('refreshes a pre-approval token once and requires the renewed MERCHANT role', async () => {
