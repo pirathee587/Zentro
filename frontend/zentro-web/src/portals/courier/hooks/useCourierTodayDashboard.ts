@@ -5,7 +5,7 @@ import { QUERY_RETRY_LIMIT } from '@/shared/api/queryClient';
 import { useAuth } from '@/shared/auth/useAuth';
 import { CourierDashboardError, dashboardAccessFailure, getCourierTodayDashboard } from '../api/courierDashboardApi';
 
-export function useCourierTodayDashboard(page: number, size = 10) {
+export function useCourierTodayDashboard(page: number, size = 10, enabled = true) {
   const { user } = useAuth();
   const client = useQueryClient();
   const scope = principalCacheScope(user?.id);
@@ -23,7 +23,7 @@ export function useCourierTodayDashboard(page: number, size = 10) {
         throw error;
       }
     },
-    enabled: Boolean(user?.id && user.accessToken), gcTime: 0, staleTime: 0,
+    enabled: enabled && Boolean(user?.id && user.accessToken), gcTime: 0, staleTime: 0,
     retry: (failures, error) => client.getDefaultOptions().queries?.retry !== false
       && failures < QUERY_RETRY_LIMIT && error instanceof CourierDashboardError && error.retryable,
     retryDelay: attempt => Math.min(300 * 2 ** attempt, 1000),

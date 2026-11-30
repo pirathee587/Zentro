@@ -4,7 +4,7 @@
 
 .courier-portal.sd-courier-shell {
   min-height: 100vh;
-  background: linear-gradient(180deg, #fcfaf7 0%, #f8f7f3 100%) fixed;
+  background: linear-gradient(180deg, var(--bg1), var(--bg2)) fixed;
   color: var(--ink, #1f1f1f);
   font-family: var(--sd-font, 'Outfit', system-ui, -apple-system, sans-serif);
   display: flex;
@@ -282,11 +282,11 @@ html[data-theme="dark"] .sd-dropdown-item:hover {
 }
 
 /* Main Container */
-.sd-page-container {
-  max-width: 1360px;
+.courier-portal .sd-page-container {
+  max-width: var(--portal-width);
   width: 100%;
   margin: 0 auto;
-  padding: 32px 24px 72px;
+  padding: 32px var(--portal-gutter) 72px;
 }
 
 /* Page Header & Title */
@@ -616,7 +616,7 @@ html[data-theme="dark"] .sd-badge-light {
 }
 
 .sd-input:focus {
-  border-color: #ffd84d;
+  border-color: var(--portal-accent, #ffd84d);
   box-shadow: 0 0 0 3px rgba(255, 216, 77, 0.25);
 }
 
@@ -722,8 +722,8 @@ html[data-theme="dark"] .sd-select {
 }
 
 .sd-stepper-node.is-current {
-  background: #ffd84d;
-  border-color: #ffd84d;
+  background: var(--portal-accent, #ffd84d);
+  border-color: var(--portal-accent, #ffd84d);
   color: #1f1f1f;
   box-shadow: 0 0 0 4px rgba(255, 216, 77, 0.35);
 }
@@ -827,7 +827,7 @@ html[data-theme="dark"] .sd-select {
 }
 
 .sd-today-item-icon.is-active {
-  background: #ffd84d;
+  background: var(--portal-accent, #ffd84d);
   color: #1f1f1f;
 }
 
@@ -892,7 +892,7 @@ html[data-theme="dark"] .sd-select {
 }
 
 .sd-dot-active {
-  background: #ffd84d;
+  background: var(--portal-accent, #ffd84d);
   box-shadow: 0 0 0 3px rgba(255, 216, 77, 0.35);
 }
 
@@ -983,7 +983,7 @@ html[data-theme="dark"] .sd-progress-track {
 
 .sd-progress-bar-fill {
   height: 100%;
-  background: #ffd84d;
+  background: var(--portal-accent, #ffd84d);
   border-radius: 9999px;
   transition: width 0.3s ease;
 }
@@ -1040,9 +1040,9 @@ html[data-theme="dark"] .sd-filter-pill {
 }
 
 html[data-theme="dark"] .sd-filter-pill.is-active {
-  background: #ffd84d;
+  background: var(--portal-accent, #ffd84d);
   color: #1f1f1f;
-  border-color: #ffd84d;
+  border-color: var(--portal-accent, #ffd84d);
 }
 
 .sd-table-wrap {
@@ -1136,7 +1136,7 @@ html[data-theme="dark"] .sd-filter-pill.is-active {
 }
 
 .sd-bar-yellow {
-  background: #ffd84d;
+  background: var(--portal-accent, #ffd84d);
 }
 
 .sd-chart-day-label {

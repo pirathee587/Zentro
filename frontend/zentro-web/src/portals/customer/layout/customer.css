@@ -472,12 +472,12 @@ html[data-theme="dark"] .sd-dropdown-item:hover {
 }
 
 /* Main Container & 12-Column Grid */
-.sd-main {
+.customer-portal .sd-main {
   flex: 1;
-  max-width: 1520px;
+  max-width: var(--portal-width);
   width: 100%;
   margin: 0 auto;
-  padding: 16px 20px 48px;
+  padding: 16px var(--portal-gutter) 48px;
 }
 
 .sd-grid-12 {

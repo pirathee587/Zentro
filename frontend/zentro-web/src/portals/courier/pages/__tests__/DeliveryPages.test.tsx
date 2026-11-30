@@ -99,7 +99,7 @@ describe('courier delivery pages', () => {
     );
     renderPages();
     expect(await screen.findByRole('link', { name: 'ZT-MATCHED-42' })).toHaveAttribute('href', '/track/ZT-MATCHED-42');
-    expect(screen.getByText('OUT FOR DELIVERY', { exact: true })).toBeInTheDocument();
+    expect(await screen.findByText('OUT FOR DELIVERY', { exact: true })).toBeInTheDocument();
   });
   it('does not offer proof until the accepted shipment is out for delivery', async () => {
     server.use(http.get(`${root}/${parcelId}`, () => HttpResponse.json({ ...summary, parcelStatus: 'CREATED' })));
@@ -110,6 +110,11 @@ describe('courier delivery pages', () => {
   });
   it('shows the matching tracking reference and reloads persisted status after a courier action', async () => {
     let parcelStatus = 'CREATED';
+    let dashboardRequests = 0;
+    server.use(http.post('*/graphql', () => {
+      dashboardRequests++;
+      return HttpResponse.json(dashboardEnvelope());
+    }));
     server.use(
       http.get(`${root}/${parcelId}`, () => HttpResponse.json({ ...summary, assignmentStatus: 'ACCEPTED', trackingRef: 'ZT-7K3QX9M2PA', parcelStatus })),
       http.patch(`${root}/${parcelId}/status`, async ({ request }) => {
@@ -121,9 +126,10 @@ describe('courier delivery pages', () => {
     expect((await screen.findAllByRole('link', { name: 'ZT-7K3QX9M2PA' }))[0]).toHaveAttribute('href', '/track/ZT-7K3QX9M2PA');
     const dashboardKey = queryKeys.courier.dashboard(principalCacheScope(auth.user.id));
     client.setQueryData(dashboardKey, { marker: 'cached-before-action' });
-    fireEvent.click(screen.getByRole('button', { name: 'Mark PICKED UP' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark PICKED UP' }));
     expect(await screen.findByText('Status updated to PICKED_UP.')).toBeInTheDocument();
     expect(screen.getByText('PICKED UP', { exact: true })).toBeInTheDocument();
+    expect(dashboardRequests).toBe(0);
     await waitFor(() => expect(client.getQueryState(dashboardKey)?.isInvalidated).toBe(true));
   });
   it('does not show courier A delayed list response after switching to courier B', async () => {
