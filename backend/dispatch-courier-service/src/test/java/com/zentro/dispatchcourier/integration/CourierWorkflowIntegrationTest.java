@@ -332,6 +332,19 @@ class CourierWorkflowIntegrationTest {
         .setParcelId(parcel.toString()).setStatus("OUT_FOR_DELIVERY").build());
   }
 
+  @Test void financeEndpointsEnforceAuthorizationAndExplicitPayoutConfirmation() {
+    assertThat(request(HttpMethod.GET,"/api/v1/dispatch/earnings/rate","courier-a",null)
+        .getStatusCode().value()).isEqualTo(403);
+    assertThat(request(HttpMethod.GET,"/api/v1/courier/earnings","dispatcher",null)
+        .getStatusCode().value()).isEqualTo(403);
+    var unconfirmed = request(HttpMethod.POST,"/api/v1/dispatch/earnings/payouts","dispatcher",
+        Map.of("courierProfileId",courierA.id(),"parcelIds",List.of(a),"paymentReference","fixture-payment",
+            "paidOn",java.time.LocalDate.now().toString()));
+    assertThat(unconfirmed.getStatusCode().value()).isEqualTo(400);
+    assertThat(unconfirmed.getBody()).contains("PAYOUT_CONFIRMATION_REQUIRED");
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM dispatch.courier_payout",Integer.class)).isZero();
+  }
+
   @Test void simultaneousCompletionClaimsInvokeS2ExactlyOnce() throws Exception {
     UUID review = review(a, "COMPLETION_PENDING", Instant.now());
     doAnswer(invocation -> { Thread.sleep(250); return null; }).when(parcels).complete(a);
