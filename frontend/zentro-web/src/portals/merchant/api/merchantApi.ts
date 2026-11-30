@@ -145,6 +145,9 @@ export function getMerchantWebhookDeliveries(auth: MerchantApiAuth, page = 0, si
 export function registerMerchantWebhook(auth: MerchantApiAuth, url: string) {
   return withMerchantAuth(auth, async token => (await apiClient.post<MerchantWebhookSecret>(MERCHANT_WEBHOOK_PATH, { url }, authorization(token))).data);
 }
+export function enableMerchantWebhook(auth: MerchantApiAuth) {
+  return withMerchantAuth(auth, token => apiClient.post(`${MERCHANT_WEBHOOK_PATH}/enable`, undefined, authorization(token)));
+}
 export function disableMerchantWebhook(auth: MerchantApiAuth) {
   return withMerchantAuth(auth, async token => apiClient.delete(MERCHANT_WEBHOOK_PATH, authorization(token)));
 }

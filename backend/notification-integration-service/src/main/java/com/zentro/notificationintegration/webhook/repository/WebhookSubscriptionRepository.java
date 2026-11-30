@@ -66,6 +66,14 @@ public class WebhookSubscriptionRepository {
         RETURNING\s""" + COLUMNS, ROW_MAPPER, secretCiphertext, secretPrefix, merchantId).stream().findFirst();
   }
 
+  public boolean activate(String merchantId, String verifiedUrl) {
+    return jdbc.update("""
+        UPDATE notification.webhook_subscription
+          SET active = true, updated_at = CASE WHEN active THEN updated_at ELSE now() END
+        WHERE merchant_id = ? AND url = ?
+        """, merchantId, verifiedUrl) == 1;
+  }
+
   /** Disables the merchant's subscription. Returns false when the merchant never registered one. */
   public boolean deactivate(String merchantId) {
     return jdbc.update("""

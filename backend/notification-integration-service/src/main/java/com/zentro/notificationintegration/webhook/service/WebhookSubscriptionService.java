@@ -82,6 +82,17 @@ public class WebhookSubscriptionService {
     log.info("Webhook endpoint disabled: merchantId={}", merchantId);
   }
 
+  /** Re-enables the current endpoint without revealing or rotating its signing key. */
+  public void enable(String merchantId, String bearerToken) {
+    identity.requireApprovedMerchant(bearerToken);
+    requireCipher();
+    var subscription = subscriptions.findByMerchant(merchantId)
+        .orElseThrow(() -> new WebhookNotFoundException("No webhook endpoint is registered."));
+    validator.validate(subscription.url());
+    if (!subscriptions.activate(merchantId, subscription.url()))
+      throw new WebhookNotFoundException("The endpoint changed. Refresh before enabling it.");
+  }
+
   /** Replaces the signing secret of the merchant's active endpoint and returns the new secret once. */
   public Registration rotateSecret(String merchantId, String bearerToken) {
     identity.requireApprovedMerchant(bearerToken);

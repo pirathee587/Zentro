@@ -66,6 +66,12 @@ public class MerchantWebhookController {
     return ResponseEntity.noContent().build();
   }
 
+  @PostMapping("/enable")
+  public ResponseEntity<Void> enable(@AuthenticationPrincipal Jwt jwt) {
+    service.enable(merchantId(jwt), jwt.getTokenValue());
+    return ResponseEntity.noContent().build();
+  }
+
   /** Rotates the signing secret of the active endpoint; the new secret is in this response only. */
   @PostMapping(value = "/secret", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<WebhookSecretResponse> rotateSecret(@AuthenticationPrincipal Jwt jwt) {
