@@ -332,10 +332,17 @@ html[data-theme="dark"] .sd-dropdown-item:hover {
   align-items: center;
   padding: 4px 12px;
   border-radius: 9999px;
-  background: #232528;
-  color: #ffffff;
+  background: #e8f5e9;
+  color: #1b5e20;
+  border: 1px solid #c8e6c9;
   font-size: 12px;
   font-weight: 600;
+}
+
+html[data-theme="dark"] .sd-badge-approved {
+  background: rgba(46, 125, 50, 0.2);
+  color: #81c784;
+  border-color: rgba(46, 125, 50, 0.4);
 }
 
 .sd-title-mode-text {
@@ -430,15 +437,26 @@ html[data-theme="dark"] .sd-card {
   color: var(--mute, #686868);
 }
 
-/* Dark Card (Latest webhook deliveries) */
+/* Webhook Card */
 .sd-card.sd-dark-card {
-  background: #232528;
-  color: #ffffff;
-  border: none;
+  background: var(--card, #ffffff);
+  color: var(--ink, #1f1f1f);
+  border: 1px solid var(--line, #e6e2da);
+  border-radius: 20px;
 }
 
 .sd-dark-title {
-  color: #ffffff;
+  color: var(--ink, #1f1f1f);
+}
+
+html[data-theme="dark"] .sd-card.sd-dark-card {
+  background: var(--card, #2b2b2a);
+  color: var(--ink, #f5f4ef);
+  border-color: rgba(245, 244, 240, 0.12);
+}
+
+html[data-theme="dark"] .sd-dark-title {
+  color: #f5f4ef;
 }
 
 /* Grid Layouts */
@@ -656,11 +674,18 @@ html[data-theme="dark"] .sd-btn-pill-light {
   align-items: center;
   padding: 4px 14px;
   border-radius: 9999px;
-  background: #232528;
-  color: #ffffff;
+  background: var(--surface, #f8f7f3);
+  color: var(--ink, #1f1f1f);
+  border: 1px solid var(--line, #e6e2da);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+html[data-theme="dark"] .sd-badge-dark {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5f4ef;
+  border-color: rgba(245, 244, 240, 0.12);
 }
 
 .sd-badge-coral {
@@ -869,9 +894,9 @@ html[data-theme="dark"] .sd-select {
 }
 
 .sd-filter-pill.is-active {
-  background: #232528;
+  background: #ff7a2f;
   color: #ffffff;
-  border-color: #232528;
+  border-color: #ff7a2f;
 }
 
 html[data-theme="dark"] .sd-filter-pill {
@@ -881,9 +906,9 @@ html[data-theme="dark"] .sd-filter-pill {
 }
 
 html[data-theme="dark"] .sd-filter-pill.is-active {
-  background: #ffd84d;
-  color: #1f1f1f;
-  border-color: #ffd84d;
+  background: #ff7a2f;
+  color: #ffffff;
+  border-color: #ff7a2f;
 }
 
 /* Orders by Status Segmented Bar */
@@ -896,7 +921,7 @@ html[data-theme="dark"] .sd-filter-pill.is-active {
 }
 
 .sd-segment-delivered {
-  background: #232528;
+  background: #16a34a;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -906,8 +931,8 @@ html[data-theme="dark"] .sd-filter-pill.is-active {
 }
 
 .sd-segment-progress {
-  background: #ffd84d;
-  color: #1f1f1f;
+  background: #2563eb;
+  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1053,7 +1078,7 @@ html[data-theme="dark"] .sd-filter-pill.is-active {
 }
 
 .sd-order-dot-dark {
-  background: #232528;
+  background: #16a34a;
 }
 
 .sd-order-dot-yellow {

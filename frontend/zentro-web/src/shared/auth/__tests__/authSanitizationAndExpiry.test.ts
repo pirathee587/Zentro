@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { sanitizeReturnTo } from '../authContext';
 import { oidcManager } from '../oidcConfig';
+import * as apiClientModule from '@/shared/api/apiClient';
 
 describe('sanitizeReturnTo security', () => {
   it('rejects external URLs and schemes', () => {
@@ -88,5 +89,89 @@ describe('signinRedirect interception', () => {
     expect(window.location.replace).toHaveBeenCalledWith(
       'https://zentro.jeyakumaranpiratheepan120.workers.dev/login'
     );
+  });
+
+  it('appends mode=merchant when entryPoint is merchant', async () => {
+    await oidcManager.signinRedirect({
+      state: { returnTo: '/merchant/dashboard', entryPoint: 'merchant' },
+      extraQueryParams: {},
+    });
+
+    expect(window.location.replace).toHaveBeenCalledWith(
+      'https://zentro.jeyakumaranpiratheepan120.workers.dev/login?returnTo=%2Fmerchant%2Fdashboard&mode=merchant'
+    );
+  });
+});
+
+describe('signoutRedirect interception', () => {
+  const originalLocation = window.location;
+
+  beforeEach(() => {
+    Object.defineProperty(window, 'location', {
+      writable: true,
+      configurable: true,
+      value: {
+        ...originalLocation,
+        origin: 'https://zentro.jeyakumaranpiratheepan120.workers.dev',
+        replace: vi.fn(),
+        assign: vi.fn(),
+        pathname: '/',
+      },
+    });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      writable: true,
+      configurable: true,
+      value: originalLocation,
+    });
+  });
+
+  it('intercepts signoutRedirect, removes user and navigates safely to internal target', async () => {
+    const removeSpy = vi.spyOn(oidcManager, 'removeUser').mockResolvedValue(undefined);
+
+    await oidcManager.signoutRedirect({
+      post_logout_redirect_uri: 'https://zentro.jeyakumaranpiratheepan120.workers.dev/?zentro_signed_out=1',
+    });
+
+    expect(removeSpy).toHaveBeenCalled();
+    expect(window.location.replace).toHaveBeenCalledWith(
+      'https://zentro.jeyakumaranpiratheepan120.workers.dev/?zentro_signed_out=1'
+    );
+    removeSpy.mockRestore();
+  });
+
+  it('terminates the server-side session via Keycloak logout endpoint when user tokens exist', async () => {
+    const getUserSpy = vi.spyOn(oidcManager, 'getUser').mockResolvedValue({
+      id_token: 'id-token-123',
+      refresh_token: 'refresh-token-456',
+    } as never);
+    const removeSpy = vi.spyOn(oidcManager, 'removeUser').mockResolvedValue(undefined);
+    const terminateSpy = vi.spyOn(apiClientModule, 'terminateServerSession').mockResolvedValue(undefined);
+
+    await oidcManager.signoutRedirect({
+      post_logout_redirect_uri: 'https://zentro.jeyakumaranpiratheepan120.workers.dev/?zentro_signed_out=1',
+    });
+
+    expect(terminateSpy).toHaveBeenCalledWith('refresh-token-456', 'id-token-123');
+    expect(removeSpy).toHaveBeenCalled();
+    getUserSpy.mockRestore();
+    removeSpy.mockRestore();
+    terminateSpy.mockRestore();
+  });
+
+  it('prevents external redirect on logout by falling back to root', async () => {
+    const removeSpy = vi.spyOn(oidcManager, 'removeUser').mockResolvedValue(undefined);
+
+    await oidcManager.signoutRedirect({
+      post_logout_redirect_uri: 'https://evil.invalid/phishing',
+    });
+
+    expect(removeSpy).toHaveBeenCalled();
+    expect(window.location.replace).toHaveBeenCalledWith(
+      'https://zentro.jeyakumaranpiratheepan120.workers.dev/'
+    );
+    removeSpy.mockRestore();
   });
 });

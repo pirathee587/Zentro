@@ -203,42 +203,43 @@ const CHATBOT_CSS = `
   overflow: hidden;
 }
 .zcb-header {
-  background: linear-gradient(135deg, ${H('0F172A')} 0%, ${H('1E293B')} 100%);
-  border-bottom: 2px solid ${H('FF7A2F')};
+  background: ${H('FFFFFF')};
+  border-bottom: 1px solid ${H('E6E2DA')};
   padding: 16px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: ${H('FFFFFF')};
+  color: ${H('1F1F1F')};
 }
 .zcb-avatar {
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  background: linear-gradient(135deg, ${H('FF8C42')}, ${H('FF7A2F')});
+  background: ${C_ALPHA('255, 122, 47, 0.12')};
   display: flex;
   align-items: center;
   justify-content: center;
-  color: ${H('FFFFFF')};
-  box-shadow: 0 4px 12px ${C_ALPHA('255, 122, 47, 0.4')};
+  color: ${H('FF7A2F')};
   flex-shrink: 0;
 }
 .zcb-close {
   width: 32px;
   height: 32px;
   border-radius: 9999px;
-  border: 0;
-  background: ${C_ALPHA('255, 255, 255, 0.1')};
-  color: ${H('FFFFFF')};
+  border: 1px solid ${H('E6E2DA')};
+  background: ${H('F8F7F3')};
+  color: ${H('686868')};
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.2s ease;
+  transition: background-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
 }
 .zcb-close:hover {
-  background: ${C_ALPHA('255, 122, 47, 0.85')};
+  background: ${H('FFFFFF')};
+  color: ${H('FF7A2F')};
+  border-color: ${H('FF7A2F')};
   transform: scale(1.05);
 }
 .zcb-messages {
@@ -330,7 +331,7 @@ const CHATBOT_CSS = `
   gap: 8px;
   background: ${H('F8FAFC')};
   border: 1.5px solid ${H('E2E8F0')};
-  border-radius: 9999px;
+  border-radius: 16px;
   padding: 5px 6px 5px 14px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -354,7 +355,7 @@ const CHATBOT_CSS = `
 .zcb-send {
   width: 34px;
   height: 34px;
-  border-radius: 9999px;
+  border-radius: 12px;
   border: 0;
   background: ${H('FF7A2F')};
   color: ${H('FFFFFF')};
@@ -585,8 +586,8 @@ export function ZentroChatbot() {
                     <Package className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-[15px] font-bold leading-tight text-white m-0">SwiftDrop Assistant</h2>
-                    <p className="text-[11.5px] text-slate-300 leading-tight m-0 mt-0.5">
+                    <h2 className="text-[15px] font-bold leading-tight text-neutral-900 m-0">SwiftDrop Assistant</h2>
+                    <p className="text-[11.5px] text-neutral-500 leading-tight m-0 mt-0.5">
                       Your parcel delivery assistant
                     </p>
                   </div>

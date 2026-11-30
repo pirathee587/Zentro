@@ -123,3 +123,22 @@ export function friendlyApiError(error: unknown, fallback: string): string {
   if (!error.response) return 'We could not reach SwiftDrop. Check your connection and try again.';
   return fallback;
 }
+
+export async function terminateServerSession(refreshToken?: string, idToken?: string): Promise<void> {
+  if (!refreshToken && !idToken) return;
+  try {
+    const authority = `${env.VITE_KEYCLOAK_URL}/realms/${env.VITE_KEYCLOAK_REALM}`;
+    const body = new URLSearchParams();
+    body.set('client_id', env.VITE_KEYCLOAK_CLIENT_ID);
+    if (refreshToken) body.set('refresh_token', refreshToken);
+    if (idToken) body.set('id_token_hint', idToken);
+
+    await axios.post(`${authority}/protocol/openid-connect/logout`, body.toString(), {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      withCredentials: true,
+      timeout: 3000,
+    });
+  } catch {
+    // ignore
+  }
+}

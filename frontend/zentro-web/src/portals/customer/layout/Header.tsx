@@ -1,14 +1,8 @@
 import { NotificationBell } from '@/shared/domain/notifications/NotificationBell';
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Button as BaseButton, LogoPill } from '@/shared/ui';
+import { NavLink } from 'react-router-dom';
+import { Button, LogoPill, SunIcon, MoonIcon, UserIcon, useTheme } from '@/shared/ui';
 import { useAuth } from '@/shared/auth/useAuth';
-import { useTheme } from './useTheme';
-import {
-  SunIcon,
-  MoonIcon,
-  UserIcon,
-} from '../components/icons';
 
 interface NavItem {
   to: string;
@@ -28,9 +22,9 @@ const NAV_ITEMS: NavItem[] = [
 export const Header: React.FC = () => {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const location = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
+  const profileButtonRef = useRef<HTMLButtonElement>(null);
 
   // Close profile dropdown when clicking outside
   useEffect(() => {
@@ -52,45 +46,43 @@ export const Header: React.FC = () => {
         {/* Logo pill "SwiftDrop Customer" */}
         <LogoPill to="/customer" role="Customer" ariaLabel="SwiftDrop Customer Home" />
 
-        {/* Center pill nav (scrolls horizontally on small screens) */}
+        {/* Center pill nav */}
         <div className="sd-nav-scroll-wrap" role="region" aria-label="Main Navigation Scroll">
           <nav className="sd-nav-pill" aria-label="Customer Navigation">
-            {NAV_ITEMS.map((item) => {
-              const isActive = item.exact
-                ? location.pathname === item.to
-                : location.pathname.startsWith(item.to);
-
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={`sd-nav-link ${isActive ? 'active is-active' : ''}`}
-                  aria-current={isActive ? 'page' : undefined}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.exact}
+                className={({ isActive }) => `sd-nav-link ${isActive ? 'active is-active' : ''}`}
+              >
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
         </div>
 
         {/* Right side actions */}
         <div className="sd-header-actions">
           {/* Theme toggle */}
-          <BaseButton
+          <Button
             type="button"
             onClick={toggleTheme}
             className="sd-icon-btn"
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
             title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           >
-            {theme === 'dark' ? <SunIcon size={19} strokeWidth={1.75} /> : <MoonIcon size={19} strokeWidth={1.75} />}
-          </BaseButton>
+            {theme === 'dark' ? (
+              <SunIcon size={20} strokeWidth={2} />
+            ) : (
+              <MoonIcon size={20} strokeWidth={2} />
+            )}
+          </Button>
 
           {/* Notifications button */}
           <NotificationBell portal="CUSTOMER" />
 
-          {/* Profile button (circular, --card background) */}
+          {/* User profile dropdown button */}
           <div
             className="sd-profile-menu-wrap"
             ref={profileRef}
@@ -98,23 +90,25 @@ export const Header: React.FC = () => {
               if (event.key === 'Escape' && profileOpen) {
                 event.preventDefault();
                 setProfileOpen(false);
-                profileRef.current?.querySelector('button')?.focus();
+                profileButtonRef.current?.focus();
               }
             }}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setProfileOpen(false);
             }}
           >
-            <BaseButton
+            <Button
+              ref={profileButtonRef}
               type="button"
               onClick={() => setProfileOpen((prev) => !prev)}
-              className="sd-icon-btn sd-profile-btn"
+              className="sd-icon-btn"
               aria-label="User profile options"
               aria-expanded={profileOpen}
               aria-controls="customer-profile-panel"
+              title="Account"
             >
-              <UserIcon size={19} strokeWidth={1.75} />
-            </BaseButton>
+              <UserIcon size={20} strokeWidth={2} />
+            </Button>
 
             {profileOpen && (
               <div className="sd-profile-dropdown" id="customer-profile-panel">
@@ -131,7 +125,7 @@ export const Header: React.FC = () => {
                   </div>
                 </div>
                 <hr className="sd-dropdown-divider" />
-                <BaseButton
+                <Button
                   type="button"
                   className="sd-dropdown-logout-btn"
                   onClick={() => {
@@ -140,7 +134,7 @@ export const Header: React.FC = () => {
                   }}
                 >
                   Sign out
-                </BaseButton>
+                </Button>
               </div>
             )}
           </div>
@@ -149,3 +143,5 @@ export const Header: React.FC = () => {
     </header>
   );
 };
+
+export default Header;
