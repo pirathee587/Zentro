@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 
 const app = 'http://localhost:28174';
 const roles = { CUSTOMER: '/customer/history', COURIER: '/courier', DISPATCHER: '/dispatcher', MERCHANT: '/merchant/dashboard' };
+const selectedRoles = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(roles);
+assert.ok(selectedRoles.every(role => Object.hasOwn(roles, role)), 'Pass CUSTOMER, COURIER, DISPATCHER or MERCHANT');
 const realm = 'logout-fixture';
 const password = randomUUID();
 const prefix = 'logout-' + randomUUID().slice(0,8);
@@ -98,7 +100,7 @@ async function verifyLogout() {
     await ready(app+'/login','Isolated frontend');
     console.log('Isolated frontend is ready');
     browser=await chromium.launch({channel:'chrome'});
-    for (const role of Object.keys(roles)) {
+    for (const role of selectedRoles) {
       const context=await browser.newContext();
       let step = 'sign-in';
       try {
@@ -145,8 +147,10 @@ async function verifyLogout() {
         await page.goto(app+roles[role],{waitUntil:'commit'});
         await page.waitForURL(url=>url.origin===app && url.pathname==='/login',{timeout:45000});
         step = 'browser history';
-        await page.goBack({waitUntil:'domcontentloaded'});
-        assert.equal(new URL(page.url()).origin,app);
+        const onLanding = page.waitForURL(url => url.origin === app && url.pathname === '/',
+          { waitUntil:'load', timeout:45000 });
+        await page.goBack({waitUntil:'commit'});
+        await onLanding;
         assert.equal(await page.locator('.'+role.toLowerCase()+'-portal').count(),0);
         step = 'explicit re-login';
         await openPortal(page,role);
