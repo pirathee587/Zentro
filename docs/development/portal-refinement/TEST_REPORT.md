@@ -43,3 +43,5 @@
 - After the Keycloak startup adjustment, all 146 gateway security integration cases passed against the isolated realm. A separate run checks the modules skipped by the earlier reactor.
 - The S5 V8 to V9 test passed on disposable PostgreSQL. The upgrade preserved an active subscription, its failed delivery and prior attempt count, and the dispatcher replay attribution.
 - The populated layout rerun passed all 24 combinations with the Dispatcher payout confirmation form open. The Merchant test opened and dismissed the signing-secret rotation confirmation in both themes.
+- Customer passed the isolated Keycloak scenario after waiting for browser history navigation to settle. The updated check includes back and forward navigation. The earlier three successful role runs covered back navigation. The fixture does not contact Google.
+- The merchant lifecycle rerun reached the synthetic approval call, where a dispatcher token obtained before startup had expired. Backend acceptance tests now obtain new local role tokens after the final gateway startup.

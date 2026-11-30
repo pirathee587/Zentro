@@ -49,6 +49,9 @@ abstract class BackendAcceptanceStack extends DisposableGatewayStack {
         "S1_URI", "http://127.0.0.1:18081", "S2_URI", "http://127.0.0.1:18082",
         "S3_URI", "http://127.0.0.1:18083", "S4_URI", "http://127.0.0.1:18084", "S5_URI", "http://127.0.0.1:18085",
         "JWT_ISSUER_URI", issuer, "JWT_JWKS_URI", jwksUri(), "JWT_AUDIENCE", "zentro-api"));
+    // The first service startup can outlive test access tokens on a busy Docker host.
+    dispatcherToken = tokenForClient(DISPATCHER_CLIENT, DISPATCHER_SECRET);
+    customerToken = tokenForClient(CUSTOMER_CLIENT, CUSTOMER_SECRET);
   }
 
   protected static void restartTracking() throws Exception {

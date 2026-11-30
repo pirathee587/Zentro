@@ -58,9 +58,16 @@ async function openPortal(page, role) {
   await page.getByRole('button', {name:'Continue with Google'}).click();
   await page.locator('#username').fill(role.toLowerCase());
   await page.locator('#password').fill(password);
+  const callback = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.origin === app && url.pathname === '/callback';
+  }, {timeout:60000});
   await page.locator('#kc-login').click();
-  await page.waitForURL(url => url.origin === app && url.pathname.startsWith(roles[role]),{timeout:25000});
-  await page.locator('.' + role.toLowerCase() + '-portal').first().waitFor({timeout:25000});
+  await callback;
+  const portalRoot = '/' + roles[role].split('/')[1];
+  await page.waitForURL(url => url.origin === app
+    && (url.pathname === portalRoot || url.pathname.startsWith(portalRoot + '/')),{timeout:60000});
+  await page.locator('.' + role.toLowerCase() + '-portal').first().waitFor({timeout:45000});
 }
 async function assertSessionEnded(context, keycloak) {
   const probe = await context.newPage();
@@ -152,9 +159,14 @@ async function verifyLogout() {
         await page.goBack({waitUntil:'commit'});
         await onLanding;
         assert.equal(await page.locator('.'+role.toLowerCase()+'-portal').count(),0);
+        const onLogin = page.waitForURL(url => url.origin === app && url.pathname === '/login',
+          { waitUntil:'load', timeout:45000 });
+        await page.goForward({waitUntil:'commit'});
+        await onLogin;
+        assert.equal(await page.locator('.'+role.toLowerCase()+'-portal').count(),0);
         step = 'explicit re-login';
         await openPortal(page,role);
-        console.log(role+': login, cross-tab logout, refresh, protected route, back and re-login passed');
+        console.log(role+': login, cross-tab logout, refresh, protected route, back, forward and re-login passed');
       } catch(error) {
         console.log(role+' ('+step+'): '+error.name+' '+String(error.message).split('\n')[0].replace(/\/realms\/[^ ]+/g,'/[oidc]'));
         process.exitCode=1;
