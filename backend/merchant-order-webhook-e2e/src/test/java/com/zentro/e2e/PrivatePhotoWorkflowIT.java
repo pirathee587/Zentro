@@ -6,9 +6,16 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.sql.DriverManager;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import okhttp3.mockwebserver.Dispatcher;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
@@ -20,7 +27,35 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
 
   @Test
   void privatePhotoSurvivesFailureAndOnlyApprovedRevisionCompletes() throws Exception {
-    var booking = book(customerToken, orderBody(), UUID.randomUUID().toString());
+    String client = "photo-merchant-" + UUID.randomUUID();
+    String secret = UUID.randomUUID().toString();
+    String subject = createServiceClient(client, secret, "CUSTOMER");
+    var application = call("POST", "/api/v1/merchants", tokenForClient(client, secret),
+        "{\"businessName\":\"Synthetic photo merchant\",\"businessRegNo\":\"" + UUID.randomUUID()
+            + "\",\"contactPhone\":\"+94773333333\"}");
+    assertThat(application.statusCode()).isIn(200, 201);
+    assertThat(call("PATCH", "/api/v1/admin/merchants/" + JSON.readTree(application.body()).path("id").asText(),
+        dispatcherToken, "{\"decision\":\"APPROVED\"}").statusCode()).isEqualTo(200);
+    simulateManualMerchantRoleAssignment(subject);
+    String merchant = tokenForClient(client, secret);
+    try (var receiver = new MockWebServer()) {
+      receiver.setDispatcher(new Dispatcher() {
+        @Override public MockResponse dispatch(RecordedRequest request) {
+          return new MockResponse().setResponseCode(200);
+        }
+      });
+      receiver.start(java.net.InetAddress.getLoopbackAddress(), 0);
+      var hookBody = JSON.createObjectNode().put("url", receiver.url("/status").toString());
+      var registration = call("POST", "/api/v1/merchant/webhooks", merchant, hookBody.toString());
+      assertThat(registration.statusCode()).isEqualTo(201);
+      String signingSecret = JSON.readTree(registration.body()).path("secret").asText();
+      String parcel = verifyPhotoAndFinance(merchant);
+      verifyDeliveredWebhook(receiver, merchant, parcel, signingSecret);
+    }
+  }
+
+  private String verifyPhotoAndFinance(String merchant) throws Exception {
+    var booking = call("POST", "/api/v1/merchant/orders", merchant, orderBody());
     assertThat(booking.statusCode()).isEqualTo(201);
     String parcel = JSON.readTree(booking.body()).path("id").asText();
     String courier = createIsolatedRoleClient("photo-courier-" + UUID.randomUUID(), UUID.randomUUID().toString(), "COURIER");
@@ -96,6 +131,53 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
     assertThat(call("POST", payout, dispatcherToken, payment.toString()).statusCode()).isEqualTo(200);
     assertThat(call("POST", payout, dispatcherToken, payment.toString()).statusCode()).isEqualTo(409);
     assertThat(ledger(courier).getFirst().path("paymentReference").asText()).isEqualTo("synthetic-payment");
+    var payouts = call("GET", "/api/v1/courier/earnings/payouts", courier, null);
+    assertThat(payouts.statusCode()).isEqualTo(200);
+    var recorded = JSON.readTree(payouts.body()).get(0);
+    assertThat(recorded.path("paymentReference").asText()).isEqualTo("synthetic-payment");
+    assertThat(recorded.path("amountLkr").decimalValue()).isEqualByComparingTo("125.50");
+    assertThat(recorded.path("deliveryCount").asInt()).isEqualTo(1);
+
+    Awaitility.await().atMost(Duration.ofSeconds(90)).pollInterval(Duration.ofSeconds(1)).untilAsserted(() -> {
+      try (var db = DriverManager.getConnection(jdbcUrl("tracking_reporting_db"), "tracking_user", "tracking-only");
+           var query = db.prepareStatement(
+               "SELECT count(*) FROM tracking.tracking_event WHERE parcel_id=? AND status='DELIVERED'")) {
+        query.setObject(1, UUID.fromString(parcel));
+        try (var rows = query.executeQuery()) {
+          assertThat(rows.next()).isTrue();
+          assertThat(rows.getInt(1)).isEqualTo(1);
+        }
+      }
+      var inbox = call("GET", "/api/v1/notifications?portal=COURIER", courier, null);
+      assertThat(inbox.statusCode()).isEqualTo(200);
+      var types = new java.util.HashSet<String>();
+      JSON.readTree(inbox.body()).path("items").forEach(item -> types.add(item.path("type").asText()));
+      assertThat(types).contains("EARNING_RECORDED", "PAYOUT_RECORDED");
+    });
+    return parcel;
+  }
+
+  private void verifyDeliveredWebhook(MockWebServer receiver, String merchant, String parcel, String secret) throws Exception {
+    RecordedRequest delivery;
+    String body;
+    do {
+      delivery = receiver.takeRequest(45, TimeUnit.SECONDS);
+      assertThat(delivery).as("isolated merchant webhook").isNotNull();
+      body = delivery.getBody().readUtf8();
+    } while (!JSON.readTree(body).path("payload").path("status").asText().equals("DELIVERED"));
+    String event = delivery.getHeader("X-SwiftDrop-Event-Id");
+    assertThat(event).isNotBlank();
+    assertThat(hmac(secret, delivery.getHeader("X-SwiftDrop-Timestamp"), body)
+        .equals(delivery.getHeader("X-SwiftDrop-Signature"))).isTrue();
+    Awaitility.await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+      var response = call("GET", "/api/v1/merchant/webhooks/deliveries?status=SUCCEEDED", merchant, null);
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(JSON.readTree(response.body()).path("items")).anySatisfy(row -> {
+        assertThat(row.path("eventId").asText()).isEqualTo(event);
+        assertThat(row.path("parcelId").asText()).isEqualTo(parcel);
+        assertThat(row.path("attempts").asInt()).isEqualTo(1);
+      });
+    });
   }
 
   private java.util.List<com.fasterxml.jackson.databind.JsonNode> ledger(String courier) throws Exception {

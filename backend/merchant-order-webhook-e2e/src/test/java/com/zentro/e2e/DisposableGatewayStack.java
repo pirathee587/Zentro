@@ -240,8 +240,10 @@ abstract class DisposableGatewayStack {
         Map.entry("SERVICE_TOKEN_URI", issuer + "/protocol/openid-connect/token"),
         Map.entry("SERVICE_CLIENT_ID", "zentro-notification-service"), Map.entry("SERVICE_CLIENT_SECRET", NOTIFICATION_SERVICE_SECRET),
         Map.entry("PARCEL_GRPC_HOST", "127.0.0.1"), Map.entry("PARCEL_GRPC_PORT", Integer.toString(fixtureGrpcPort(9082))),
+        Map.entry("DISPATCH_GRPC_HOST", "127.0.0.1"), Map.entry("DISPATCH_GRPC_PORT", Integer.toString(fixtureGrpcPort(9083))),
         Map.entry("KAFKA_BOOTSTRAP_SERVERS", KAFKA.getBootstrapServers()),
-        Map.entry("NOTIFICATIONS_CONSUMER_ENABLED", "true"), Map.entry("WEBHOOKS_ENABLED", "true"), Map.entry("WEBHOOKS_ALLOW_INSECURE_LOCAL", "true"),
+        Map.entry("NOTIFICATIONS_CONSUMER_ENABLED", "true"), Map.entry("INBOX_CONSUMER_ENABLED", "true"),
+        Map.entry("WEBHOOKS_ENABLED", "true"), Map.entry("WEBHOOKS_ALLOW_INSECURE_LOCAL", "true"),
         Map.entry("WEBHOOK_SECRET_KEY", Base64.getEncoder().encodeToString(new byte[32])), Map.entry("WEBHOOK_RETRY_POLL_MS", "100"),
         Map.entry("WEBHOOK_RETRY_BASE_DELAY_MS", "100"), Map.entry("WEBHOOK_RETRY_MAX_DELAY_MS", "500"), Map.entry("SERVER_PORT", "18085")));
     if (PERF) {
@@ -293,6 +295,7 @@ abstract class DisposableGatewayStack {
   }
 
   private static void assertFixtureDestinations(Map<String, String> properties) {
+    var localHosts = java.util.Set.of("localhost", "127.0.0.1", "::1", "[::1]");
     for (var entry : properties.entrySet()) {
       String value = entry.getValue();
       if (value.startsWith("jdbc:")) {
@@ -300,9 +303,11 @@ abstract class DisposableGatewayStack {
           throw new IllegalStateException("Service database is outside the disposable fixture");
       } else if (value.startsWith("http://") || value.startsWith("https://")) {
         String host = URI.create(value).getHost();
-        if (!java.util.Set.of("localhost", "127.0.0.1", "::1", "[::1]").contains(host))
+        if (!localHosts.contains(host))
           throw new IllegalStateException("Service destination is outside loopback: " + entry.getKey());
       }
+      if (entry.getKey().endsWith("_GRPC_HOST") && !localHosts.contains(value))
+        throw new IllegalStateException("Service gRPC destination is outside loopback: " + entry.getKey());
       if (entry.getKey().endsWith("KAFKA_BOOTSTRAP_SERVERS") && !value.equals(KAFKA.getBootstrapServers()))
         throw new IllegalStateException("Service broker is outside the disposable fixture");
     }
