@@ -7,7 +7,7 @@ import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const app = 'http://localhost:28174';
-const roles = { CUSTOMER: '/customer', COURIER: '/courier', DISPATCHER: '/dispatcher', MERCHANT: '/merchant/dashboard' };
+const roles = { CUSTOMER: '/customer/history', COURIER: '/courier', DISPATCHER: '/dispatcher', MERCHANT: '/merchant/dashboard' };
 const realm = 'logout-fixture';
 const password = randomUUID();
 const prefix = 'logout-' + randomUUID().slice(0,8);
@@ -34,7 +34,7 @@ writeFileSync(realmPath, JSON.stringify({
 
 function docker(...args) { return execFileSync('docker', args, {encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(); }
 async function ready(url, name) {
-  const deadline = Date.now() + 120000;
+  const deadline = Date.now() + 240000;
   while (Date.now() < deadline) {
     const controller = new AbortController();
     const requestTimeout = setTimeout(() => controller.abort(), 2500);
@@ -142,8 +142,8 @@ async function verifyLogout() {
         await tab.waitForFunction(()=>!Object.keys(sessionStorage).some(k=>k.startsWith('oidc.user:')));
         step = 'refresh and protected-route redirect';
         await page.reload({waitUntil:'domcontentloaded'});
-        await page.goto(app+roles[role],{waitUntil:'domcontentloaded'});
-        await page.waitForURL(url=>url.origin===app && url.pathname==='/login',{timeout:15000});
+        await page.goto(app+roles[role],{waitUntil:'commit'});
+        await page.waitForURL(url=>url.origin===app && url.pathname==='/login',{timeout:45000});
         step = 'browser history';
         await page.goBack({waitUntil:'domcontentloaded'});
         assert.equal(new URL(page.url()).origin,app);

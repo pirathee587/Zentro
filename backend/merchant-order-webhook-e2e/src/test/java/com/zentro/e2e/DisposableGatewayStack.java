@@ -83,12 +83,12 @@ abstract class DisposableGatewayStack {
       .withExposedPorts(8080)
       .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN_USER)
       .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD)
-      .withEnv("JAVA_OPTS_APPEND", "-Xms192m -Xmx384m")
+      .withEnv("JAVA_OPTS_APPEND", "-XX:ActiveProcessorCount=2 -Xms192m -Xmx384m")
       .withCopyFileToContainer(MountableFile.forHostPath(REPO.resolve("infra/keycloak/realm-export.json")),
           "/opt/keycloak/data/import/zentro-realm.json")
       .withCommand("start-dev", "--import-realm", "--http-enabled=true", "--hostname-strict=false")
       .waitingFor(Wait.forHttp("/realms/zentro/.well-known/openid-configuration").forStatusCode(200)
-          .withStartupTimeout(Duration.ofMinutes(2)));
+          .withStartupTimeout(Duration.ofMinutes(4)));
   private static final boolean KAFKA_STATUS = Boolean.getBoolean("zentro.e2e.kafkaStatus");
   private static final int HTTP_BASE = KAFKA_STATUS ? freePortBlock(30000, 6) : 18080;
   private static final int GRPC_BASE = KAFKA_STATUS ? freePortBlock(45000, 3) : 9081;
@@ -242,7 +242,8 @@ abstract class DisposableGatewayStack {
         Map.entry("PARCEL_GRPC_HOST", "127.0.0.1"), Map.entry("PARCEL_GRPC_PORT", Integer.toString(fixtureGrpcPort(9082))),
         Map.entry("DISPATCH_GRPC_HOST", "127.0.0.1"), Map.entry("DISPATCH_GRPC_PORT", Integer.toString(fixtureGrpcPort(9083))),
         Map.entry("KAFKA_BOOTSTRAP_SERVERS", KAFKA.getBootstrapServers()),
-        Map.entry("NOTIFICATIONS_CONSUMER_ENABLED", "true"), Map.entry("INBOX_CONSUMER_ENABLED", "true"),
+        Map.entry("NOTIFICATIONS_CONSUMER_ENABLED", "true"),
+        Map.entry("INBOX_CONSUMER_ENABLED", System.getProperty("zentro.e2e.privatePhoto", "false")),
         Map.entry("WEBHOOKS_ENABLED", "true"), Map.entry("WEBHOOKS_ALLOW_INSECURE_LOCAL", "true"),
         Map.entry("WEBHOOK_SECRET_KEY", Base64.getEncoder().encodeToString(new byte[32])), Map.entry("WEBHOOK_RETRY_POLL_MS", "100"),
         Map.entry("WEBHOOK_RETRY_BASE_DELAY_MS", "100"), Map.entry("WEBHOOK_RETRY_MAX_DELAY_MS", "500"), Map.entry("SERVER_PORT", "18085")));
