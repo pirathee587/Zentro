@@ -175,6 +175,14 @@ class ProofPostgresIntegrationTest {
     }
     assertThat(earnings.totals("courier",null).paid()).isEqualByComparingTo("125.50");
     UUID payment = earnings.list("courier",null,null,null,"PAID",0).getFirst().payoutId();
+    assertThat(earnings.payouts("unrelated",null,0)).isEmpty();
+    assertThat(earnings.payouts("courier",null,0)).singleElement().satisfies(row -> {
+      assertThat(row.id()).isEqualTo(payment);
+      assertThat(row.amountLkr()).isEqualByComparingTo("125.50");
+      assertThat(row.deliveryCount()).isEqualTo(1);
+      assertThat(row.recordedBy()).isNull();
+    });
+    assertThat(earnings.payouts(null,profile,0).getFirst().recordedBy()).isEqualTo("dispatcher");
     assertThat(jdbc.queryForObject("SELECT count(*) FROM dispatch.outbox_event WHERE event_type='notification.earnings' AND (aggregate_id=? OR aggregate_id=?)",
         Integer.class,parcel,payment)).isEqualTo(2);
   }

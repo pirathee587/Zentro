@@ -179,16 +179,19 @@ describe('Courier history available proof records', () => {
 });
 
 describe('Courier earnings', () => {
-  it('loads the authenticated courier ledger and distinguishes unpaid and unrated deliveries', async () => {
+  it('loads the authenticated courier ledger and payout history', async () => {
     const read = vi.spyOn(apiClient, 'get').mockImplementation(async url => ({
       data: url.endsWith('/summary') ? {
         totals: { today: 350, month: 350, total: 350, paid: 0, unpaid: 350, awaitingRate: 1 },
         trend: [{ date: '2026-11-17', amountLkr: 350 }],
-      } : [{ parcelId: id, trackingReference: 'SYNTHETIC-1', completedAt: row.assignedAt,
+      } : url.endsWith('/payouts') ? [{
+        id, paymentReference: 'SYNTHETIC-PAYOUT', paidOn: '2026-11-17', amountLkr: 350, deliveryCount: 1,
+      }] : [{ parcelId: id, trackingReference: 'SYNTHETIC-1', completedAt: row.assignedAt,
         amountLkr: null, payoutId: null }],
     }));
     mount(<CourierEarningsPage />);
     expect(await screen.findByText('SYNTHETIC-1')).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: /SYNTHETIC-PAYOUT/ })).toBeInTheDocument();
     expect(screen.getByText(/deliveries are awaiting/)).toBeInTheDocument();
     expect(read).toHaveBeenCalledWith('/api/v1/courier/earnings',
       expect.objectContaining({ headers: { Authorization: 'Bearer synthetic-token' } }));

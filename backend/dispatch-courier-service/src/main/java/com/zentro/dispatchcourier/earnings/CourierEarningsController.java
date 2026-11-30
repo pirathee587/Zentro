@@ -59,6 +59,20 @@ public class CourierEarningsController {
     return new RateResponse(earnings.configure(request.amountLkr(),actor.getSubject()));
   }
 
+  @GetMapping("/api/v1/courier/earnings/payouts")
+  @PreAuthorize("hasRole('COURIER') and !hasRole('SERVICE')")
+  public List<CourierEarningsService.Payout> ownPayouts(@AuthenticationPrincipal Jwt jwt,
+      @RequestParam(name="offset",defaultValue="0") int offset) {
+    return earnings.payouts(jwt.getSubject(),null,offset);
+  }
+
+  @GetMapping("/api/v1/dispatch/earnings/payouts")
+  @PreAuthorize("hasRole('DISPATCHER') and !hasRole('SERVICE')")
+  public List<CourierEarningsService.Payout> dispatchPayouts(@RequestParam(name="courier",required=false) UUID courier,
+      @RequestParam(name="offset",defaultValue="0") int offset) {
+    return earnings.payouts(null,courier,offset);
+  }
+
   @PostMapping("/api/v1/dispatch/earnings/payouts")
   @PreAuthorize("hasRole('DISPATCHER') and !hasRole('SERVICE')")
   public Map<String,UUID> payout(@RequestBody PayoutRequest request,@AuthenticationPrincipal Jwt actor) {

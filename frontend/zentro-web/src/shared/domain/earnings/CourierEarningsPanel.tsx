@@ -11,6 +11,10 @@ type Entry = {
   amountLkr: number | null; payoutId: string | null; paymentReference: string | null;
   paidOn: string | null; recordedBy: string | null;
 };
+type Payout = {
+  id: string; courierProfileId: string; paymentReference: string; paidOn: string;
+  amountLkr: number; deliveryCount: number; recordedBy: string | null;
+};
 type Totals = { today: number; month: number; total: number; unpaid: number; paid: number; awaitingRate: number };
 type Summary = { totals: Totals; trend: { date: string; amountLkr: number }[] };
 type Rate = { amountLkr: number; configuredBy: string; effectiveAt: string };
@@ -28,6 +32,7 @@ export function CourierEarningsPanel({ dispatcher = false }: { dispatcher?: bool
 function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: string; token: string }) {
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
+  const [payoutOffset, setPayoutOffset] = useState(0);
   const [status, setStatus] = useState('ALL');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -58,6 +63,13 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
       return 'totals' in data ? data : { totals: data, trend: [] };
     },
   });
+  const payouts = useQuery({
+    queryKey: [...prefix, 'payouts', payoutOffset, courierFilter],
+    enabled: validFilters,
+    queryFn: async ({signal}) => (await apiClient.get<Payout[]>(path + '/payouts', {
+      ...withBearerToken(token, { signal }), params: { offset: payoutOffset, courier: courierFilter },
+    })).data,
+  });
   const currentRate = useQuery({
     queryKey: [...prefix, 'rate'], enabled: dispatcher,
     queryFn: async ({signal}) => (await apiClient.get<{rate: Rate | null}>(path + '/rate', withBearerToken(token, {signal}))).data,
@@ -76,7 +88,7 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
       setSaved('Manual payout recorded.'); void client.invalidateQueries({queryKey: prefix});
     },
   });
-  function resetFilters() { setOffset(0); setSelection([]); setConfirmed(false); }
+  function resetFilters() { setOffset(0); setPayoutOffset(0); setSelection([]); setConfirmed(false); }
   function submit(event: FormEvent<HTMLFormElement>, action: () => void) {
     event.preventDefault(); setSaved(''); action();
   }
@@ -110,7 +122,7 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
       </form>
     </section>}
     <section className="sd-card cs-card">
-      <h2>Delivery earnings and payout history</h2>
+      <h2>Delivery earnings</h2>
       <div className="courier-finance-fields">
         {dispatcher && <label>Courier profile ID <Input value={courier} onChange={event => { setCourier(event.target.value.trim()); resetFilters(); }} /></label>}
         <label> From <Input type="date" value={from} onChange={event => { setFrom(event.target.value); resetFilters(); }} /></label>
@@ -143,6 +155,26 @@ function Earnings({ dispatcher, scope, token }: { dispatcher: boolean; scope: st
       </div>}
       {offset > 0 && <Button type="button" onClick={() => { setOffset(offset - 100); setSelection([]); }}>Previous</Button>}
       {entries.data?.length === 100 && <Button type="button" onClick={() => { setOffset(offset + 100); setSelection([]); }}>Next</Button>}
+    </section>
+    <section className="sd-card cs-card">
+      <h2>Payout history</h2>
+      {validFilters && payouts.isPending && <p role="status">Loading payouts...</p>}
+      {payouts.isError && <p role="alert">{friendlyApiError(payouts.error, 'Could not load payout history.')}</p>}
+      {payouts.data?.length === 0 && <p>No manual payouts recorded.</p>}
+      {payouts.data && payouts.data.length > 0 && <div className="sd-table-wrap">
+        <table className="sd-table">
+          <thead><tr>{dispatcher && <th>Courier profile</th>}<th>Reference</th><th>Payment date</th>
+            <th>Deliveries</th><th>Amount</th>{dispatcher && <th>Recorded by</th>}</tr></thead>
+          <tbody>{payouts.data.map(item => <tr key={item.id}>
+            {dispatcher && <td>{item.courierProfileId}</td>}
+            <td>{item.paymentReference}</td><td>{item.paidOn}</td>
+            <td>{item.deliveryCount}</td><td>{currency.format(item.amountLkr)}</td>
+            {dispatcher && <td>{item.recordedBy}</td>}
+          </tr>)}</tbody>
+        </table>
+      </div>}
+      {payoutOffset > 0 && <Button type="button" onClick={() => setPayoutOffset(payoutOffset - 100)}>Previous payouts</Button>}
+      {payouts.data?.length === 100 && <Button type="button" onClick={() => setPayoutOffset(payoutOffset + 100)}>Next payouts</Button>}
     </section>
     {dispatcher && selection.length > 0 && <form className="sd-card courier-finance-fields" onSubmit={event => submit(event, payout.mutate)}>
       <h2>Record a manual payout</h2>

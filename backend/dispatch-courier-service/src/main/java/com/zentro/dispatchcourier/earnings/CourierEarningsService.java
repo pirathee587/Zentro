@@ -125,6 +125,23 @@ public class CourierEarningsService {
         subject,atStart(LocalDate.now(BUSINESS_ZONE).minusDays(29)));
   }
 
+  public record Payout(UUID id,UUID courierProfileId,String paymentReference,LocalDate paidOn,
+      BigDecimal amountLkr,int deliveryCount,String recordedBy) {}
+
+  public List<Payout> payouts(String subject,UUID courier,int offset) {
+    if (offset < 0) throw new ProofException(400,"INVALID_EARNINGS_FILTER","Check the payout page.");
+    return jdbc.query("""
+        SELECT p.id,e.courier_profile_id,p.payment_reference,p.paid_on,sum(e.amount_lkr),count(*),p.recorded_by
+        FROM dispatch.courier_payout p JOIN dispatch.courier_earning e ON e.payout_id=p.id
+        WHERE (CAST(? AS varchar) IS NULL OR e.courier_subject=?)
+          AND (CAST(? AS uuid) IS NULL OR e.courier_profile_id=?)
+        GROUP BY p.id,e.courier_profile_id
+        ORDER BY p.paid_on DESC,p.recorded_at DESC,p.id LIMIT 100 OFFSET ?
+        """,(row,i) -> new Payout(row.getObject(1,UUID.class),row.getObject(2,UUID.class),row.getString(3),
+          row.getObject(4,LocalDate.class),row.getBigDecimal(5),row.getInt(6),subject == null ? row.getString(7) : null),
+        subject,subject,courier,courier,offset);
+  }
+
   private static OffsetDateTime atStart(LocalDate date) {
     return date == null ? null : date.atStartOfDay(BUSINESS_ZONE).toOffsetDateTime();
   }
