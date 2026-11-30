@@ -207,23 +207,31 @@ public class WebhookDeliveryRepository {
 
   /** One page of a merchant's deliveries, newest first. Only rows of that merchant's subscription. */
   public List<WebhookDelivery> listByMerchant(String merchantId, int limit, long offset) {
+    return listByMerchant(merchantId, limit, offset, null);
+  }
+
+  public List<WebhookDelivery> listByMerchant(String merchantId, int limit, long offset, String status) {
     return jdbc.query("""
         SELECT d.id, d.subscription_id, d.event_id, d.event_type, d.parcel_id, d.status, d.attempts,
                d.response_status, d.last_error, d.next_attempt_at, d.created_at, d.updated_at
           FROM notification.webhook_delivery d
           JOIN notification.webhook_subscription s ON s.id = d.subscription_id
-         WHERE s.merchant_id = ?
+         WHERE s.merchant_id = ? AND (CAST(? AS varchar) IS NULL OR d.status = ?)
          ORDER BY d.created_at DESC, d.id
          LIMIT ? OFFSET ?
-        """, ROW_MAPPER, merchantId, limit, offset);
+        """, ROW_MAPPER, merchantId, status, status, limit, offset);
   }
 
   public long countByMerchant(String merchantId) {
+    return countByMerchant(merchantId, null);
+  }
+
+  public long countByMerchant(String merchantId, String status) {
     Long n = jdbc.queryForObject("""
         SELECT COUNT(*) FROM notification.webhook_delivery d
           JOIN notification.webhook_subscription s ON s.id = d.subscription_id
-         WHERE s.merchant_id = ?
-        """, Long.class, merchantId);
+         WHERE s.merchant_id = ? AND (CAST(? AS varchar) IS NULL OR d.status = ?)
+        """, Long.class, merchantId, status, status);
     return n == null ? 0 : n;
   }
 

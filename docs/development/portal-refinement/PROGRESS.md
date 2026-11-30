@@ -18,3 +18,22 @@ Docker Engine 29.9.2 is reachable. Existing containers were stopped at inventory
 See TEST_REPORT.md for verification results. Keep production worker flags as deployed until migration and eligibility safety are verified using fresh synthetic records.
 
 Local checkpoints: `de34402` theme/layout and Courier request, `b1ace23` session management, `a02c1bb` proof upload validation and staging status. The first unverified integration milestone is a complete isolated POD review cycle with private storage, then the earnings ledger and webhook pipeline.
+
+
+## Continuation: isolated photo review
+
+- Retained the four checkpoint commits. The E2E launcher now clears inherited service environment, disables dotenv imports, validates database and broker destinations against Testcontainers, and configures Keycloak and mail on loopback.
+- Added a private-storage HTTP fixture and `PrivatePhotoWorkflowIT` for a fresh parcel, storage failure before persistence, signed preview, rejection, corrected evidence, lost upload acknowledgement, and confirmed delivery. The fixture implements a subset of the Supabase HTTP contract.
+- S3 V10 adds nullable evidence fields to immutable photo revisions. New corrected evidence stays on the revision; historical rows use the original proof evidence. V9 already corrects the V8 reviewer constraint. V10 leaves that constraint alone.
+- The photo stage, revision, and review finalize together in a transaction. Assignment ownership and acceptance are locked in that transaction. The legacy worker excludes parcels with photo evidence. Successful dispatcher completion now commits the review, proof state and audit together after S2 confirms delivery.
+- Courier delivery details show the current decision and rejection reason, and a rejected review permits a new upload instead of reconciling to the rejected proof.
+- Run the targeted reactor and private-photo HTTP scenario first. If it fails during startup, inspect the isolated fixture reports and rerun the smallest failing stage. Once S2 confirmation is demonstrated, add earnings at the confirmed transaction boundary.
+
+## Earnings, webhook management and sign-out
+
+- V11 and the S3 APIs implement courier totals, trends, an owned ledger, dispatcher rate and payout recording, and transactionally queued inbox events. Both portals now have finance screens. The first configured rate releases unrated earnings. No historical deliveries are backfilled.
+- Merchant webhook history now uses server pagination and polls while visible. Merchants can re-enable their currently configured endpoint without rotating the key. Effective deployment configuration and webhook endpoint verification remain open.
+- The browser now uses the Keycloak end-session URL when it has an ID token. Verification against real browser sessions for all roles remains open.
+- Continue with the private-photo gateway report first. Then run the current full frontend suite, finish webhook endpoint verification and controlled HTTPS delivery, exercise real logouts, collect comparative performance measurements, verify populated portal layouts, and complete the integrated demo.
+- Merchant history has a server-side status filter. The production sender uses the validated DNS answers for its socket connection and keeps standard TLS hostname verification, disables redirects, and does not retry below the delivery policy. Verify this transport with the selected S5 tests and a controlled HTTPS receiver before completion.
+- Checkpoints `c6858f1` and `84e80e9` preserve the implementation to this point. See TEST_REPORT.md for the distinction between fixture behavior and unverified production behavior.

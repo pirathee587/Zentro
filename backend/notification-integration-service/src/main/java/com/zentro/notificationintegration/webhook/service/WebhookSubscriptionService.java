@@ -115,6 +115,15 @@ public class WebhookSubscriptionService {
     return new WebhookDeliveryPage(items, safePage, safeSize, deliveries.countByMerchant(merchantId));
   }
 
+  public WebhookDeliveryPage deliveries(String merchantId, int page, int size,
+      com.zentro.notificationintegration.webhook.entity.WebhookDeliveryStatus status) {
+    int safePage = Math.max(page, 0);
+    int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+    var items = deliveries.listByMerchant(merchantId, safeSize, (long) safePage * safeSize, status.name())
+        .stream().map(WebhookDeliveryResponse::from).toList();
+    return new WebhookDeliveryPage(items, safePage, safeSize, deliveries.countByMerchant(merchantId, status.name()));
+  }
+
   private void requireCipher() {
     if (!cipher.isConfigured()) {
       throw new WebhooksUnavailableException("Webhooks are not configured on this server.");

@@ -83,8 +83,10 @@ public class MerchantWebhookController {
   @GetMapping(value = "/deliveries", produces = MediaType.APPLICATION_JSON_VALUE)
   public WebhookDeliveryPage deliveries(@AuthenticationPrincipal Jwt jwt,
       @RequestParam(name = "page", defaultValue = "0") int page,
-      @RequestParam(name = "size", defaultValue = "20") int size) {
-    return service.deliveries(merchantId(jwt), page, size);
+      @RequestParam(name = "size", defaultValue = "20") int size,
+      @RequestParam(name = "status", required = false) com.zentro.notificationintegration.webhook.entity.WebhookDeliveryStatus status) {
+    String owner = merchantId(jwt);
+    return status == null ? service.deliveries(owner, page, size) : service.deliveries(owner, page, size, status);
   }
 
   private static String merchantId(Jwt jwt) {

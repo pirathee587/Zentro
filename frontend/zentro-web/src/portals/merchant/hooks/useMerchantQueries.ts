@@ -48,14 +48,14 @@ export function useMerchantBillingQuery(month: string, enabled = true) {
   return useQuery({ queryKey: merchantQueryKeys.billing(month, user?.id), enabled: Boolean(user?.accessToken) && enabled,
     queryFn: ({ signal }) => getMerchantBillingOrders({ accessToken: user?.accessToken, refreshAccessToken, signal }, month) });
 }
-export function useMerchantWebhookDeliveriesQuery(enabled = true, page = 0, refreshWhileVisible = false) {
+export function useMerchantWebhookDeliveriesQuery(enabled = true, page = 0, refreshWhileVisible = false, status?: string) {
   const { user, refreshAccessToken } = useAuth();
   return useQuery<Awaited<ReturnType<typeof getMerchantWebhookDeliveries>>>({
-    queryKey: [...merchantQueryKeys.webhookDeliveries(user?.id), page],
+    queryKey: [...merchantQueryKeys.webhookDeliveries(user?.id), page, status],
     enabled: Boolean(user?.accessToken) && enabled,
     refetchInterval: (query) => refreshWhileVisible && query.state.fetchStatus === 'idle' ? 10_000 : false,
     refetchIntervalInBackground: false,
-    queryFn: ({ signal }) => getMerchantWebhookDeliveries({ accessToken: user?.accessToken, refreshAccessToken, signal }, page),
+    queryFn: ({ signal }) => getMerchantWebhookDeliveries({ accessToken: user?.accessToken, refreshAccessToken, signal }, page, 20, status),
   });
 }
 export function useRegisterMerchantWebhookMutation() {

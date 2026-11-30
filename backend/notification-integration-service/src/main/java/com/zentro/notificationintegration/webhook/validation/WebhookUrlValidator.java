@@ -25,9 +25,7 @@ import org.springframework.stereotype.Component;
  * loopback literal is also accepted, over http or https, as long as it resolves only to loopback addresses.
  * Any other private address stays blocked.
  *
- * <p>Known limit: the HTTP client resolves the host again when it connects, so a host whose DNS answer changes
- * between this check and the connection (DNS rebinding) is not fully covered. Checking before every send keeps
- * that window small.
+ * The delivery client also uses this address policy in its connection DNS resolver.
  */
 @Component
 public class WebhookUrlValidator {
@@ -89,6 +87,13 @@ public class WebhookUrlValidator {
       throw new InvalidWebhookUrlException("URL must use https.");
     }
 
+    resolveAllowed(host);
+    return uri;
+  }
+
+  public InetAddress[] resolveAllowed(String requestedHost) {
+    String host = stripBrackets(requestedHost).toLowerCase(Locale.ROOT);
+    boolean local = allowInsecureLocal && isLocalName(host);
     InetAddress[] addresses;
     try {
       addresses = resolver.resolve(host);
@@ -105,7 +110,7 @@ public class WebhookUrlValidator {
             "URL must not point to a private, loopback, link-local or reserved address.");
       }
     }
-    return uri;
+    return addresses;
   }
 
   private static boolean isLocalName(String host) {

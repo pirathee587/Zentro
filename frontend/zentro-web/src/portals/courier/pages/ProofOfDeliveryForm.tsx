@@ -60,7 +60,11 @@ export function ProofOfDeliveryForm({ save, reconcile, saved }: Props) {
         const existing = await reconcile();
         if (existing) { saved(existing); setError(''); setUncertain(false); return; }
       } catch { /* Preserve inputs until the saved result can be checked. */ }
-      setError(deliveryError(failure)); setUncertain(true);
+      const status = axios.isAxiosError(failure) ? failure.response?.status : undefined;
+      setError(status === 502 || status === 503
+        ? 'Proof submission could not be confirmed. Check and retry with the same photo.'
+        : deliveryError(failure));
+      setUncertain(true);
     } finally { busy.current = false; setPending(false); }
   }
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);

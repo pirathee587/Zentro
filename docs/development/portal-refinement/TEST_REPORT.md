@@ -8,3 +8,13 @@
 - The tracked frontend environment was checked for known public settings and credential-free HTTPS URLs. All ten original ignored private files matched their preparation hashes.
 - Browser fixture runs used mocked authentication and unavailable API responses. The first usable run found horizontal overflow at phone width in Courier, Dispatcher and Merchant. On the final production bundle, all four portal shells fit at 1440, 768 and 390 px in Chrome. Four representative screenshots were inspected. This fixture did not load real dashboard data, prove dark-mode coverage or exercise authenticated workflows.
 - End-to-end Keycloak, private storage, approved completion, merchant delivery, payment and full upgrade verification remain open.
+
+
+## Continued verification
+
+- The full frontend rerun on the starting checkpoint passed 907 of 912 tests. The palette suite passed. Five keyboard or booking tests failed under concurrent load, then both affected files passed all 24 tests in a focused rerun. This is not a green full-suite result.
+- Courier delivery detail passed 43 selected tests. The Courier secondary page and palette suites passed 20 selected tests.
+- The selected S3 Maven run passed 51 tests. This included fresh disposable Postgres, a representative V9 to V11 upgrade, rejection and resubmission, eligibility for legacy completion, and ledger tests for missing rates, immutable applied amounts, owner-scoped reads, duplicate payout rejection, and outbox events.
+- The disposable gateway harness started PostgreSQL, Kafka, Keycloak and the application services using local destinations. Its first photo scenario stopped at the assignment step (502). Corrected the fixture's local endpoints and assignment policy and reran the selected workflow.
+- After correcting the fixture assignment endpoints, the private-photo test reached the deliberate upload failure. It received the gateway's documented HTTP 502 sanitization of an upstream 503. The original test expected the internal S3 response. Updated the gateway assertion and the courier retry message. This reproduces one way to get the generic UI error, without establishing the original production cause.
+- Type checking and 54 selected frontend tests passed after the first logout and webhook UI edits. Another full frontend run is required for the latest edits.

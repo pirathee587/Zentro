@@ -22,16 +22,16 @@ public class CourierEarningsController {
   @GetMapping("/api/v1/courier/earnings")
   @PreAuthorize("hasRole('COURIER') and !hasRole('SERVICE')")
   public List<CourierEarningsService.Earning> own(@AuthenticationPrincipal Jwt jwt,
-      @RequestParam(required=false) LocalDate from, @RequestParam(required=false) LocalDate to,
-      @RequestParam(defaultValue="ALL") String status, @RequestParam(defaultValue="0") int offset) {
+      @RequestParam(name="from", required=false) LocalDate from, @RequestParam(name="to", required=false) LocalDate to,
+      @RequestParam(name="status", defaultValue="ALL") String status, @RequestParam(name="offset", defaultValue="0") int offset) {
     return earnings.list(jwt.getSubject(),null,from,to,status,offset);
   }
 
   @GetMapping("/api/v1/dispatch/earnings")
   @PreAuthorize("hasRole('DISPATCHER') and !hasRole('SERVICE')")
-  public List<CourierEarningsService.Earning> report(@RequestParam(required=false) UUID courier,
-      @RequestParam(required=false) LocalDate from, @RequestParam(required=false) LocalDate to,
-      @RequestParam(defaultValue="ALL") String status, @RequestParam(defaultValue="0") int offset) {
+  public List<CourierEarningsService.Earning> report(@RequestParam(name="courier", required=false) UUID courier,
+      @RequestParam(name="from", required=false) LocalDate from, @RequestParam(name="to", required=false) LocalDate to,
+      @RequestParam(name="status", defaultValue="ALL") String status, @RequestParam(name="offset", defaultValue="0") int offset) {
     return earnings.list(null,courier,from,to,status,offset);
   }
 
@@ -45,7 +45,7 @@ public class CourierEarningsController {
 
   @GetMapping("/api/v1/dispatch/earnings/summary")
   @PreAuthorize("hasRole('DISPATCHER') and !hasRole('SERVICE')")
-  public CourierEarningsService.Totals dispatchSummary(@RequestParam(required=false) UUID courier) {
+  public CourierEarningsService.Totals dispatchSummary(@RequestParam(name="courier", required=false) UUID courier) {
     return earnings.totals(null,courier);
   }
 

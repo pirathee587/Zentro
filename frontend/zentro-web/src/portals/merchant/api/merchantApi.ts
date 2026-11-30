@@ -139,8 +139,8 @@ export function getMerchantWebhook(auth: MerchantApiAuth): Promise<MerchantWebho
     }
   });
 }
-export function getMerchantWebhookDeliveries(auth: MerchantApiAuth, page = 0, size = 20) {
-  return withMerchantAuth(auth, async token => (await apiClient.get<MerchantWebhookDeliveryPage>(`${MERCHANT_WEBHOOK_PATH}/deliveries`, { ...authorization(token, auth.signal), params: { page, size } })).data);
+export function getMerchantWebhookDeliveries(auth: MerchantApiAuth, page = 0, size = 20, status?: string) {
+  return withMerchantAuth(auth, async token => (await apiClient.get<MerchantWebhookDeliveryPage>(`${MERCHANT_WEBHOOK_PATH}/deliveries`, { ...authorization(token, auth.signal), params: { page, size, status } })).data);
 }
 export function registerMerchantWebhook(auth: MerchantApiAuth, url: string) {
   return withMerchantAuth(auth, async token => (await apiClient.post<MerchantWebhookSecret>(MERCHANT_WEBHOOK_PATH, { url }, authorization(token))).data);

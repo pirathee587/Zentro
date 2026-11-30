@@ -36,8 +36,9 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
 
     UUID key = UUID.randomUUID();
     var uploadFailure = upload(delivery, courier, key, "Original");
-    assertThat(uploadFailure.statusCode()).isEqualTo(503);
-    assertThat(JSON.readTree(uploadFailure.body()).path("code").asText()).isEqualTo("PROOF_STORAGE_UNAVAILABLE");
+    // The gateway strips upstream error details and maps storage's 503 to a safe 502.
+    assertThat(uploadFailure.statusCode()).isEqualTo(502);
+    assertThat(JSON.readTree(uploadFailure.body()).path("title").asText()).isEqualTo("Bad Gateway");
     assertThat(call("GET", delivery + "/proof", courier, null).statusCode()).isEqualTo(404);
     assertThat(upload(delivery, courier, key, "Original").statusCode()).isEqualTo(201);
     assertThat(upload(delivery, courier, key, "Original").statusCode()).isEqualTo(200);
@@ -58,7 +59,7 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
     assertThat(JSON.readTree(call("GET", delivery + "/proof", courier, null).body()).path("reviewStatus").asText()).isEqualTo("REJECTED");
     UUID correctedKey = UUID.randomUUID();
     photoStorage.loseNextUploadResponse();
-    assertThat(upload(delivery, courier, correctedKey, "Corrected").statusCode()).isEqualTo(503);
+    assertThat(upload(delivery, courier, correctedKey, "Corrected").statusCode()).isEqualTo(502);
     assertThat(upload(delivery, courier, correctedKey, "Corrected").statusCode()).isEqualTo(201);
 
     var revised = pendingReview(parcel);
