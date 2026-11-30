@@ -18,7 +18,8 @@ const dashboard={data:{courierTodayDashboard:{businessDate:'2026-11-30',timeZone
  counts:{assigned:1,delivered:0,failed:0,remaining:1},currentDelivery:null,
  deliveries:[{parcelId:parcel,assignedAt,assignmentState:'ACCEPTED',projectionAvailable:true,trackingRef:'ZT-FIXTURE',status:'OUT_FOR_DELIVERY',recipient:null,weightKg:null,size:null,failureReason:null,proofId:null,completionState:null}],
  pageInfo:{page:1,size:50,totalElements:1,totalPages:1,hasNext:false,hasPrevious:false}}}};
-const baseline='8b58085426ed8195c9545c42bb2771bd94a387bd';
+const baseline=process.argv[2] ?? '8b58085426ed8195c9545c42bb2771bd94a387bd';
+if (!/^[a-f0-9]{7,40}$/i.test(baseline)) throw Error('Pass a local baseline commit SHA');
 function run(cmd,args,opts){
  const answer=spawnSync(cmd,args,{encoding:'utf8',windowsHide:true,...opts});
  if(answer.status!==0) throw Error(cmd+' failed for isolated benchmark');
@@ -32,7 +33,6 @@ async function ready(app) {
 }
 async function measure(browser,app) {
  const sample=[];
- for(let round=0;round<7;round++){
   const c=await browser.newContext();
   let graphql=0;
   try{
@@ -63,10 +63,13 @@ async function measure(browser,app) {
     const before=graphql,t=performance.now();
     await p.goto(app+delivery,{waitUntil:'commit'});
     await p.locator('.courier-detail-summary').first().waitFor({timeout:40000});
-    sample.push({kind,ms:Math.round(performance.now()-t),dashboardCalls:graphql-before});
+    const milliseconds=Math.round(performance.now()-t);
+    const scriptBytes=await p.evaluate(()=>performance.getEntriesByType('resource')
+      .filter(item=>new URL(item.name).pathname.endsWith('.js'))
+      .reduce((size,item)=>size+item.encodedBodySize,0));
+    sample.push({kind,ms:milliseconds,dashboardCalls:graphql-before,scriptBytes});
    }
   }finally{await c.close();}
- }
  return sample;
 }
 async function main(){
@@ -84,7 +87,13 @@ async function main(){
  try{
   await Promise.all([ready('http://127.0.0.1:28177'),ready('http://127.0.0.1:28178')]);
   browser=await chromium.launch({channel:'chrome'});
-  console.log(JSON.stringify({baseline:await measure(browser,'http://127.0.0.1:28177'),current:await measure(browser,'http://127.0.0.1:28178')}));
+  const samples={baseline:[],current:[]};
+  for(let run=0;run<7;run++){
+   const entries=[['baseline','http://127.0.0.1:28177'],['current','http://127.0.0.1:28178']];
+   if(run%2)entries.reverse();
+   for(const [version,app] of entries)samples[version].push(...await measure(browser,app));
+  }
+  console.log(JSON.stringify(samples));
  }finally{if(browser)await browser.close();before.kill();after.kill();}
 }
 main().catch(e=>{ console.log(e.message.split('\n')[0]);process.exitCode=1; });
