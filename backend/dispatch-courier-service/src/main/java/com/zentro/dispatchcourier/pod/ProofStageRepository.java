@@ -22,6 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
     jdbc.update("INSERT INTO dispatch.proof_upload_stage(id,parcel_id,courier_subject,idempotency_key,object_path,content_type,byte_size,content_sha256,state,expires_at) VALUES(?,?,?,?,?,?,?,?, 'UPLOADING', now()+interval '24 hours')",id,parcel,subject,key,path,type,size,hash);
     return byKey(parcel,subject,key).orElseThrow();
   }
+  public boolean hasUploadedPhoto(UUID parcel, String subject) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS (SELECT 1 FROM dispatch.proof_upload_stage
+           WHERE parcel_id=? AND courier_subject=? AND state IN ('UPLOADED', 'FINALIZED'))
+        """, Boolean.class, parcel, subject));
+  }
+
   @Transactional public boolean uploaded(UUID id) { return jdbc.update("UPDATE dispatch.proof_upload_stage SET state='UPLOADED' WHERE id=? AND state='UPLOADING'",id)==1; }
   @Transactional public boolean finalize(UUID id) { return jdbc.update("UPDATE dispatch.proof_upload_stage SET state='FINALIZED', finalized_at=now() WHERE id=? AND state='UPLOADED'",id)==1; }
   @Transactional public boolean finalize(UUID id, UUID proofId) { return jdbc.update("UPDATE dispatch.proof_upload_stage SET state='FINALIZED', proof_id=?, finalized_at=now() WHERE id=? AND state='UPLOADED'",proofId,id)==1; }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.zentro.dispatchcourier.courier.dto.SubmitProofRequest;
 import com.zentro.dispatchcourier.exception.ProofException;
+import com.zentro.dispatchcourier.pod.ProofStageRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -50,6 +51,20 @@ class ProofPostgresIntegrationTest {
     jdbc.update("INSERT INTO dispatch.delivery_assignment(parcel_id,courier_profile_id,courier_user_id,assigned_by_subject) VALUES (?,?,?,?)",
         parcel, profile, user, "dispatcher");
   }
+  @Test void uploadStatusRequiresPersistedPhotoForTheSameCourier() {
+    var stages = new ProofStageRepository(jdbc);
+    UUID key = UUID.randomUUID();
+    assertThat(stages.hasUploadedPhoto(parcel, "courier")).isFalse();
+
+    var stage = stages.begin(parcel, "courier", key, "proofs/staged/" + parcel + "/" + key,
+        "image/jpeg", 20, "0".repeat(64));
+    assertThat(stages.hasUploadedPhoto(parcel, "courier")).isFalse();
+
+    assertThat(stages.uploaded(stage.id())).isTrue();
+    assertThat(stages.hasUploadedPhoto(parcel, "courier")).isTrue();
+    assertThat(stages.hasUploadedPhoto(parcel, "other-courier")).isFalse();
+  }
+
   @Test void persistsServerTimestampAndIdenticalRetryWithoutOverwrite() {
     Instant before = Instant.now().minusSeconds(1);
     var first = proofs.save(parcel, "courier-subject", evidence);
