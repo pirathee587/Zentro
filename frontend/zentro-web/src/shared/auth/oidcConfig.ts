@@ -1,5 +1,7 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { env } from '@/shared/config/env';
+import { sanitizeReturnTo } from './authContext';
+import { terminateServerSession } from '@/shared/api/apiClient';
 
 const authority = `${env.VITE_KEYCLOAK_URL}/realms/${env.VITE_KEYCLOAK_REALM}`;
 
@@ -54,6 +56,73 @@ oidcManager.signinSilent = async function (args) {
     return null;
   }
   return originalSigninSilent(args);
+};
+
+const originalSigninRedirect = oidcManager.signinRedirect.bind(oidcManager);
+oidcManager.signinRedirect = async function (args) {
+  // If an external identity provider (such as Google OAuth) is explicitly requested, proceed with Keycloak broker
+  if (args?.extraQueryParams?.kc_idp_hint) {
+    return originalSigninRedirect(args);
+  }
+  // For standard user authentication or session recovery, navigate to the official application /login page
+  if (typeof window !== 'undefined' && window.location && window.location.origin) {
+    const rawReturnTo = (args?.state as { returnTo?: string })?.returnTo;
+    const cleanReturnTo = sanitizeReturnTo(rawReturnTo);
+    const entryPoint = (args?.state as { entryPoint?: string })?.entryPoint;
+    const target = new URL('/login', window.location.origin);
+    if (cleanReturnTo && cleanReturnTo !== '/') target.searchParams.set('returnTo', cleanReturnTo);
+    if (entryPoint === 'merchant') target.searchParams.set('mode', 'merchant');
+    window.location.replace(target.toString());
+    return;
+  }
+  return originalSigninRedirect(args);
+};
+
+const originalSignoutRedirect = oidcManager.signoutRedirect.bind(oidcManager);
+oidcManager.signoutRedirect = async function (args) {
+  // 1. Retrieve current user tokens before removal to terminate server-side session
+  let currentUser = null;
+  try {
+    currentUser = await oidcManager.getUser();
+  } catch {
+    // ignore
+  }
+
+  const idToken = currentUser?.id_token;
+  const refreshToken = currentUser?.refresh_token;
+
+  // 2. Perform secure server-side session termination / token revocation via shared API client
+  if (idToken || refreshToken) {
+    try {
+      await terminateServerSession(refreshToken, idToken);
+    } catch {
+      // ignore network errors so client logout is never blocked
+    }
+  }
+
+  // 3. Clear local tokens and state
+  try {
+    await oidcManager.removeUser();
+  } catch {
+    // ignore
+  }
+
+  // 4. Safely redirect within the SwiftDrop application
+  if (typeof window !== 'undefined' && window.location && window.location.origin) {
+    const rawTarget = args?.post_logout_redirect_uri || `${window.location.origin}/`;
+    let target = `${window.location.origin}/`;
+    try {
+      const url = new URL(rawTarget, window.location.origin);
+      if (url.origin === window.location.origin) {
+        target = url.toString();
+      }
+    } catch {
+      target = `${window.location.origin}/`;
+    }
+    window.location.replace(target);
+    return;
+  }
+  return originalSignoutRedirect(args);
 };
 
 /** Remove tokens left by older builds that persisted OIDC users in localStorage. */

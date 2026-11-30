@@ -85,6 +85,14 @@ describe('notification portals', () => {
     fireEvent.keyDown(inbox, { key: 'Escape' });
     expect(screen.queryByText('Parcel delivered')).not.toBeInTheDocument();
   });
+  it('does not render redundant View All Notifications link in dropdown', async () => {
+    auth('CUSTOMER');
+    mount(<NotificationBell portal="CUSTOMER" />);
+    const bellBtn = await screen.findByRole('button', { name: 'View notifications, 1 unread' });
+    fireEvent.click(bellBtn);
+    expect(await screen.findByText('Parcel delivered')).toBeInTheDocument();
+    expect(screen.queryByText(/View all notifications/i)).not.toBeInTheDocument();
+  });
   it('renders clean empty state with caught up notice', async () => {
     auth('CUSTOMER');
     vi.mocked(notificationApi.list).mockResolvedValue({ page: 0, items: [], unread: 0, total: 0 });

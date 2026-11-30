@@ -25,9 +25,9 @@
   background: var(--card, var(--paper, #fff));
   color: var(--ink, #1d1a17);
   border: 1px solid var(--line, #cbd5e1);
-  border-radius: 16px;
+  border-radius: 20px;
   padding: 16px;
-  box-shadow: 0 12px 36px var(--login-card-shadow, rgba(0, 0, 0, 0.12));
+  box-shadow: 0 12px 36px var(--login-card-shadow, rgba(0, 0, 0, 0.08));
 }
 .zentro-inbox-heading {
   display: flex;

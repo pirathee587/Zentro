@@ -6,7 +6,7 @@ import { apiClient, setAccessToken, setTokenRefreshHandler, withBearerToken } fr
 import { queryClient } from '@/shared/api/queryClient';
 import { ErrorState, Spinner } from '@/shared/ui';
 import { mapSupportedRoles, routeForRoles } from '@/shared/config/roles';
-import { AuthContext, isAuthPath, type AccountStatus, type Auth, type EntryPoint, type IdentityProvider, type LoginCredentialsResult, type LoginOptions, type MerchantStatus } from './authContext';
+import { AuthContext, sanitizeReturnTo, type AccountStatus, type Auth, type EntryPoint, type IdentityProvider, type LoginCredentialsResult, type LoginOptions, type MerchantStatus } from './authContext';
 import { clearLegacyStoredTokens, oidcManager } from './oidcConfig';
 import { principalCacheScope, queryKeys } from '@/shared/api/queryKeys';
 import { loginWithPassword } from './authApi';
@@ -229,6 +229,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!current || current.expired) {
       setAccessToken(undefined);
       setOidcUser(null);
+      void oidcManager.removeUser();
       return undefined;
     }
     setAccessToken(current.access_token);
@@ -317,8 +318,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const enabledStatus = appProfile.enabled === false ? 'DISABLED' : appProfile.enabled === true ? 'ACTIVE' : undefined;
   const accountStatus = readStatus<AccountStatus>(appProfile.accountStatus, ['ACTIVE', 'DISABLED', 'SUSPENDED']) ?? enabledStatus;
   const merchantStatus = readStatus<MerchantStatus>(appProfile.merchantStatus, ['PENDING', 'APPROVED', 'REJECTED']);
+  const isExpired = oidcUser ? (Boolean(oidcUser.expired) || (typeof oidcUser.expires_at === 'number' && oidcUser.expires_at <= Math.floor(Date.now() / 1000))) : true;
 
-  const user: Auth['user'] = useMemo(() => (oidcUser ? {
+  const user: Auth['user'] = useMemo(() => (oidcUser && !isExpired && accessToken ? {
     id: String(tokenProfile?.sub ?? ''),
     userId: appProfile.id ? String(appProfile.id) : undefined,
     email: (appProfile.email ?? tokenProfile?.email) ? String(appProfile.email ?? tokenProfile?.email) : undefined,
@@ -330,7 +332,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     accountStatus,
     merchantStatus,
     profileLoaded: profileQuery.isFetched,
-  } : null), [oidcUser, tokenProfile, appProfile, roles, accessToken, pendingMerchantFlow, oidcState, pendingAuthFlow, accountStatus, merchantStatus, profileQuery.isFetched]);
+  } : null), [oidcUser, isExpired, tokenProfile, appProfile, roles, accessToken, pendingMerchantFlow, oidcState, pendingAuthFlow, accountStatus, merchantStatus, profileQuery.isFetched]);
 
   useEffect(() => {
     const subject = tokenProfile?.sub;
@@ -432,7 +434,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         queryClient.setQueryData(queryKeys.merchant.application(principalCacheScope(subject)), { status: merchantStatus });
       }
 
-      const cleanReturnTo = returnTo && !isAuthPath(returnTo) && !returnTo.startsWith('//') ? returnTo : undefined;
+      const cleanReturnTo = sanitizeReturnTo(returnTo);
 
       // Determine authorized target dashboard based on selected mode and roles
       let targetDashboard: string;

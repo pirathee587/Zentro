@@ -633,9 +633,9 @@ export const TrackView: React.FC<TrackViewProps> = ({ initialTrackingRef, isPubl
 
           {/* Right column (span 5): Your courier panel (if available) + Share tracking link card */}
           <div className="sd-col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Preserve the courier card while showing only details returned by an authorized API. */}
-              <Card variant="panel">
-                <CardHeader>
+            {/* Courier Card */}
+            <Card variant="panel">
+              <CardHeader>
                   <div>
                     <span
                       style={{
@@ -649,7 +649,7 @@ export const TrackView: React.FC<TrackViewProps> = ({ initialTrackingRef, isPubl
                     >
                       Assigned Driver
                     </span>
-                    <CardTitle style={{ color: 'var(--panel-text)', marginTop: '2px', fontSize: '18px' }}>
+                    <CardTitle style={{ marginTop: '2px', fontSize: '18px' }}>
                       Your courier
                     </CardTitle>
                   </div>
@@ -657,10 +657,10 @@ export const TrackView: React.FC<TrackViewProps> = ({ initialTrackingRef, isPubl
                 <CardContent>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div>
-                      <div style={{ fontSize: '20px', fontWeight: '600', color: 'var(--panel-text)' }}>
+                      <div style={{ fontSize: '20px', fontWeight: '600', color: 'var(--ink)' }}>
                         {courier?.name || 'Courier unavailable'}
                       </div>
-                      <div className="sd-courier-vehicle" style={{ color: 'var(--panel-muted)', fontSize: '13px', marginTop: '2px' }}>
+                      <div className="sd-courier-vehicle" style={{ color: 'var(--mute)', fontSize: '13px', marginTop: '2px' }}>
                         <span>{courier?.vehicle || 'Vehicle unavailable'}</span>
                         {courier && courier.zone && !courier.vehicle?.includes(courier.zone) ? (
                           <>

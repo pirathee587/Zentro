@@ -76,12 +76,13 @@ export const SupportPage: React.FC = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
 
+  const chatAreaRef = useRef<HTMLDivElement>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const conversationId = useRef<string>();
 
   useEffect(() => {
-    if (typeof chatBottomRef.current?.scrollIntoView === 'function') {
-      chatBottomRef.current.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length > 1 && chatAreaRef.current) {
+      chatAreaRef.current.scrollTop = chatAreaRef.current.scrollHeight;
     }
   }, [messages, isTyping]);
 
@@ -201,29 +202,30 @@ export const SupportPage: React.FC = () => {
       </div>
 
       <div className="sd-grid-12">
-        {/* Row 1, Left: Delivery Assistant Card (span 7, dark --panel card) */}
+        {/* Row 1, Left: Delivery Assistant Card (span 7) */}
         <Card span={7} variant="panel">
-        <CardHeader>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span
-              style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: 'var(--y)',
-              }}
-              aria-hidden="true"
-            />
-            <CardTitle style={{ color: 'var(--panel-text)' }}>Delivery assistant</CardTitle>
-          </div>
-          <span style={{ fontSize: '12px', color: 'var(--panel-muted)' }}>
-            AI Powered
-          </span>
-        </CardHeader>
+          <CardHeader>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  background: 'var(--y)',
+                }}
+                aria-hidden="true"
+              />
+              <CardTitle>Delivery assistant</CardTitle>
+            </div>
+            <span style={{ fontSize: '12px', color: 'var(--mute)' }}>
+              AI Powered
+            </span>
+          </CardHeader>
 
         <CardContent>
           {/* Scrollable chat area (role="log", aria-live="polite", ~290px high) */}
           <div
+            ref={chatAreaRef}
             className="sd-chat-area"
             role="log"
             aria-live="polite"
@@ -243,7 +245,7 @@ export const SupportPage: React.FC = () => {
                         padding: '2px 8px',
                         fontSize: '11px',
                         borderColor: 'var(--line)',
-                        color: 'var(--panel-text)',
+                        color: 'var(--ink)',
                       }}
                     >
                       Retry
@@ -262,205 +264,205 @@ export const SupportPage: React.FC = () => {
               );
             })}
 
-            {isTyping && (
-              <div className="sd-chat-msg is-typing" aria-label="Assistant is typing">
-                Assistant is typing...
-              </div>
-            )}
-            <div ref={chatBottomRef} />
-          </div>
-
-          {/* Two suggestion chips */}
-          <div
-            className="sd-chat-suggestion-chips"
-            role="group"
-            aria-label="Quick questions"
-          >
-            <BaseButton
-              type="button"
-              className="sd-chat-chip"
-              onClick={() => handleChipClick('Where is my parcel?')}
-            >
-              Where is my parcel?
-            </BaseButton>
-            <BaseButton
-              type="button"
-              className="sd-chat-chip"
-              onClick={() => handleChipClick('Price for 2 kg to Kandy')}
-            >
-              Price for 2 kg to Kandy
-            </BaseButton>
-          </div>
-
-          {/* Chat input bar */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleSendMessage();
-            }}
-            className="sd-chat-input-bar"
-          >
-            <BaseInput
-              type="text"
-              className="sd-chat-input"
-              placeholder="Ask about deliveries, prices, or tracking..."
-              aria-label="Message to delivery assistant"
-              value={inputQuestion}
-              onChange={(e) => setInputQuestion(e.target.value)}
-              disabled={isTyping}
-            />
-            <Button
-              type="submit"
-              variant="accent"
-              icon={<SendIcon size={16} />}
-              disabled={isTyping || !inputQuestion.trim()}
-              aria-label="Send"
-            >
-              Send
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* Row 1, Right: Common questions card (span 5) */}
-      <Card span={5}>
-        <CardHeader>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <HelpCircleIcon size={18} />
-            <CardTitle>Common questions</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="sd-faq-list">
-            {FAQ_ITEMS.map((item) => (
-              <details key={item.id} className="sd-faq-item">
-                <summary className="sd-faq-summary">
-                  <span>{item.question}</span>
-                </summary>
-                <div className="sd-faq-content">{item.answer}</div>
-              </details>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Row 2: "Contact us" card (full width, span 12) */}
-      <Card span={12}>
-        <CardHeader>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <MailIcon size={18} />
-            <CardTitle>Contact us</CardTitle>
-          </div>
-        </CardHeader>
-
-        <CardContent>
-          <form onSubmit={handleContactSubmit} noValidate>
-            <div className="sd-form-grid" style={{ marginBottom: '14px' }}>
-              {/* Topic Select */}
-              <div className="sd-field">
-                <label className="sd-label" htmlFor="contact-topic-select">
-                  Topic
-                </label>
-                <BaseSelect
-                  id="contact-topic-select"
-                  className="sd-input sd-select"
-                  value={topic}
-                  onChange={(e) =>
-                    setTopic(e.target.value as 'delivery' | 'billing' | 'account' | 'general')
-                  }
-                >
-                  <option value="delivery">Delivery issue or inquiry</option>
-                  <option value="billing">Billing & Payment receipt</option>
-                  <option value="account">Account & Business partnership</option>
-                  <option value="general">General feedback & Questions</option>
-                </BaseSelect>
-              </div>
-
-              {/* Optional Tracking Number */}
-              <Field
-                id="contact-tracking-ref"
-                label="Tracking number (optional)"
-                placeholder="e.g. ZT-TA405D79KK"
-                value={trackingNumber}
-                onChange={(e) => setTrackingNumber(e.target.value)}
-              />
-            </div>
-
-            {/* Message Area (min 10 chars) */}
-            <div className="sd-field" style={{ marginBottom: '16px' }}>
-              <label className="sd-label" htmlFor="contact-message-input">
-                Message <span style={{ color: 'var(--mute)', fontWeight: '400' }}>(min. 10 characters)</span>
-              </label>
-              <BaseTextarea
-                id="contact-message-input"
-                className={`sd-input ${contactError ? 'is-error' : ''}`}
-                rows={4}
-                placeholder="Describe your issue or question in detail..."
-                value={contactMessage}
-                onChange={(e) => {
-                  setContactMessage(e.target.value);
-                  if (contactError) setContactError('');
-                }}
-                aria-invalid={Boolean(contactError)}
-                aria-describedby={contactError ? 'contact-message-error' : undefined}
-                style={{ resize: 'vertical' }}
-              />
-              {contactError && (
-                <div
-                  id="contact-message-error"
-                  role="alert"
-                  className="sd-field-error"
-                  style={{ marginTop: '6px' }}
-                >
-                  {contactError}
+              {isTyping && (
+                <div className="sd-chat-msg is-typing" aria-label="Assistant is typing">
+                  Assistant is typing...
                 </div>
               )}
+              <div ref={chatBottomRef} />
             </div>
 
-            {/* Failure state with Retry */}
-            {submitError && (
-              <div
-                role="alert"
-                className="sd-field-error"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  marginBottom: '16px',
-                  padding: '10px 14px',
-                  borderRadius: '10px',
-                  background: 'var(--card)',
-                  border: '1px solid var(--err)',
-                  color: 'var(--err)',
-                }}
+            {/* Two suggestion chips */}
+            <div
+              className="sd-chat-suggestion-chips"
+              role="group"
+              aria-label="Quick questions"
+            >
+              <BaseButton
+                type="button"
+                className="sd-chat-chip"
+                onClick={() => handleChipClick('Where is my parcel?')}
               >
-                <CircleAlertIcon size={16} />
-                <span style={{ flex: 1 }}>{submitError}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="small"
-                  onClick={handleContactSubmit}
-                >
-                  Retry
-                </Button>
-              </div>
-            )}
+                Where is my parcel?
+              </BaseButton>
+              <BaseButton
+                type="button"
+                className="sd-chat-chip"
+                onClick={() => handleChipClick('Price for 2 kg to Kandy')}
+              >
+                Price for 2 kg to Kandy
+              </BaseButton>
+            </div>
 
-            {/* Submit Button */}
-            <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+            {/* Chat input bar */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSendMessage();
+              }}
+              className="sd-chat-input-bar"
+            >
+              <BaseInput
+                type="text"
+                className="sd-chat-input"
+                placeholder="Ask about deliveries, prices, or tracking..."
+                aria-label="Message to delivery assistant"
+                value={inputQuestion}
+                onChange={(e) => setInputQuestion(e.target.value)}
+                disabled={isTyping}
+              />
               <Button
                 type="submit"
                 variant="accent"
-                disabled={isSending}
                 icon={<SendIcon size={16} />}
+                disabled={isTyping || !inputQuestion.trim()}
+                aria-label="Send"
               >
-                {isSending ? 'Sending message...' : 'Send message'}
+                Send
               </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Row 1, Right: Common questions card (span 5) */}
+        <Card span={5}>
+          <CardHeader>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <HelpCircleIcon size={18} />
+              <CardTitle>Common questions</CardTitle>
             </div>
-          </form>
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent>
+            <div className="sd-faq-list">
+              {FAQ_ITEMS.map((item) => (
+                <details key={item.id} className="sd-faq-item">
+                  <summary className="sd-faq-summary">
+                    <span>{item.question}</span>
+                  </summary>
+                  <div className="sd-faq-content">{item.answer}</div>
+                </details>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Row 2: "Contact us" card (full width, span 12) */}
+        <Card span={12}>
+          <CardHeader>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <MailIcon size={18} />
+              <CardTitle>Contact us</CardTitle>
+            </div>
+          </CardHeader>
+
+          <CardContent>
+            <form onSubmit={handleContactSubmit} noValidate>
+              <div className="sd-form-grid" style={{ marginBottom: '14px' }}>
+                {/* Topic Select */}
+                <div className="sd-field">
+                  <label className="sd-label" htmlFor="contact-topic-select">
+                    Topic
+                  </label>
+                  <BaseSelect
+                    id="contact-topic-select"
+                    className="sd-input sd-select"
+                    value={topic}
+                    onChange={(e) =>
+                      setTopic(e.target.value as 'delivery' | 'billing' | 'account' | 'general')
+                    }
+                  >
+                    <option value="delivery">Delivery issue or inquiry</option>
+                    <option value="billing">Billing & Payment receipt</option>
+                    <option value="account">Account & Business partnership</option>
+                    <option value="general">General feedback & Questions</option>
+                  </BaseSelect>
+                </div>
+
+                {/* Optional Tracking Number */}
+                <Field
+                  id="contact-tracking-ref"
+                  label="Tracking number (optional)"
+                  placeholder="e.g. ZT-TA405D79KK"
+                  value={trackingNumber}
+                  onChange={(e) => setTrackingNumber(e.target.value)}
+                />
+              </div>
+
+              {/* Message Area (min 10 chars) */}
+              <div className="sd-field" style={{ marginBottom: '16px' }}>
+                <label className="sd-label" htmlFor="contact-message-input">
+                  Message <span style={{ color: 'var(--mute)', fontWeight: '400' }}>(min. 10 characters)</span>
+                </label>
+                <BaseTextarea
+                  id="contact-message-input"
+                  className={`sd-input ${contactError ? 'is-error' : ''}`}
+                  rows={4}
+                  placeholder="Describe your issue or question in detail..."
+                  value={contactMessage}
+                  onChange={(e) => {
+                    setContactMessage(e.target.value);
+                    if (contactError) setContactError('');
+                  }}
+                  aria-invalid={Boolean(contactError)}
+                  aria-describedby={contactError ? 'contact-message-error' : undefined}
+                  style={{ resize: 'vertical' }}
+                />
+                {contactError && (
+                  <div
+                    id="contact-message-error"
+                    role="alert"
+                    className="sd-field-error"
+                    style={{ marginTop: '6px' }}
+                  >
+                    {contactError}
+                  </div>
+                )}
+              </div>
+
+              {/* Failure state with Retry */}
+              {submitError && (
+                <div
+                  role="alert"
+                  className="sd-field-error"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginBottom: '16px',
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    background: 'var(--card)',
+                    border: '1px solid var(--err)',
+                    color: 'var(--err)',
+                  }}
+                >
+                  <CircleAlertIcon size={16} />
+                  <span style={{ flex: 1 }}>{submitError}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="small"
+                    onClick={handleContactSubmit}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
+
+              {/* Submit Button */}
+              <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                <Button
+                  type="submit"
+                  variant="accent"
+                  disabled={isSending}
+                  icon={<SendIcon size={16} />}
+                >
+                  {isSending ? 'Sending message...' : 'Send message'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
