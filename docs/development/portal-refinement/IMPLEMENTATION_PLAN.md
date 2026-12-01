@@ -14,3 +14,5 @@ Baseline: `8b58085426ed8195c9545c42bb2771bd94a387bd`. Follow the order below. Va
 | 07 | Demonstrate the complete synthetic courier lifecycle and supported exceptions, including tracking, notifications, earnings, payouts and logout. |
 
 Final gate: run frontend and Maven verification, verify local and production Compose schema, test fresh and upgrade schemas for new migrations and validate the isolated browser workflow. Fetch main, integrate safely if required, rerun affected checks and commit the verified changes locally.
+
+The gateway fixture runs from private executable JAR copies so service processes and Maven packaging have independent artifacts. Reuse passing module evidence during development and rerun the affected suites for code changes. Use the runtime dependency and read-only verification steps in DEPLOYMENT_GUIDE.md for production prerequisites.

@@ -4,9 +4,9 @@ Branch `feature/zentro-portal-refinement` started clean at `8b58085426ed8195c954
 
 | Change | State and continuation |
 | --- | --- |
-| 01 | Partial. Shared portal palette and focus styles inherit the landing tokens. Chrome checks passed for one populated view per portal in both themes. Cross-portal visual and contrast review of the remaining dialogs and notifications remains open. |
-| 02 | Partial. Chrome measurements show one fewer dashboard request and a 191 ms faster cold median on the enriched Courier detail fixture. Warm median was 6 ms slower. Equivalent real backend traces across roles and the fallback path remain open. |
-| 03 | Partial. Shared layout widths and Courier detail hierarchy were revised. The four shells and four populated views fit at 1440, 768 and 390 px. Broader populated-screen review remains open. |
+| 01 | Partial. Shared palette and focus styles cover the portal shells, Dispatcher user dialogs, Courier secondary controls and Merchant endpoint confirmation. Chrome checked eight populated views in both themes. A visual review of every existing portal surface remains open. |
+| 02 | Partial. Chrome measures one fewer request and a 191 ms faster cold median on enriched Courier detail. Courier Today now fetches authoritative parcel status in bounded batches while retaining the final ownership check and compatibility with older S2. Comparable full traces across roles remain open. |
+| 03 | Partial. Chrome checked eight populated pages at 1440, 768 and 390 px, including orders, history, notifications, profile, and active dialogs. The Merchant order detail grid now fits the narrow viewport. Broader workflow coverage remains open. |
 | 04 | Partial. S3 ledger and rates, role-scoped portal views, payout history and manual payment protections are implemented. Disposable Postgres and gateway checks verified rate retention, one earning and payment, and duplicate rejection. End-to-end Kafka inbox coverage and populated portal verification remain open. |
 | 05 | Partial. The isolated gateway passed the upload failure, private signed preview, rejection, corrected photo and authoritative delivery scenario. Actual Supabase Storage bucket policies and the specific reported production failure remain unverified. |
 | 06 | Complete in the isolated environment. Customer, Courier, Dispatcher and Merchant passed Keycloak logout, an anonymous OIDC probe, cross-tab cleanup, refresh, back and forward navigation, a protected-route check and explicit re-login. Customer re-login with a separate account displayed only that account's synthetic history. Real Google federation requires test credentials that were unavailable. |
@@ -47,7 +47,7 @@ Local checkpoints: `de34402` theme/layout and Courier request, `b1ace23` session
 - Finance authorization, concurrent payout, S5 delivery integration, and controlled HTTPS webhook transport passed their selected checks. Dispatcher webhook history can page through results and request the existing audited replay.
 - Production-bundle browser measurements are recorded in TEST_REPORT.md. The optimization removes one dashboard request on an already enriched assignment and lowers the cold median in this sample. End-to-end API timing and portal-to-portal comparison remain open.
 - The four-role browser logout harness uses isolated Keycloak and a loopback profile fixture. Its current run has not passed all roles. Keep integration findings distinct from the frontend logout unit tests.
-- The first gateway photo and finance scenario passed with real local service processes. The extended scenario verified tracking and payout together on a merchant-owned parcel in earlier runs. The latest run timed out during assignment and has no complete result for inbox plus signed merchant delivery on that parcel. Use the command in DEMO_GUIDE.md.
+- The first gateway photo and finance scenario passed with real local service processes. The earlier merchant run timed out after concurrent Maven packaging damaged the JAR view used by the running Dispatch process. The fixture now snapshots executable JARs. The final run includes signed endpoint verification and both attempt histories. Use the command in DEMO_GUIDE.md.
 
 ## Release readiness
 

@@ -2,7 +2,7 @@
 
 Release readiness is pending. The baseline CI runs Node 22 install, tests, lint, TypeScript and build, plus Java 21 Maven verify with Docker. Image security validates production Compose and tests and scans release images. Relevant pushes to main start the production release path, with GHCR publication and a VM pull deployment behind configured environment gates. Azure OIDC authentication is a separate manual smoke test. Frontend deployment through the manual production workflow has its own environment.
 
-Before approving a release, record the actual migrations and activation order, Kafka topic and consumer requirements, private storage requirements and runtime variable names. Validate fresh and representative upgrade schemas in isolation. Review currently inactive production workers before enabling them. Preserve existing image digests and prior frontend release identifiers for rollback. Any additive schema changes should be evaluated for compatibility with those prior images before rollout. Never place runtime credentials in browser builds or compose archives.
+Before approving a release, review currently inactive workers, validate representative schema upgrades in isolation, and record the prior image digests and frontend release identifiers. Keep runtime credentials in the server-side secret store.
 
 No production changes from this work have been executed.
 
@@ -21,3 +21,22 @@ Before enabling earnings notifications, provision the `notification.earnings` Ka
 ## Merchant endpoint verification
 
 Apply S5 V9 before rolling out the S5 code that reads endpoint verification. The migration adds fields to each merchant subscription and defaults historical endpoints to unverified. Rollback can leave the columns in place. Confirm the effective S5 webhook flag, broker configuration, outbox publishing and encryption key provisioning before enabling delivery. The verification action will only send when webhook delivery is enabled. Use a controlled HTTPS receiver to verify TLS, signing, retry handling and recorded history.
+
+## Runtime dependencies
+
+| Component | Required production configuration |
+| --- | --- |
+| Parcel/Pricing (S2) | `OUTBOX_PUBLISHER_ENABLED=true` to publish `parcel.created`, `parcel.status.updated` and `notification.parcel`. |
+| Dispatch/Courier (S3) | `OUTBOX_ENABLED=true` for assignment, proof and earnings notifications. Set the private `POD_STORAGE_URL`, `POD_STORAGE_BUCKET` and server-only `POD_STORAGE_SERVICE_KEY`. Provision `POD_CLIENT_ID` and `POD_CLIENT_SECRET` with the required service permissions. Production Compose supplies `POD_TOKEN_URI`. |
+| Tracking/Reporting (S4) | `KAFKA_CONSUMER_ENABLED=true` for tracking projections. Use the approved Tracking service credentials for S2 gRPC. Deploy S2 before S4 to use batched Courier status reads. Older S2 supports the individual-read fallback. |
+| Notification/Integration (S5) | `WEBHOOKS_ENABLED=true` for merchant delivery, `INBOX_CONSUMER_ENABLED=true` for in-app notices, and `NOTIFICATIONS_CONSUMER_ENABLED=true` where parcel email is approved. Keep `WEBHOOKS_ALLOW_INSECURE_LOCAL=false`. Maintain the existing `WEBHOOK_SECRET_KEY`; an unplanned key change can make stored endpoint credentials unreadable. |
+| Kafka | Production Compose uses `kafka:9092` and disables broker auto-creation. Its topic provisioner creates the parcel, notification and assignment topics including `notification.earnings`. Confirm the expected three partitions and current consumers before activation. |
+
+### Minimal read-only production verification
+
+1. Have the release operator report the deployed image digests and the effective Boolean flags above from the running containers. Report whether required values exist and whether their destinations match the approved inventory. Omit signing keys, service credentials, tokens, connection strings and the complete environment.
+2. On the approved broker, describe the required topics and the S4 tracking, S5 inbox and S5 webhook consumer groups. Record partition counts, group presence and lag. Review sanitized consumer errors around a known synthetic event. Keep consumer offsets and topic data intact.
+3. In the Supabase dashboard, confirm the configured bucket is private and inspect the effective Storage policies for unauthenticated users, ordinary authenticated users and the server-side identity. Confirm the application identity can upload and sign objects in that bucket using a separate isolated project. Inspect only metadata and policies in the production project.
+4. Verify the effective `POD_WORKER_ENABLED` value with the release operator. Keep its approved state until the operator reviews eligible legacy proof records and confirms the current worker excludes photo-review candidates. Never use the historically blocked delivery as a smoke test.
+
+The repository establishes configuration compatibility. Effective production settings, Storage policies and Google federation are pending verification by an authorized operator.
