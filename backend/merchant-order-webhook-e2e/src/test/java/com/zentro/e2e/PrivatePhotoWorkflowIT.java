@@ -49,6 +49,15 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
       var registration = call("POST", "/api/v1/merchant/webhooks", merchant, hookBody.toString());
       assertThat(registration.statusCode()).isEqualTo(201);
       String signingSecret = JSON.readTree(registration.body()).path("secret").asText();
+      var verification = call("POST", "/api/v1/merchant/webhooks/test", merchant, null);
+      assertThat(verification.statusCode()).isEqualTo(200);
+      assertThat(JSON.readTree(verification.body()).path("verificationStatus").asText()).isEqualTo("VERIFIED");
+      var testEvent = receiver.takeRequest(5, TimeUnit.SECONDS);
+      assertThat(testEvent).isNotNull();
+      String testBody = testEvent.getBody().readUtf8();
+      assertThat(JSON.readTree(testBody).path("eventType").asText()).isEqualTo("webhook.test");
+      assertThat(hmac(signingSecret, testEvent.getHeader("X-SwiftDrop-Timestamp"), testBody)
+          .equals(testEvent.getHeader("X-SwiftDrop-Signature"))).isTrue();
       verifyPhotoAndFinance(merchant, receiver, signingSecret);
     }
   }
@@ -175,6 +184,13 @@ class PrivatePhotoWorkflowIT extends BackendAcceptanceStack {
         assertThat(row.path("eventId").asText()).isEqualTo(event);
         assertThat(row.path("parcelId").asText()).isEqualTo(parcel);
         assertThat(row.path("attempts").asInt()).isEqualTo(1);
+      });
+      var dispatcher = call("GET", "/api/v1/admin/webhook-deliveries", dispatcherToken, null);
+      assertThat(dispatcher.statusCode()).isEqualTo(200);
+      assertThat(JSON.readTree(dispatcher.body()).path("webhooks")).anySatisfy(row -> {
+        assertThat(row.path("eventId").asText()).isEqualTo(event);
+        assertThat(row.path("parcelId").asText()).isEqualTo(parcel);
+        assertThat(row.path("responseStatus").asInt()).isEqualTo(200);
       });
     });
   }

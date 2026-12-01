@@ -9,14 +9,17 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.jar.JarFile;
 import java.util.stream.Stream;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -47,6 +50,8 @@ import org.testcontainers.lifecycle.Startables;
 @Testcontainers(disabledWithoutDocker = true)
 @Execution(ExecutionMode.SAME_THREAD)
 abstract class DisposableGatewayStack {
+  private static Path runtimeDirectory;
+  private static final Map<String, Path> runtimeJars = new HashMap<>();
   protected static final boolean PERF = Boolean.getBoolean("zentro.perf");
   protected static Process s3;
   protected static Process s4;
@@ -200,7 +205,16 @@ abstract class DisposableGatewayStack {
       jwksServer = null;
       jwksUri = null;
     }
-    KEYCLOAK.stop(); KAFKA.stop(); POSTGRES.stop();
+    try {
+      KEYCLOAK.stop(); KAFKA.stop(); POSTGRES.stop();
+    } finally {
+      for (Path jar : runtimeJars.values()) Files.deleteIfExists(jar);
+      runtimeJars.clear();
+      if (runtimeDirectory != null) {
+        Files.deleteIfExists(runtimeDirectory);
+        runtimeDirectory = null;
+      }
+    }
   }
 
   /** Test-fixture equivalent of a manual Keycloak admin action; production approval does not do this today. */
@@ -314,15 +328,36 @@ abstract class DisposableGatewayStack {
     }
   }
 
+  private static synchronized Path runtimeJar(String module) throws Exception {
+    if (runtimeJars.containsKey(module)) return runtimeJars.get(module);
+    Path source = MODULE.getParent().resolve(module + "/target/" + module + "-0.1.0-SNAPSHOT.jar");
+    if (!Files.isRegularFile(source)) throw new IllegalStateException("Expected packaged service jar: " + source);
+    if (runtimeDirectory == null) runtimeDirectory = Files.createTempDirectory("zentro-gateway-jars-");
+    Path snapshot = runtimeDirectory.resolve(source.getFileName());
+    try {
+      Files.copy(source, snapshot);
+      try (var archive = new JarFile(snapshot.toFile())) {
+        if (archive.getManifest() == null || archive.getManifest().getMainAttributes().getValue("Start-Class") == null) {
+          throw new IllegalStateException("Expected an executable Spring Boot archive for " + module);
+        }
+      }
+    } catch (Exception failure) {
+      Files.deleteIfExists(snapshot);
+      throw failure;
+    }
+    runtimeJars.put(module, snapshot);
+    return snapshot;
+  }
+
   protected static Process launch(String module, int port, Map<String, String> properties) throws Exception {
-    Path jar = MODULE.getParent().resolve(module + "/target/" + module + "-0.1.0-SNAPSHOT.jar");
-    if (!java.nio.file.Files.isRegularFile(jar)) throw new IllegalStateException("Expected packaged service jar: " + jar);
+    assertFixtureDestinations(properties);
+    // Spring Boot reads nested libraries lazily. A concurrent Maven package can rewrite target JARs.
+    Path jar = runtimeJar(module);
     ProcessBuilder builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
         "-XX:ActiveProcessorCount=2", "-Xms96m", "-Xmx256m", "-Xlog:gc:file=" + MODULE.resolve("target/gc-" + module + ".log"), "-jar", jar.toString());
     // Do not inherit Spring options, credentials, proxies or service destinations from the host.
     builder.environment().keySet().removeIf(key -> !java.util.Set.of(
         "SYSTEMROOT", "WINDIR", "TMP", "TEMP", "PATH", "HOME", "USERPROFILE", "LANG").contains(key.toUpperCase(java.util.Locale.ROOT)));
-    assertFixtureDestinations(properties);
     builder.environment().putAll(properties);
     builder.environment().put("SPRING_CONFIG_IMPORT", "");
     builder.environment().put("KEYCLOAK_ADMIN_URL", keycloak());

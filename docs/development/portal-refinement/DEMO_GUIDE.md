@@ -14,7 +14,13 @@ Capture timestamps, sanitized IDs and observed outcomes. Use a new parcel for re
 
 ## Reproduce the gateway photo and earnings scenario
 
-From `backend`, run the targeted reactor command below with Docker Desktop's Linux engine available. On Windows, set the Python property to the available `python` executable.
+From `backend`, run the targeted fixture with Docker Desktop's Linux engine available. If the six application JARs have already been packaged from this checkout, reuse them. On Windows, quote dotted Maven properties as shown.
+
+```powershell
+mvn.cmd -B -ntp -f merchant-order-webhook-e2e/pom.xml -DrunE2E '-Dzentro.e2e.privatePhoto=true' '-Dzentro.e2e.python=python' '-Dit.test=PrivatePhotoWorkflowIT' '-Dfailsafe.failIfNoSpecifiedTests=false' verify
+```
+
+If the application JARs are missing or outdated, build the reactor with the fixture:
 
 ```sh
 mvn -B -ntp -pl merchant-order-webhook-e2e -am -DrunE2E \
@@ -23,4 +29,4 @@ mvn -B -ntp -pl merchant-order-webhook-e2e -am -DrunE2E \
   -Dtest=ProofPostgresIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false verify
 ```
 
-The runner creates ephemeral PostgreSQL, Kafka and Keycloak instances and routes all service traffic to the local fixture. Its Storage server implements the upload and signed-preview HTTP contract. It injects one upload failure and one lost acknowledgement. The test verifies that the dispatcher can reject and approve a corrected revision, S2 confirms delivery, the first configured LKR rate is preserved, and a confirmed payout cannot be recorded twice. The extended scenario checks tracking, inbox, webhook signature and Merchant attempt history for the same parcel. Verify actual bucket policies with a separately isolated Supabase Storage deployment. The runner exercises HTTP APIs.
+The runner creates ephemeral PostgreSQL, Kafka and Keycloak instances, snapshots the packaged services into private JARs and checks connection targets before each application process starts. Its Storage server implements the upload and signed-preview HTTP contract and injects an upload failure and a lost acknowledgement. The runner exercises HTTP APIs and checks tracking, inbox, the merchant webhook signature and attempt history on the same parcel. Use a separately isolated Supabase Storage deployment for actual bucket-policy verification.
