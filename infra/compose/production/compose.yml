@@ -41,7 +41,7 @@ x-probe: &probe
 services:
   api-gateway:
     <<: *runtime
-    image: ${GATEWAY_IMAGE:?set GATEWAY_IMAGE}
+    image: ghcr.io/pirathee587/zentro/api-gateway:${IMAGE_TAG:?set IMAGE_TAG}
     mem_limit: 768m
     networks: [edge, services]
     environment:
@@ -64,8 +64,8 @@ services:
       test: [CMD, bash, -ec, 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /actuator/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3; grep -q ''"status":"UP"'' <&3']
   identity-partner-service:
     <<: *app
-    image: ${S1_IMAGE:?set S1_IMAGE}
-    env_file: ./secrets/s1.env
+    image: ghcr.io/pirathee587/zentro/identity-partner-service:${IMAGE_TAG:?set IMAGE_TAG}
+    env_file: ${PRODUCTION_CONFIG_DIR:-/opt/zentro/infra/compose/production}/secrets/s1.env
     environment:
       <<: *app-env
       KEYCLOAK_ADMIN_URL: http://keycloak:8080/auth
@@ -75,8 +75,8 @@ services:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8081/actuator/health]
   parcel-pricing-service:
     <<: *app
-    image: ${S2_IMAGE:?set S2_IMAGE}
-    env_file: ./secrets/s2.env
+    image: ghcr.io/pirathee587/zentro/parcel-pricing-service:${IMAGE_TAG:?set IMAGE_TAG}
+    env_file: ${PRODUCTION_CONFIG_DIR:-/opt/zentro/infra/compose/production}/secrets/s2.env
     environment:
       <<: *app-env
       DISPATCH_SERVICE_BASE_URL: http://dispatch-courier-service:8083
@@ -86,8 +86,8 @@ services:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8082/actuator/health]
   dispatch-courier-service:
     <<: *app
-    image: ${S3_IMAGE:?set S3_IMAGE}
-    env_file: ./secrets/s3.env
+    image: ghcr.io/pirathee587/zentro/dispatch-courier-service:${IMAGE_TAG:?set IMAGE_TAG}
+    env_file: ${PRODUCTION_CONFIG_DIR:-/opt/zentro/infra/compose/production}/secrets/s3.env
     environment:
       <<: *app-env
       POD_TOKEN_URI: http://keycloak:8080/auth/realms/zentro/protocol/openid-connect/token
@@ -100,8 +100,8 @@ services:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8083/actuator/health]
   tracking-reporting-service:
     <<: *app
-    image: ${S4_IMAGE:?set S4_IMAGE}
-    env_file: ./secrets/s4.env
+    image: ghcr.io/pirathee587/zentro/tracking-reporting-service:${IMAGE_TAG:?set IMAGE_TAG}
+    env_file: ${PRODUCTION_CONFIG_DIR:-/opt/zentro/infra/compose/production}/secrets/s4.env
     environment:
       <<: *app-env
       PARCEL_GRPC_HOST: parcel-pricing-service
@@ -113,8 +113,8 @@ services:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8084/actuator/health]
   notification-integration-service:
     <<: *app
-    image: ${S5_IMAGE:?set S5_IMAGE}
-    env_file: ./secrets/s5.env
+    image: ghcr.io/pirathee587/zentro/notification-integration-service:${IMAGE_TAG:?set IMAGE_TAG}
+    env_file: ${PRODUCTION_CONFIG_DIR:-/opt/zentro/infra/compose/production}/secrets/s5.env
     environment:
       <<: *app-env
       NOTIFICATIONS_CONSUMER_ENABLED: "true"
@@ -173,9 +173,9 @@ services:
 
   keycloak:
     <<: *runtime
-    image: ${KEYCLOAK_IMAGE:?set the approved live-compatible Keycloak image}
+    image: ghcr.io/pirathee587/zentro/keycloak:${IMAGE_TAG:?set IMAGE_TAG}
     mem_limit: 1536m
-    env_file: ./secrets/keycloak.env
+    env_file: ${PRODUCTION_CONFIG_DIR:-/opt/zentro/infra/compose/production}/secrets/keycloak.env
     command:
       - start
       - --spi-connections-jpa--quarkus--migration-strategy=validate
@@ -208,7 +208,7 @@ services:
 
   caddy:
     <<: *runtime
-    image: ${CADDY_IMAGE:?set CADDY_IMAGE}
+    image: ghcr.io/pirathee587/zentro/caddy:${IMAGE_TAG:?set IMAGE_TAG}
     mem_limit: 256m
     networks: [edge, outbound]
     ports: ["80:80", "443:443"]

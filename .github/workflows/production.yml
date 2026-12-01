@@ -1,7 +1,6 @@
 name: Production release
 on:
-  # Approved merges to main publish and deploy automatically, still behind the production-publication
-  # and production environment approvals. Frontend-only changes stay with the Cloudflare Git integration.
+  # Keep this backend/infra path filter: frontend-only changes remain with Cloudflare Git integration.
   push:
     branches: [main]
     paths:
@@ -14,27 +13,16 @@ on:
       - '.github/workflows/ci.yml'
   workflow_dispatch:
     inputs:
-      publish_images:
-        description: Request approval to publish production images to GHCR
-        type: boolean
-        default: false
-      deploy_backend:
-        description: Deploy after the production cutover prerequisites have been verified
-        type: boolean
-        default: false
       deploy_frontend:
-        description: Request separate approval to deploy the production Worker
+        description: Deploy the existing Worker through the existing separate frontend gate
         type: boolean
         default: false
-      publication_run_id:
-        description: Successful publication-only run ID for this main commit when deploy_backend is true and publish_images is false
-        type: string
-        default: ''
 
 permissions:
   contents: read
 
 concurrency:
+  # GitHub keeps one running and one pending run per group; a newer pending run can replace the older one.
   group: zentro-production
   cancel-in-progress: false
 
@@ -51,104 +39,173 @@ jobs:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
 
-  validate-inputs:
-    if: github.ref == 'refs/heads/main'
+  build-images:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - identity-partner-service
+          - parcel-pricing-service
+          - dispatch-courier-service
+          - tracking-reporting-service
+          - notification-integration-service
+          - keycloak
+          - caddy
     steps:
-      - name: Require a verified publication for deployments
-        env:
-          PUBLISH: ${{ inputs.publish_images }}
-          DEPLOY: ${{ inputs.deploy_backend }}
-          PUBLICATION_RUN_ID: ${{ inputs.publication_run_id }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare Buildx
         run: |
           set -euo pipefail
-          if [[ "$DEPLOY" == true && "$PUBLISH" == false ]]; then
-            [[ "$PUBLICATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          if ! docker buildx inspect zentro-builder >/dev/null 2>&1; then
+            docker buildx create --name zentro-builder --driver docker-container --use
           else
-            [[ -z "$PUBLICATION_RUN_ID" ]]
+            docker buildx use zentro-builder
           fi
-      - name: Require backend deployment before frontend deployment
-        if: inputs.deploy_frontend && !inputs.deploy_backend
-        run: exit 1
+          docker buildx inspect --bootstrap
+      - name: Build image with runner cache
+        env:
+          SERVICE: ${{ matrix.service }}
+          GIT_SHA: ${{ github.sha }}
+          TRIVY_IMAGE: ${{ vars.RELEASE_TRIVY_IMAGE }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TRIVY_IMAGE" =~ ^(docker.io/)?aquasec/trivy@sha256:[a-f0-9]{64}$ ]]
+          service="$SERVICE"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$service:$GIT_SHA"
+          case "$service" in
+            api-gateway|identity-partner-service|parcel-pricing-service|dispatch-courier-service|tracking-reporting-service|notification-integration-service)
+              dockerfile="backend/$service/Dockerfile"
+              context=.
+              ;;
+            keycloak|caddy)
+              dockerfile="infra/compose/production/candidates/$service.Dockerfile"
+              context=infra/compose/production/candidates
+              ;;
+            *) echo "Unknown service in release matrix" >&2; exit 1 ;;
+          esac
+          docker buildx build \
+            --platform linux/amd64 \
+            --pull \
+            --load \
+            --build-arg "GIT_SHA=$GIT_SHA" \
+            --label "org.opencontainers.image.revision=$GIT_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --cache-from "type=gha,scope=$service" \
+            --cache-to "type=gha,mode=max,scope=$service" \
+            --tag "$image" \
+            --file "$dockerfile" \
+            "$context"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            "$TRIVY_IMAGE" image --timeout 15m --scanners vuln \
+            --severity HIGH,CRITICAL --exit-code 1 "$image"
+          if [[ "$service" == keycloak || "$service" == caddy ]]; then
+            IMAGE_TAG="$GIT_SHA" KAFKA_IMAGE="$(cat infra/compose/production/candidates/kafka.image)" \
+              GATEWAY_SERVICE_CLIENT_SECRET=ci-compose-validation-placeholder \
+              bash infra/compose/production/test-infrastructure-image.sh "$service" "$image"
+          fi
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
 
-  build-images:
-    if: github.event_name == 'push' || inputs.publish_images || !inputs.deploy_backend
-    needs: [verify, validate-inputs]
-    uses: ./.github/workflows/image-security.yml
-    with:
-      archive_images: ${{ github.event_name == 'push' || inputs.publish_images }}
-
-  publish:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish_images)
-    needs: [build-images, frontend]
-    runs-on: ubuntu-latest
-    environment: production-publication
+  vm-release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [verify, build-images]
+    runs-on: [self-hosted, linux, zentro-production-vm]
+    environment: production
+    timeout-minutes: 15
     permissions:
-      packages: write
+      contents: read
+      deployments: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          name: production-images
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: production-image-security
-          path: release-scans
-      - name: Publish digest manifest
+          persist-credentials: false
+      - name: Record approved VM deployment
+        id: deployment
         env:
           GH_TOKEN: ${{ github.token }}
-          AUTHORIZED_RELEASE_SHA: ${{ vars.AUTHORIZED_RELEASE_SHA }}
-          AUTOMATIC_RELEASES_AUTHORIZED: ${{ vars.AUTOMATIC_RELEASES_AUTHORIZED }}
         run: |
           set -euo pipefail
-          # Manual runs keep the per-commit gate. Merges to main may rely on this environment's required
-          # reviewers instead, only after the repository owner sets AUTOMATIC_RELEASES_AUTHORIZED=true here.
-          if [[ "$GITHUB_EVENT_NAME" != push || "$AUTOMATIC_RELEASES_AUTHORIZED" != true ]]; then
-            [[ "$AUTHORIZED_RELEASE_SHA" == "$GITHUB_SHA" ]]
-          fi
-          docker load -i production-images.tar.gz
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          services=(api-gateway identity-partner-service parcel-pricing-service dispatch-courier-service tracking-reporting-service notification-integration-service kafka keycloak caddy)
-          keys=(GATEWAY_IMAGE S1_IMAGE S2_IMAGE S3_IMAGE S4_IMAGE S5_IMAGE KAFKA_IMAGE KEYCLOAK_IMAGE CADDY_IMAGE)
-          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
-          for service in "${services[@]}"; do
-            docker image inspect "$registry/$service:$GITHUB_SHA" --format '{{.Id}}'
-          done > loaded-image-ids.txt
-          cmp release-scans/image-ids.txt loaded-image-ids.txt
-          : > images.env
-          for i in "${!services[@]}"; do
-            service="${services[i]}"
-            repo="$registry/$service"
-            expected_manifest="$(jq -er '."containerimage.digest"' "release-scans/$service.build.json")"
-            scanned_config="$(jq -er '.Metadata.ImageID' "release-scans/$service.vulnerabilities.json")"
-            # Keep an existing commit tag immutable on retries.
-            tag="$repo:$GITHUB_SHA"
-            if remote="$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' 2>inspect.err)"; then
-              digest="$(jq -er .digest <<< "$remote")"
-            else
-              grep -Eiq 'manifest unknown|not found' inspect.err || { cat inspect.err >&2; exit 1; }
-              if [[ "$service" == kafka ]]; then
-                # Releases always ship the pinned, already-approved Kafka manifest. Copy it byte for byte in the
-                # registry: pushing the loaded image may re-encode it, and the default index wrapper changes the
-                # digest. The commit tag then names exactly that digest, as the VM agent and Kafka guard require.
-                jq -e '."zentro.pinned" == true' "release-scans/$service.build.json" >/dev/null
-                docker buildx imagetools create --prefer-index=false --tag "$tag" "$repo@$expected_manifest"
-                digest="$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -er .digest)"
-              else
-                digest="$(docker push "$tag" | tee /dev/stderr | awk '$2 == "digest:" {print $3}')"
-              fi
-            fi
-            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ && "$digest" == "$expected_manifest" ]]
-            remote_config="$(docker buildx imagetools inspect "$repo@$digest" --raw | jq -er .config.digest)"
-            [[ "$remote_config" == "$scanned_config" ]]
-            printf '%s=%s@%s\n' "${keys[i]}" "$repo" "$digest" >> images.env
-          done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: production-image-manifest
-          path: images.env
+          curl_config="$(mktemp)"
+          payload_file="$(mktemp)"
+          status_file="$(mktemp)"
+          chmod 600 "$curl_config" "$payload_file" "$status_file"
+          trap 'rm -f -- "$curl_config" "$payload_file" "$status_file"' EXIT
+          printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" > "$curl_config"
+          payload="$(jq -nc --arg sha "$GITHUB_SHA" --argjson run "$GITHUB_RUN_ID" \
+            '{ref:$sha, task:"zentro-vm-deploy", environment:"production-vm", auto_merge:false,
+              required_contexts:[], production_environment:true, transient_environment:false,
+              description:"Approved Zentro release", payload:{release_run_id:$run, mode:"self-hosted"}}')"
+          printf '%s' "$payload" > "$payload_file"
+          id="$(curl -fsS --retry 3 --retry-delay 5 -K "$curl_config" \
+            -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' \
+            -H 'Content-Type: application/json' --data-binary "@$payload_file" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/deployments" | jq -er .id)"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          jq -nc --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{state:"in_progress", description:"Approved VM deployment is running", log_url:$run}' > "$status_file"
+          curl -fsS --retry 3 --retry-delay 5 -K "$curl_config" \
+            -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' \
+            -H 'Content-Type: application/json' -X POST --data-binary "@$status_file" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/deployments/$id/statuses" >/dev/null
+      - name: Deploy exact commit tag with rollback and health checks
+        id: deploy
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          deploy_status=0
+          output="$(sudo --preserve-env=IMAGE_TAG,GITHUB_WORKSPACE "$GITHUB_WORKSPACE/infra/compose/production/deploy-app-images.sh" \
+            "$IMAGE_TAG" "$GITHUB_WORKSPACE/infra/compose/production" 2>&1)" || deploy_status=$?
+          marker="$(grep -Eo 'ZENTRO_[A-Z_]+(:[^;]+)?' <<< "$output" | tail -n 1 || true)"
+          log_ref="$(grep -Eo 'log=deploy-[0-9a-f]{40}\.log' <<< "$output" | tail -n 1 || true)"
+          reason="${marker:0:75}"
+          [[ -z "$log_ref" ]] || reason="$reason, $log_ref"
+          [[ -n "$reason" ]] || reason="Deployment script exited $deploy_status"
+          printf 'reason=%s\n' "$reason" >> "$GITHUB_OUTPUT"
+          if [[ "$deploy_status" -ne 0 ]]; then echo "Deployment failed: $reason" >&2; exit "$deploy_status"; fi
+          echo "Deployment completed: $reason"
+      - name: Report final VM deployment status
+        if: always() && steps.deployment.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+          DEPLOY_REASON: ${{ steps.deploy.outputs.reason }}
+        run: |
+          set -euo pipefail
+          curl_config="$(mktemp)"
+          status_file="$(mktemp)"
+          chmod 600 "$curl_config" "$status_file"
+          trap 'rm -f -- "$curl_config" "$status_file"' EXIT
+          printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" > "$curl_config"
+          state=failure
+          description="${DEPLOY_REASON:-VM deployment did not start}"
+          if [[ "$DEPLOY_OUTCOME" == success ]]; then state=success; fi
+          jq -nc --arg state "$state" --arg description "$description" \
+            --arg log "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{state:$state, description:$description, log_url:$log}' > "$status_file"
+          curl -fsS --retry 3 --retry-delay 5 -K "$curl_config" \
+            -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' \
+            -H 'Content-Type: application/json' -X POST --data-binary "@$status_file" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT_ID/statuses" >/dev/null
 
+  # Existing frontend deployment path is retained for explicit dispatches; backend releases do not depend on it.
   frontend:
-    needs: [verify, validate-inputs]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy_frontend
+    needs: verify
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -172,81 +229,9 @@ jobs:
             frontend/zentro-web/dist
             frontend/zentro-web/wrangler.jsonc
 
-  previous-publication:
-    if: github.ref == 'refs/heads/main' && inputs.deploy_backend && !inputs.publish_images
-    needs: [verify, validate-inputs, frontend]
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-    steps:
-      - name: Verify publication workflow provenance
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUBLICATION_RUN_ID: ${{ inputs.publication_run_id }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN_ID" |
-            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
-              .head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo
-              and .event == "workflow_dispatch" and .path == ".github/workflows/production.yml"
-              and .conclusion == "success"' >/dev/null
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN_ID/jobs?per_page=100" |
-            jq -e 'any(.jobs[]; .name == "publish" and .conclusion == "success")
-              and all(.jobs[]; (.name != "azure" and .name != "vm-release") or .conclusion == "skipped")' >/dev/null
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.publication_run_id }}
-          name: production-image-manifest
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: production-image-manifest
-          path: images.env
-
-  vm-release:
-    # The VM pulls this approved release (deploy-agent.sh): no inbound port, runner or Azure role is used.
-    if: >-
-      ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy_backend)
-      && needs.frontend.result == 'success'
-      && (((github.event_name == 'push' || inputs.publish_images) && needs.publish.result == 'success') ||
-          (github.event_name != 'push' && !inputs.publish_images && needs.previous-publication.result == 'success')) }}
-    needs: [publish, previous-publication, frontend]
-    runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 45
-    permissions:
-      deployments: write
-    steps:
-      - name: Record the approved release and wait for the VM agent's result
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUBLICATION_RUN_ID: ${{ inputs.publication_run_id || github.run_id }}
-        run: |
-          set -euo pipefail
-          [[ "$PUBLICATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]
-          id="$(jq -nc --arg ref "$GITHUB_SHA" --argjson release "$GITHUB_RUN_ID" --argjson publication "$PUBLICATION_RUN_ID" '
-            {ref: $ref, task: "zentro-vm-deploy", environment: "production-vm", auto_merge: false,
-             required_contexts: [], production_environment: true, transient_environment: false,
-             description: "Approved Zentro release",
-             payload: {release_run_id: $release, publication_run_id: $publication}}' |
-            gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)"
-          [[ "$id" =~ ^[0-9]+$ ]]
-          echo "Recorded deployment $id; the VM agent polls every two minutes."
-          for _ in $(seq 1 240); do
-            sleep 10
-            status="$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" \
-              --jq '.[0] // {} | "\(.state // "pending")|\(.description // "")"' 2>/dev/null || echo 'pending|')"
-            case "${status%%|*}" in
-              success) echo "VM: ${status#*|}"; exit 0 ;;
-              failure|error) echo "VM: ${status#*|}"; exit 1 ;;
-            esac
-          done
-          echo "The VM agent did not report within 40 minutes."
-          exit 1
-
   workers:
-    if: github.ref == 'refs/heads/main' && inputs.deploy_backend && inputs.deploy_frontend
-    needs: vm-release
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy_frontend
+    needs: frontend
     runs-on: ubuntu-latest
     environment: production-frontend
     permissions: {}

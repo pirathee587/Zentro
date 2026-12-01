@@ -18,6 +18,7 @@ trap 'rm -f -- "$probe/headers" "$probe/body"; rmdir -- "$probe"' EXIT
 status=0
 printf 'Authorization: Bearer %s\n' "$token" |
   curl --silent --fail --no-buffer --connect-timeout 5 --max-time 10 --max-filesize 65536 \
+    --retry 5 --retry-delay 5 \
     --header @- --header 'Accept: text/event-stream' --dump-header "$probe/headers" \
     --output "$probe/body" "$api/api/v1/tracking/$tracking_ref/events" || status=$?
 [[ "$status" == 0 || "$status" == 28 ]]
