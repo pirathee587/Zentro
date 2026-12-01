@@ -28,6 +28,8 @@ export function Dropdown({ kind, label, panelClassName, renderTrigger, children 
   children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const [open, setOpen] = useState(false);
+  /** Which menu item receives focus when a menu opens: the first (click, Enter, Space, ArrowDown) or the last (ArrowUp). */
+  const [focusOnOpen, setFocusOnOpen] = useState<'first' | 'last'>('first');
   const id = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -39,6 +41,12 @@ export function Dropdown({ kind, label, panelClassName, renderTrigger, children 
   const focusItem = (index: number) => { const list = items(); list[(index + list.length) % list.length]?.focus(); };
 
   useEffect(() => { setOpen(false); }, [pathname, search]);
+  // WAI-ARIA menu button: opening a menu by any means moves focus into it.
+  useEffect(() => {
+    if (open && kind === 'menu') focusItem(focusOnOpen === 'last' ? -1 : 0);
+    // focusItem reads the panel ref only; it is stable for this purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, kind, focusOnOpen]);
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => { if (!wrap.current?.contains(event.target as Node)) setOpen(false); };
@@ -66,11 +74,15 @@ export function Dropdown({ kind, label, panelClassName, renderTrigger, children 
     'aria-haspopup': kind,
     'aria-expanded': open,
     'aria-controls': id,
-    onClick: () => setOpen((value) => !value),
+    // Enter and Space activate the button natively (click), which opens the menu on its first item.
+    onClick: () => { setFocusOnOpen('first'); setOpen((value) => !value); },
     onKeyDown: (event) => {
       if (event.key === 'Escape' && open) { event.preventDefault(); setOpen(false); }
-      if (kind === 'menu' && (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ')) {
-        event.preventDefault(); setOpen(true); requestAnimationFrame(() => focusItem(0));
+      if (kind === 'menu' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        const target = event.key === 'ArrowUp' ? 'last' : 'first';
+        if (open) focusItem(target === 'last' ? -1 : 0);
+        else { setFocusOnOpen(target); setOpen(true); }
       }
     },
   };

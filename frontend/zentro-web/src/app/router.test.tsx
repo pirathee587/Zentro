@@ -1,16 +1,17 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/shared/testing/mocks/server';
 
-const { getUser, signinSilent } = vi.hoisted(() => ({
+const { getUser, signinSilent, signoutRedirect } = vi.hoisted(() => ({
   getUser: vi.fn().mockResolvedValue(null),
   signinSilent: vi.fn().mockRejectedValue(new Error('login_required')),
+  signoutRedirect: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/shared/auth/oidcConfig', () => ({
   clearLegacyStoredTokens: vi.fn(),
-  oidcManager: { getUser, signinSilent, events: { addUserLoaded: vi.fn(), removeUserLoaded: vi.fn(), addUserUnloaded: vi.fn(), removeUserUnloaded: vi.fn() } },
+  oidcManager: { getUser, signinSilent, signoutRedirect, events: { addUserLoaded: vi.fn(), removeUserLoaded: vi.fn(), addUserUnloaded: vi.fn(), removeUserUnloaded: vi.fn() } },
 }));
 
 import { Providers } from './providers';
@@ -49,7 +50,16 @@ describe('portal routing', () => {
     render(<Providers><MemoryRouter initialEntries={['/customer']}><AppRouter /></MemoryRouter></Providers>);
     expect(await screen.findByRole('heading', { name: /Welcome back/i }, { timeout: 15000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /User profile options/i }));
-    expect(screen.getByRole('button', { name: /Sign out/i })).toBeInTheDocument();
+    // The customer account menu is an ARIA menu: Sign out is a menuitem, and it still logs the user out.
+    const signOut = screen.getByRole('menuitem', { name: /sign out/i });
+    try {
+      fireEvent.click(signOut);
+      await waitFor(() => expect(signoutRedirect).toHaveBeenCalled());
+    } finally {
+      // Signing out marks this browser session as signed out; undo that so later tests can restore sessions.
+      window.sessionStorage.clear();
+      window.localStorage.clear();
+    }
   }, 40000);
 
   it('renders the courier portal for an authenticated courier', async () => {

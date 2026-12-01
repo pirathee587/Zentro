@@ -75,13 +75,26 @@ describe('keyboard and semantic accessibility', () => {
     await tabTo(user, toggle); await user.keyboard('{Enter}');
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     expect(toggle).toHaveAccessibleName('Switch to light mode');
+    // Customer account menu (WAI-ARIA menu button): opening moves focus to the first item, arrows move
+    // between items, Escape closes it and returns focus to the avatar button.
     const profile = screen.getByRole('button', { name: 'User profile options' });
+    expect(profile).toHaveAttribute('aria-haspopup', 'menu');
     await tabTo(user, profile); await user.keyboard(' ');
     expect(profile).toHaveAttribute('aria-expanded', 'true');
-    await user.tab(); expect(screen.getByRole('button', { name: 'Sign out' })).toHaveFocus();
+    const menu = screen.getByRole('menu', { name: 'Account' });
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items[0]).toHaveAccessibleName('My profile');
+    expect(items[0]).toHaveFocus();
+    await user.keyboard('{ArrowDown}'); expect(items[1]).toHaveFocus();
+    await user.keyboard('{ArrowUp}'); expect(items[0]).toHaveFocus();
+    await user.keyboard('{ArrowUp}'); expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toHaveFocus();
     await user.keyboard('{Escape}'); expect(profile).toHaveFocus();
     expect(profile).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).not.toBeInTheDocument();
+    // Opening with Enter also starts on the first item.
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('menuitem', { name: 'My profile' })).toHaveFocus();
+    await user.keyboard('{Escape}'); expect(profile).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
   });
   it('completes booking details, review and confirmation with Tab/Enter and focuses each step', async () => {
