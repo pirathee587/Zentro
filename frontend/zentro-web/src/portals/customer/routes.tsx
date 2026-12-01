@@ -8,6 +8,7 @@ import {
   HistoryPage,
   ReceiptsPage,
   SupportPage,
+  ReportIssuePage,
   NotificationsPage,
   ProfilePage,
 } from './pages';
@@ -25,6 +26,7 @@ export const portalRoutes: RouteObject[] = [
       { path: 'history', element: <HistoryPage /> },
       { path: 'receipts', element: <ReceiptsPage /> },
       { path: 'support', element: <SupportPage /> },
+      { path: 'support/report', element: <ReportIssuePage /> },
       // Backward compatibility routes
       { path: 'create-delivery', element: <Navigate to="/customer/send" replace /> },
       { path: 'parcels', element: <Navigate to="/customer/history" replace /> },

@@ -908,7 +908,7 @@ let notifs=[
  {id:4,ic:'checkc',k:'',t:'Booking confirmed',d:'ZT-HEQ0XFH79H · receipt ready',time:'29 Nov',unread:false,go:'#receipts'},
  {id:5,ic:'truck',k:'',t:'Parcel in transit',d:'ZT-TSS9BHJ6AX left Colombo hub',time:'29 Nov',unread:false,go:'#track?ref=ZT-TSS9BHJ6AX'}
 ];
-let reports=[{no:'ZT-SUP-1042',sub:'Courier didn\'t arrive for pickup',ref:'ZT-CDVTPGEH1K',status:'Dispatcher replied',cls:'b-info',when:'28 Nov'},
+let reports=[{no:'ZT-SUP-1042',sub:'Courier didn\'t arrive for pickup',ref:'ZT-CDVTPGEH1K',status:'In progress',cls:'b-info',when:'28 Nov'},
              {no:'ZT-SUP-0987',sub:'Receipt shows wrong weight',ref:'ZT-K7MA20QP4L',status:'Resolved',cls:'b-ok',when:'26 Nov'}];
 
 /* ---------- Helpers ---------- */
@@ -1092,7 +1092,7 @@ $('#repForm').onsubmit=e=>{e.preventDefault();
   if(msg.value.trim().length<10){msg.classList.add('bad');$('#rMsgErr').classList.add('show');ok=false}
   if(!ok)return;
   const no='ZT-SUP-'+(1043+reports.length);const cat=document.querySelector('[name=cat]:checked').value;const pri=segVal($('#rPri'));
-  reports.unshift({no,sub:sub.value.trim(),ref:$('#rRef').value,status:'Sent to dispatcher',cls:'b-warn',when:'Just now'});
+  reports.unshift({no,sub:sub.value.trim(),ref:$('#rRef').value,status:'Open',cls:'b-warn',when:'Just now'});
   notifs.unshift({id:Date.now(),ic:'headset',k:'hot',t:`Report ${no} received`,d:'The dispatcher on duty will review it shortly',time:'Now',unread:true,go:'#report',sup:true});
   $('#repDone').style.display='block';
   $('#repDone').innerHTML=`<div class="card-b"><div class="person"><span class="p-av" style="background:var(--ok-bg);color:var(--ok);border-color:transparent">${ic('check')}</span><div><div class="p-n">Report sent to dispatcher</div><div class="p-m">Ticket <span class="mono" style="color:var(--ink)">${no}</span> · ${cat} · ${pri} priority</div></div></div>

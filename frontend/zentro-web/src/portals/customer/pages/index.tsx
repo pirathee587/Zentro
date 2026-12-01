@@ -4,6 +4,7 @@ import { SendParcelPage } from './SendParcelPage';
 import { HistoryPage } from './HistoryPage';
 import { ReceiptsPage } from './ReceiptsPage';
 import { SupportPage } from './SupportPage';
+import { ReportIssuePage } from './ReportIssuePage';
 import { NotificationsPage } from './NotificationsPage';
 import { ProfilePage } from './ProfilePage';
 
@@ -13,6 +14,7 @@ export {
   HistoryPage,
   ReceiptsPage,
   SupportPage,
+  ReportIssuePage,
   NotificationsPage,
   ProfilePage,
 };

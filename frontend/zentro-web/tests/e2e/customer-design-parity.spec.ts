@@ -431,7 +431,7 @@ for (const theme of THEMES) {
 /** S2 receipts mirroring the design's six parcels (test fixture only). */
 const RECEIPTS = MINE.map((parcel, index) => ({
   id: `rc-${index}`, receiptNumber: `REC-${parcel.trackingRef.slice(-6)}`, parcelId: `00000000-0000-0000-0000-00000000000${index}`, trackingRef: parcel.trackingRef,
-  amount: parcel.fee, formattedAmount: `LKR ${parcel.fee.toLocaleString('en-US')}`, currency: 'LKR', paymentStatus: 'Paid', paymentMethod: 'Cash on pickup',
+  amount: parcel.fee, formattedAmount: `LKR ${parcel.fee.toLocaleString('en-US')}`, currency: 'LKR', paymentStatus: 'Unknown', paymentMethod: 'Not recorded',
   downloadUrl: `/api/v1/parcels/00000000-0000-0000-0000-00000000000${index}/receipt/pdf`, date: parcel.createdAt, formattedDate: '', senderName: SENDER.name, recipientName: 'Recipient',
 }));
 /** A breakdown that adds up to the first receipt's stored fee, so the receipt shows the three rows like the design. */
@@ -442,7 +442,7 @@ for (const theme of THEMES) {
     test.describe(`account pages · ${theme} · ${viewport.name}`, () => {
       test('receipts match the design', async ({ browser }, testInfo) => {
         const { design, app } = await pageShots(browser, viewport, theme, 'receipts', '/customer/receipts', async (page) => {
-          await expect(page.getByText('Total paid')).toBeVisible({ timeout: 15000 });
+          await expect(page.locator('.sw-fee-row.total')).toContainText('Total', { timeout: 15000 });
           await expect(page.getByText('Base fee (Medium)')).toBeVisible();
         }, async (page) => {
           await page.route('**/api/v1/parcels/mine/receipts', (route) => route.fulfill({ json: RECEIPTS }));
@@ -490,6 +490,62 @@ for (const theme of THEMES) {
         await expectSame(app, `${a} .sw-btn-dark`, design, `${d} .btn-dark`, ['background-color', 'color', 'border-top-left-radius', 'font-size', 'height'], 'none');
         await expectSame(app, `${a} .sw-hint`, design, `${d} .hint`, TEXT);
         await attach(testInfo, `profile-${theme}-${viewport.name}`, await shot(design), await shot(app));
+        await design.close(); await app.close();
+      });
+    });
+  }
+}
+
+/* ---------------- Phase 5: Support (inline assistant) and Report an issue ---------------- */
+/** S5 tickets mirroring the design's two demo reports (test fixture only). */
+const TICKETS: Record<string, unknown> = {
+  't-1042': { id: 't-1042', ticketNumber: 'ZT-SUP-1042', subject: "Courier didn't arrive for pickup", category: 'delivery', trackingRef: 'ZT-CDVTPGEH1K', message: '[Courier didn\'t arrive] …', status: 'In progress', createdAt: '2026-11-28T04:00:00Z', formattedCreatedAt: '' },
+  't-0987': { id: 't-0987', ticketNumber: 'ZT-SUP-0987', subject: 'Receipt shows wrong weight', category: 'billing', trackingRef: 'ZT-K7MA20QP4L', message: '[Other] …', status: 'Resolved', createdAt: '2026-11-26T04:00:00Z', formattedCreatedAt: '' },
+};
+
+for (const theme of THEMES) {
+  for (const viewport of VIEWPORTS) {
+    test.describe(`support pages · ${theme} · ${viewport.name}`, () => {
+      test('support matches the design', async ({ browser }, testInfo) => {
+        const { design, app } = await pageShots(browser, viewport, theme, 'support', '/customer/support', async (page) => {
+          await expect(page.locator('.sw-zcb-panel')).toBeVisible();
+        });
+        const d = '#p-support', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-zcb-panel`, design, `${d} .zcb-inline`, ['background-color', 'border-top-left-radius', 'border-top-color', 'height'], 'none');
+        // Width is not compared: below 640px the design's floating-panel width rule also hits the inline panel (8px overflow).
+        await expectSame(app, `${a} .sw-zcb-header h2`, design, `${d} .zcb-header h2`, TEXT);
+        await expectSame(app, `${a} .sw-zcb-messages`, design, `${d} .zcb-messages`, ['background-color', 'padding-top', 'row-gap']);
+        await expectSame(app, `${a} .sw-zcb-bubble-assistant`, design, `${d} .zcb-bubble-assistant`, ['background-color', 'color', 'border-top-left-radius', 'border-bottom-left-radius', 'font-size', 'padding-top']);
+        await expectSame(app, `${a} .sw-zcb-chip`, design, `${d} .zcb-chip`, ['background-color', 'border-top-color', 'border-top-left-radius', 'font-size', 'padding-top'], 'both');
+        await expectSame(app, `${a} .sw-zcb-input-row`, design, `${d} .zcb-input-row`, ['background-color', 'border-top-color', 'border-top-left-radius'], 'none');
+        await expectSame(app, `${a} .sw-report-cta`, design, `${d} .c5 .card:first-child`, CARD, 'width');
+        await expectSame(app, `${a} .sw-faq summary`, design, `${d} .faq summary`, TEXT);
+        expect(await app.locator('.zcb-root, [aria-label="Open SwiftDrop Assistant"]').count()).toBe(0); // floating bubble hidden here
+        await attach(testInfo, `support-${theme}-${viewport.name}`, await shot(design), await shot(app));
+        await design.close(); await app.close();
+      });
+
+      test('report an issue matches the design', async ({ browser }, testInfo) => {
+        const { design, app } = await pageShots(browser, viewport, theme, 'report', '/customer/support/report', async (page) => {
+          await expect(page.getByText('ZT-SUP-0987')).toBeVisible({ timeout: 15000 });
+          await expect(page.getByLabel(/Tracking number/).locator('option')).toHaveCount(MINE.length + 1);
+        }, async (page) => {
+          await page.addInitScript((id) => window.localStorage.setItem(`swiftdrop-tickets:${id}`, JSON.stringify(['t-1042', 't-0987'])), USER.id);
+          await page.route('**/api/v1/support/tickets/*', (route) => route.fulfill({ json: TICKETS[route.request().url().split('/').pop()!] }));
+        });
+        const d = '#p-report', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-c7`, design, `${d} .card.c7`, CARD, 'width');
+        await expectSame(app, `${a} .sw-cat label:has(input:checked)`, design, '#repCat label:has(input:checked)',
+          ['background-color', 'border-top-color', 'border-top-left-radius', 'padding-top', 'box-shadow'], 'width');
+        await expectSame(app, `${a} .sw-cat b`, design, '#repCat b', TEXT);
+        // Border colour is not compared: the shared accessibility.css darkens form-control borders for 3:1 contrast.
+        await expectSame(app, `${a} #report-subject`, design, '#rSub', ['height', 'border-top-left-radius', 'border-top-width', 'background-color', 'font-size'], 'none');
+        await expectSame(app, `${a} #report-message`, design, '#rMsg', ['min-height', 'border-top-left-radius', 'background-color'], 'none');
+        await expectSame(app, `${a} .sw-btn-accent[type="submit"]`, design, '#repForm .btn-accent', ['background-color', 'color', 'border-top-left-radius', 'font-size', 'height'], 'none');
+        expect(await app.locator(`${a} .sw-report-list li`).count()).toBe(2);
+        await attach(testInfo, `report-${theme}-${viewport.name}`, await shot(design), await shot(app));
         await design.close(); await app.close();
       });
     });

@@ -65,3 +65,6 @@ export function useStoredTickets() {
   });
   return { ids, results };
 }
+
+/** S5 has no problem-type field: it is put at the start of the message, e.g. "[Parcel is late] …" (brief §2). */
+export const packReportMessage = (type: string, message: string) => `[${type}] ${message.trim()}`;

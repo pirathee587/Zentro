@@ -154,9 +154,9 @@ describe('keyboard and semantic accessibility', () => {
   it('sends Support chat with Enter and retains native FAQ disclosure semantics', async () => {
     const user = userEvent.setup(); const ask = vi.spyOn(customerApi, 'askAssistant').mockResolvedValue({ answer: 'Synthetic answer' } as never);
     mount(<SupportPage />);
-    const input = screen.getByRole('textbox', { name: 'Message to delivery assistant' });
+    const input = screen.getByRole('textbox', { name: 'Ask SwiftDrop Assistant' });
     await tabTo(user, input); await user.type(input, 'Synthetic delivery question', { skipClick: true }); await user.keyboard('{Enter}');
-    await waitFor(() => expect(ask).toHaveBeenCalledWith('Synthetic delivery question'));
+    await waitFor(() => expect(ask).toHaveBeenCalledWith('Synthetic delivery question', [], undefined));
     const summary = document.querySelector('summary')!;
     // user-event 14 does not include summary in its tab selector. Browser keyboard behavior is manual.
     expect(summary.parentElement?.tagName).toBe('DETAILS');
