@@ -27,6 +27,12 @@ From `backend`, run the targeted fixture with Docker Desktop's Linux engine avai
 mvn.cmd -B -ntp -f merchant-order-webhook-e2e/pom.xml -DrunE2E '-Dzentro.e2e.privatePhoto=true' '-Dzentro.e2e.python=python' '-Dit.test=PrivatePhotoWorkflowIT' '-Dfailsafe.failIfNoSpecifiedTests=false' verify
 ```
 
+To run the full four-portal Chrome walkthrough (`PortalDeliveryBrowserIT` + `frontend/zentro-web/tests/status-sync/verify-portal-delivery.mjs`):
+
+```powershell
+mvn.cmd -B -ntp -f merchant-order-webhook-e2e/pom.xml -DrunE2E '-Dzentro.e2e.privatePhoto=true' '-Dzentro.e2e.portalBrowser=true' '-Dzentro.e2e.python=python' '-Dit.test=PortalDeliveryBrowserIT' '-Dfailsafe.failIfNoSpecifiedTests=false' verify
+```
+
 If the application JARs are missing or outdated, build the reactor with the fixture:
 
 ```sh
