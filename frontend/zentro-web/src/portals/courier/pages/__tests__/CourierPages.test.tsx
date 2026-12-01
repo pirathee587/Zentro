@@ -116,6 +116,8 @@ describe('Courier history available proof records', () => {
     ...row,
     proofId: '33333333-3333-4333-8333-333333333333',
     completionState: 'COMPLETED' as const,
+    recipient: { name: 'Synthetic Recipient', phone: '0771234567', address: '1 Test Road', city: 'Colombo' },
+    parcel: { weightKg: '2.5', size: 'SMALL', category: 'Box' },
   };
   it('shows durable completed deliveries with tracking links and scoped date filters', async () => {
     vi.spyOn(api, 'listDeliveries').mockResolvedValue([]);
@@ -145,6 +147,8 @@ describe('Courier history available proof records', () => {
     ]);
     mount(<CourierHistoryPage />);
     expect(await screen.findByText('2 matching proof records')).toBeInTheDocument();
+    expect(screen.getByText('Synthetic Recipient · 1 Test Road · Colombo · 0771234567')).toBeInTheDocument();
+    expect(screen.getByText('SMALL · 2.5 kg · Box')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Proof state'), { target: { value: 'COMPLETED' } });
     expect(screen.getByText('1 matching proof records')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View delivery and proof' })).toHaveAttribute(

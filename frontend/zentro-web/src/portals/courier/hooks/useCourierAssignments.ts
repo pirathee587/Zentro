@@ -14,6 +14,17 @@ const records = z.array(
     assignmentStatus: z.enum(['PENDING_ACCEPTANCE', 'ACCEPTED', 'REJECTED']).optional(),
     trackingRef: z.string().nullable().optional(),
     parcelStatus: z.string().nullable().optional(),
+    recipient: z.object({
+      name: z.string(),
+      phone: z.string(),
+      address: z.string(),
+      city: z.string().nullable(),
+    }).nullable().optional(),
+    parcel: z.object({
+      weightKg: z.string(),
+      size: z.string(),
+      category: z.string(),
+    }).nullable().optional(),
   }),
 );
 /** REST current-assignment records, not the Today-only GraphQL query or a historical ledger. */
