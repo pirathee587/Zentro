@@ -360,6 +360,9 @@ for (const theme of THEMES) {
         await expectSame(app, `${a} .sw-c8 .sw-card`, design, `${d} .c8 .card`, CARD, 'width');
         await expectSame(app, `${a} .sw-c4 .sw-card`, design, `${d} .c4 .card`, [...CARD, 'position', 'top'], 'width');
         await expectSame(app, `${a} .sw-btn-accent`, design, '#wNext', ['background-color', 'color', 'border-top-left-radius', 'font-size'], 'none');
+        // Same fee-summary promises on both sides (no insurance wording).
+        expect((await app.locator(`${a} .sw-c4 .sw-flow`).allInnerTexts()).slice(1)).toEqual((await design.locator(`${d} .c4 .flow`).allInnerTexts()).slice(1));
+        await expect(app.locator(a)).not.toContainText(/insur|claim/i);
         await attach(testInfo, `send-addresses-${theme}-${viewport.name}`, await shot(design), await shot(app));
 
         // Step 2: Parcel details (weight 2 kg as in the design).

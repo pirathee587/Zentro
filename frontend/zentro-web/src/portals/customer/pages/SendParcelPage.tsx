@@ -349,7 +349,7 @@ function ParcelStep({ extras, extraErrors, updateExtras, days, now, ...props }: 
       <ChoiceChips className="sw-field" type="radio" name="send-contents" labelledBy="send-contents" options={CONTENTS} value={extras.contents}
         onChange={(value) => updateExtras({ contents: value as string })} />
       <div className="sw-row2">
-        <Field id="declaredValue" label="Declared value" optional="(optional)" hint="Used if a claim is needed." error={extraErrors.declaredValue}>
+        <Field id="declaredValue" label="Declared value" optional="(optional)" hint="Noted on your booking for reference." error={extraErrors.declaredValue}>
           <div className="sw-money"><span aria-hidden="true">LKR</span>
             <Input id="declaredValue" type="number" inputMode="decimal" min={0} step={100} placeholder="0" value={extras.declaredValue}
               invalid={!!extraErrors.declaredValue} aria-describedby={describedBy('declaredValue', extraErrors.declaredValue, true)}

@@ -39,7 +39,7 @@ export function SendFeeSummary({ quote, loading, failed, onRetry, retrying }: {
         </div>
         <hr className="sw-sep" />
         <div className="sw-flow"><Clock {...iconProps} />Usually delivered in <b>{deliveryDays(quote?.estimatedDays)}</b></div>
-        <div className="sw-flow" style={{ marginTop: 8 }}><ShieldCheck {...iconProps} />Insured up to the declared value</div>
+        <div className="sw-flow" style={{ marginTop: 8 }}><ShieldCheck {...iconProps} />Declared value is noted on your booking</div>
         <div className="sw-flow" style={{ marginTop: 8 }}><Banknote {...iconProps} />Pay by cash or card on pickup</div>
       </CardBody>
     </Card>
