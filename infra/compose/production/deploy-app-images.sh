@@ -220,17 +220,17 @@ if ! { start_stack next; } 1>&3 2>&3; then
     if { start_stack current; } 1>&3 2>&3; then
       log "Rollback succeeded to $(sed -n 's/^IMAGE_TAG=//p' "$previous")"
       log "ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, rollback=ok, log=${log_file##*/}"
-      echo "ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, rollback=ok, log=${log_file##*/}" >&2
+      echo "ZENTRO_ROLLBACK_OK; ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, rollback=ok, log=${log_file##*/}" >&2
     else
       rollback_reason="$failure_reason"
       capture_diagnostics current
       log "ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, rollback=failed ($rollback_reason), log=${log_file##*/}"
-      echo "ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, rollback=failed ($rollback_reason), log=${log_file##*/}" >&2
+      echo "ZENTRO_ROLLBACK_FAILED: $rollback_reason; ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, rollback=failed ($rollback_reason), log=${log_file##*/}" >&2
     fi
   else
     "${next[@]}" stop "${services[@]}" >&3 2>&1 || true
     log "ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, first-release-apps-stopped, log=${log_file##*/}"
-    echo "ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, first-release-apps-stopped, log=${log_file##*/}" >&2
+    echo "ZENTRO_INITIAL_APPS_STOPPED; ZENTRO_CANDIDATE_HEALTH_FAILED: $candidate_reason, first-release-apps-stopped, log=${log_file##*/}" >&2
   fi
   exit 1
 fi
