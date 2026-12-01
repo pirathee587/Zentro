@@ -211,11 +211,12 @@ class BookingPersistenceIntegrationTest {
     assertThat(envelope.get("payload").get("trackingRef").asText()).isEqualTo(booking.get("trackingRef").asText());
     assertThat(envelope.get("payload").get("status").asText()).isEqualTo("CREATED");
     assertThat(envelope.get("payload").get("source").asText()).isEqualTo("CUSTOMER_BOOKING");
+    assertThat(envelope.get("payload").has("fee")).isFalse();
     OffsetDateTime createdAt = jdbc.queryForObject("SELECT created_at FROM parcel.parcel WHERE id = ?::uuid",
         OffsetDateTime.class, parcelId);
     assertThat(OffsetDateTime.parse(envelope.get("occurredAt").asText()).toInstant()).isEqualTo(createdAt.toInstant());
     assertThat(payload).doesNotContain("Nimal", "Kamala", "0771234567", "712345678", "Galle Road", "Temple Street",
-        "Call before delivery", "Books", "persist-customer-2", "persist-key-2", "1438");
+        "Call before delivery", "Books", "persist-customer-2", "persist-key-2");
   }
 
   @Test
