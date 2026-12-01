@@ -51,7 +51,11 @@ class CourierDashboardGraphQlTest {
         parcelId, Instant.parse("2026-11-01T00:00:00Z"), "ASSIGNED", null, null, null)));
     when(parcelPricing.getParcelStatuses(List.of(parcelId))).thenReturn(List.of(
         com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder().setParcelId(parcelId.toString())
-            .setTrackingNumber("ZT-SYNTHETIC1").setStatus("OUT_FOR_DELIVERY").build(),
+            .setTrackingNumber("ZT-SYNTHETIC1").setStatus("OUT_FOR_DELIVERY")
+            .setRecipient(com.zentro.contracts.parcel.v1.ParcelContactProto.newBuilder()
+                .setName("Assigned recipient").setAddress("Synthetic address").setPhone("0000000000"))
+            .setParcel(com.zentro.contracts.parcel.v1.ParcelDetailsProto.newBuilder().setWeightKg("2.5"))
+            .build(),
         com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder().setParcelId(UUID.randomUUID().toString())
             .setTrackingNumber("ZT-OTHER").setStatus("DELIVERED").build()));
     SecurityContextHolder.getContext().setAuthentication(CourierDashboardServiceTest.auth("COURIER", "CUSTOMER"));
@@ -59,7 +63,7 @@ class CourierDashboardGraphQlTest {
         query {
           courierTodayDashboard(page: 1, size: 10) {
             counts { assigned delivered failed remaining }
-            deliveries { parcelId status projectionAvailable }
+            deliveries { parcelId status projectionAvailable recipient { name address phone } weightKg }
           }
           publicTracking(trackingRef: "ZT-SYNTHETIC1") { trackingRef status }
         }
@@ -67,6 +71,8 @@ class CourierDashboardGraphQlTest {
         .path("courierTodayDashboard.counts.assigned").entity(Integer.class).isEqualTo(1)
         .path("courierTodayDashboard.deliveries[0].parcelId").entity(String.class).isEqualTo(parcelId.toString())
         .path("courierTodayDashboard.deliveries[0].status").entity(String.class).isEqualTo("OUT_FOR_DELIVERY")
+        .path("courierTodayDashboard.deliveries[0].recipient.phone").entity(String.class).isEqualTo("0000000000")
+        .path("courierTodayDashboard.deliveries[0].weightKg").entity(Double.class).isEqualTo(2.5)
         .path("publicTracking.trackingRef").entity(String.class).isEqualTo("ZT-SYNTHETIC1");
     verify(parcelPricing).getParcelStatuses(List.of(parcelId));
   }

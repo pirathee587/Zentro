@@ -50,13 +50,11 @@ public class ProofOfDeliveryService {
     if (rows.isEmpty() || parcelStatusClient == null) return rows;
     var statuses = parcelStatusClient.getParcelStatuses(rows.stream().map(ProofRepository.DeliverySummary::parcelId).toList());
     if (statuses.isEmpty()) return rows;
-    return rows.stream().map(row -> {
-      var parcel = statuses.get(row.parcelId());
-      return parcel == null ? row : new ProofRepository.DeliverySummary(
-          row.parcelId(), row.courierId(), row.assignedAt(), row.proofId(), row.completionState(),
-          row.assignmentStatus(), row.respondedAt(), row.rejectionReason(),
-          parcel.getTrackingNumber(), parcel.getStatus());
-    }).toList();
+    // Recheck in one read after enrichment, so reassigned deliveries cannot disclose contact details.
+    if (statuses.values().stream().anyMatch(parcel -> parcel.hasRecipient() || parcel.hasParcel()))
+      rows = proofs.deliveries(courier.id(), courier.userId());
+    return rows.stream()
+        .map(row -> enrich(row, statuses.get(row.parcelId()))).toList();
   }
   public List<ProofRepository.FormerAssignment> formerAssignments(Jwt jwt, int offset) {
     if (offset < 0) throw new ProofException(400, "INVALID_HISTORY_OFFSET", "The history offset must be non-negative.");
@@ -68,13 +66,29 @@ public class ProofOfDeliveryService {
     return proofs.historicalProofs(courier.id(), courier.userId(), jwt.getSubject(), offset);
   }
   public ProofRepository.DeliverySummary delivery(UUID parcelId, Jwt jwt) {
-    var assignment = owned(parcelId, courier(jwt));
+    var courier = courier(jwt);
+    var assignment = owned(parcelId, courier);
     var proof = proofs.find(parcelId).orElse(null);
     var parcel = parcelStatusClient == null ? null : parcelStatusClient.getParcel(parcelId);
-    return new ProofRepository.DeliverySummary(parcelId, assignment.courierId(), assignment.assignedAt(),
+    if (parcel != null && (parcel.hasRecipient() || parcel.hasParcel())) assignment = owned(parcelId, courier);
+    return enrich(new ProofRepository.DeliverySummary(parcelId, assignment.courierId(), assignment.assignedAt(),
         proof == null ? null : proof.id(), proof == null ? null : proof.completionState(),
-        assignment.assignmentStatus(), assignment.respondedAt(), assignment.rejectionReason(),
-        parcel == null ? null : parcel.getTrackingNumber(), parcel == null ? null : parcel.getStatus());
+        assignment.assignmentStatus(), assignment.respondedAt(), assignment.rejectionReason()), parcel);
+  }
+
+  private static ProofRepository.DeliverySummary enrich(ProofRepository.DeliverySummary row,
+      com.zentro.contracts.parcel.v1.ParcelResponse source) {
+    if (source == null) return row;
+    boolean active = !"REJECTED".equals(row.assignmentStatus());
+    var recipient = active && source.hasRecipient()
+        ? new ProofRepository.DeliveryRecipient(source.getRecipient().getName(), source.getRecipient().getPhone(),
+            source.getRecipient().getAddress(), source.getRecipient().getCity()) : null;
+    var parcel = active && source.hasParcel()
+        ? new ProofRepository.DeliveryParcel(source.getParcel().getWeightKg(), source.getParcel().getSize(),
+            source.getParcel().getCategory()) : null;
+    return new ProofRepository.DeliverySummary(row.parcelId(), row.courierId(), row.assignedAt(), row.proofId(),
+        row.completionState(), row.assignmentStatus(), row.respondedAt(), row.rejectionReason(),
+        source.getTrackingNumber(), source.getStatus(), recipient, parcel);
   }
   public ProofResponse proof(UUID parcelId, Jwt jwt) {
     owned(parcelId, courier(jwt));

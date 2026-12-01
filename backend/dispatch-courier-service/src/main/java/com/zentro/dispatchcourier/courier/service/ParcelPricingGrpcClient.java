@@ -75,7 +75,7 @@ public class ParcelPricingGrpcClient {
   public ParcelResponse getParcel(UUID parcelId) {
     try {
       return stub.withDeadlineAfter(5, TimeUnit.SECONDS).getParcel(
-          GetParcelRequest.newBuilder().setParcelId(parcelId.toString()).build());
+          GetParcelRequest.newBuilder().setParcelId(parcelId.toString()).setIncludeDeliveryDetails(true).build());
     } catch (StatusRuntimeException error) {
       if (error.getStatus().getCode() == Status.Code.UNAUTHENTICATED) tokens.invalidate();
       throw error;
@@ -90,6 +90,7 @@ public class ParcelPricingGrpcClient {
         results.addAll(stub.withDeadlineAfter(5, TimeUnit.SECONDS).getParcelStatuses(
             GetParcelStatusesRequest.newBuilder()
                 .addAllParcelIds(batch.stream().map(UUID::toString).toList())
+                .setIncludeDeliveryDetails(true)
                 .build())
             .getParcelsList());
       } catch (StatusRuntimeException failure) {

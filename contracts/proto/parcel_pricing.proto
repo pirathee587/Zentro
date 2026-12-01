@@ -16,9 +16,15 @@ service ParcelPricingService {
   rpc GetPublicTracking(PublicTrackingRequest) returns (PublicTrackingResponse);
   rpc EstimateDeliveryFee(EstimateDeliveryFeeRequest) returns (EstimateDeliveryFeeResponse);
 }
-message GetParcelRequest { string parcel_id = 1; }
-message ParcelResponse { string parcel_id = 1; string tracking_number = 2; string status = 3; }
-message GetParcelStatusesRequest { repeated string parcel_ids = 1; }
+message GetParcelRequest { string parcel_id = 1; bool include_delivery_details = 2; }
+message ParcelResponse {
+  string parcel_id = 1;
+  string tracking_number = 2;
+  string status = 3;
+  ParcelContactProto recipient = 4;
+  ParcelDetailsProto parcel = 5;
+}
+message GetParcelStatusesRequest { repeated string parcel_ids = 1; bool include_delivery_details = 2; }
 message GetParcelStatusesResponse { repeated ParcelResponse parcels = 1; }
 message CompleteParcelDeliveryRequest { string parcel_id = 1; }
 message UpdateCourierParcelStatusRequest {

@@ -80,7 +80,8 @@
   padding: 4px 0;
 }
 
-.courier-summary-item span {
+.courier-summary-item span,
+.courier-summary-item dt {
   color: var(--muted, #686868);
   font-size: 12px;
   font-weight: 600;
@@ -88,7 +89,9 @@
   letter-spacing: 0.04em;
 }
 
-.courier-summary-item strong {
+.courier-summary-item strong,
+.courier-summary-item dd {
+  margin: 0;
   font-size: 15px;
   font-weight: 700;
   color: var(--ink, #1f1f1f);

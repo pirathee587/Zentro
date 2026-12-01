@@ -39,7 +39,8 @@ function CurrentDelivery({ delivery }: { delivery: DashboardDelivery }) {
     {!delivery.projectionAvailable ? <p className="ct-note">Tracking details are not available yet. Open the delivery to check its details.</p>
       : delivery.recipient && <div className="ct-destination"><MapPin aria-hidden="true" size={20} />
         <div><p className="ct-recipient">{delivery.recipient.name}</p><p>{delivery.recipient.address}</p>
-          {delivery.recipient.city && <p>{delivery.recipient.city}</p>}</div></div>}
+          {delivery.recipient.city && <p>{delivery.recipient.city}</p>}
+          {delivery.recipient.phone && <p>{delivery.recipient.phone}</p>}</div></div>}
     {(delivery.size || delivery.weightKg !== null) && <p className="ct-note">
       {[delivery.size, delivery.weightKg !== null ? `${delivery.weightKg} kg` : null].filter(Boolean).join(' · ')}
     </p>}
@@ -107,7 +108,12 @@ function CourierToday() {
               <div className="ct-list-main"><h3>{delivery.trackingRef
                 ? <Link to={`/courier/deliveries/${delivery.parcelId}`}>{delivery.trackingRef}</Link>
                 : 'Tracking reference unavailable'}</h3>
-                {delivery.projectionAvailable && delivery.recipient && <p>{[delivery.recipient.name, delivery.recipient.city].filter(Boolean).join(' · ')}</p>}
+                {delivery.projectionAvailable && delivery.recipient && <p>
+                  {[delivery.recipient.name, delivery.recipient.address, delivery.recipient.city, delivery.recipient.phone].filter(Boolean).join(' · ')}
+                </p>}
+                {(delivery.size || delivery.weightKg !== null) && <p>
+                  {[delivery.size, delivery.weightKg !== null ? `${delivery.weightKg} kg` : null].filter(Boolean).join(' · ')}
+                </p>}
                 {!delivery.projectionAvailable && <p>Shipment details are not available yet.</p>}
                 <div className="ct-item-badges">
                   <StatusBadge delivery={delivery} />
