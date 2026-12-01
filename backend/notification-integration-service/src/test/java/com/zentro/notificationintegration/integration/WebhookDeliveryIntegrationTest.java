@@ -2,6 +2,8 @@ package com.zentro.notificationintegration.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doAnswer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -38,6 +40,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.config.TopicBuilder;
@@ -63,6 +66,7 @@ import org.testcontainers.utility.DockerImageName;
 @DirtiesContext // stop the listener and retry scheduler with the class, before its containers go away
 @org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing
 class WebhookDeliveryIntegrationTest {
+  @MockitoSpyBean WebhookDeliveryRepository deliveryWrites;
   private static final String CREATED_TOPIC = "parcel.created";
   private static final String STATUS_TOPIC = "parcel.status.updated";
   private static final Duration WAIT = Duration.ofSeconds(60);
@@ -298,9 +302,21 @@ class WebhookDeliveryIntegrationTest {
     UUID eventId = UUID.randomUUID();
     UUID parcelId = UUID.randomUUID();
 
+    var committedRetry = new java.util.concurrent.CompletableFuture<Map<String, Object>>();
+    doAnswer(invocation -> {
+      invocation.callRealMethod();
+      var row = delivery(eventId);
+      if (invocation.getArgument(0).equals(row.get("id"))) {
+        committedRetry.complete(row);
+      }
+      return null;
+    }).when(deliveryWrites).markRetry(any(UUID.class), anyInt(), eq(500), anyString(), any());
     send(STATUS_TOPIC, parcelId, statusEvent(eventId, parcelId, "PICKED_UP", merchant[0]));
 
     Map<String, Object> done = awaitDelivery(eventId, "SUCCEEDED");
+    assertThat(committedRetry.get(5, java.util.concurrent.TimeUnit.SECONDS))
+        .containsEntry("status", "RETRY").containsEntry("attempts", 1).containsEntry("response_status", 500)
+        .containsEntry("last_error", "HTTP 500");
     assertThat(done).containsEntry("attempts", 2).containsEntry("response_status", 200);
     assertThat(done.get("last_error")).isNull();
     assertThat(receivedAt(merchant[1])).hasSize(2);
