@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.zentro.contracts.parcel.v1.CompleteParcelDeliveryRequest;
 import com.zentro.contracts.parcel.v1.GetParcelRequest;
+import com.zentro.contracts.parcel.v1.GetParcelStatusesRequest;
 import com.zentro.contracts.parcel.v1.ParcelPricingServiceGrpc;
 import com.zentro.contracts.parcel.v1.ParcelStatusUpdateResponse;
 import com.zentro.parcelpricing.grpc.security.PodGrpcSecurityInterceptor;
@@ -125,6 +126,32 @@ class ParcelPricingGrpcSecurityTest {
         .isInstanceOf(StatusRuntimeException.class)
         .extracting(e -> ((StatusRuntimeException) e).getStatus().getCode())
         .isEqualTo(Status.Code.NOT_FOUND);
+  }
+
+  @Test
+  void statusBatchIsRestrictedToTrackingAndReturnsOnlyMinimalRows() {
+    UUID parcel = UUID.randomUUID();
+    UUID missing = UUID.randomUUID();
+    when(jwtDecoder.decode("tracking")).thenReturn(jwt("zentro-tracking-service", List.of("SERVICE"), ""));
+    when(jwtDecoder.decode("notification")).thenReturn(jwt("zentro-notification-service", List.of("SERVICE"), "pod:read"));
+    when(bookingRepository.findStatuses(List.of(parcel, missing))).thenReturn(
+        List.of(new ParcelBookingRepository.ParcelStatusRow(parcel, "ZT-BATCH", "IN_TRANSIT")));
+    var request = GetParcelStatusesRequest.newBuilder()
+        .addParcelIds(parcel.toString()).addParcelIds(parcel.toString()).addParcelIds(missing.toString()).build();
+    assertThatThrownBy(() -> stubWithToken("notification").getParcelStatuses(request))
+        .isInstanceOf(StatusRuntimeException.class)
+        .extracting(e -> ((StatusRuntimeException) e).getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
+    var results = stubWithToken("tracking").getParcelStatuses(request);
+    assertThat(results.getParcelsList()).singleElement().satisfies(result -> {
+      assertThat(result.getParcelId()).isEqualTo(parcel.toString());
+      assertThat(result.getTrackingNumber()).isEqualTo("ZT-BATCH");
+      assertThat(result.getStatus()).isEqualTo("IN_TRANSIT");
+    });
+    var oversized = GetParcelStatusesRequest.newBuilder().addAllParcelIds(
+        java.util.Collections.nCopies(101, parcel.toString())).build();
+    assertThatThrownBy(() -> stubWithToken("tracking").getParcelStatuses(oversized))
+        .isInstanceOf(StatusRuntimeException.class)
+        .extracting(e -> ((StatusRuntimeException) e).getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT);
   }
 
   @Test

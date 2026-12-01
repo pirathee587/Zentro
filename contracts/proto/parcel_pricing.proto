@@ -4,6 +4,7 @@ option java_multiple_files = true;
 option java_package = "com.zentro.contracts.parcel.v1";
 service ParcelPricingService {
   rpc GetParcel(GetParcelRequest) returns (ParcelResponse);
+  rpc GetParcelStatuses(GetParcelStatusesRequest) returns (GetParcelStatusesResponse);
   rpc CompleteParcelDelivery(CompleteParcelDeliveryRequest) returns (ParcelStatusUpdateResponse);
   rpc UpdateCourierParcelStatus(UpdateCourierParcelStatusRequest) returns (ParcelStatusUpdateResponse);
   rpc GetCustomerDashboardSummary(CustomerSubjectRequest) returns (CustomerDashboardSummaryResponse);
@@ -17,6 +18,8 @@ service ParcelPricingService {
 }
 message GetParcelRequest { string parcel_id = 1; }
 message ParcelResponse { string parcel_id = 1; string tracking_number = 2; string status = 3; }
+message GetParcelStatusesRequest { repeated string parcel_ids = 1; }
+message GetParcelStatusesResponse { repeated ParcelResponse parcels = 1; }
 message CompleteParcelDeliveryRequest { string parcel_id = 1; }
 message UpdateCourierParcelStatusRequest {
   string parcel_id = 1;
