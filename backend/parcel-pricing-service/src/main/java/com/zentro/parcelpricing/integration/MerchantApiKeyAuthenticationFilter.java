@@ -23,10 +23,12 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Authenticates X-API-Key only for GET/POST on the merchant order collection. */
+/** Authenticates X-API-Key only for GET/POST on the merchant order collection and GET on one order by UUID. */
 public class MerchantApiKeyAuthenticationFilter extends OncePerRequestFilter {
   public static final String API_KEY_HEADER = "X-API-Key";
   private static final String ORDER_PATH = "/api/v1/merchant/orders";
+  private static final java.util.regex.Pattern ORDER_DETAIL_PATH = java.util.regex.Pattern.compile(
+      "^/api/v1/merchant/orders/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
   private final IdentityPartnerGrpcClient identity;
   private final ObjectMapper mapper;
@@ -43,9 +45,7 @@ public class MerchantApiKeyAuthenticationFilter extends OncePerRequestFilter {
   @Override
   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    if (!request.getRequestURI().equals(ORDER_PATH)
-        || !("GET".equals(request.getMethod()) || "POST".equals(request.getMethod()))
-        || request.getHeader(API_KEY_HEADER) == null) {
+    if (!isIntegrationRoute(request) || request.getHeader(API_KEY_HEADER) == null) {
       chain.doFilter(request, response);
       return;
     }
@@ -102,6 +102,13 @@ public class MerchantApiKeyAuthenticationFilter extends OncePerRequestFilter {
     } finally {
       SecurityContextHolder.clearContext();
     }
+  }
+
+  private static boolean isIntegrationRoute(HttpServletRequest request) {
+    String path = request.getRequestURI();
+    String method = request.getMethod();
+    return (ORDER_PATH.equals(path) && ("GET".equals(method) || "POST".equals(method)))
+        || ("GET".equals(method) && ORDER_DETAIL_PATH.matcher(path).matches());
   }
 
   private void reject(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {

@@ -83,7 +83,14 @@ const MERCHANT_ORDERS_PATH = '/api/v1/merchant/orders';
 const MERCHANT_WEBHOOK_PATH = '/api/v1/merchant/webhooks';
 
 export type MerchantWebhook = { verificationStatus?: string; verificationAttemptedAt?: string | null; verificationHttpStatus?: number | null; id: string; url: string; active: boolean; secretPrefix: string; createdAt: string; updatedAt: string };
-export type MerchantWebhookDelivery = { id: string; eventId: string; eventType: string; parcelId: string; status: string; attempts: number; responseStatus: number | null; lastError: string | null; nextAttemptAt: string | null; createdAt: string; updatedAt: string };
+export type MerchantWebhookDeliveryStatus = 'PENDING' | 'RETRY' | 'SUCCEEDED' | 'FAILED';
+export type MerchantWebhookDelivery = {
+  id: string; eventId: string; eventType: string; parcelId: string; status: MerchantWebhookDeliveryStatus | string;
+  attempts: number; responseStatus: number | null; responseClass?: string | null; lastError: string | null;
+  nextAttemptAt: string | null; createdAt: string; updatedAt: string;
+  /** From the stored event; absent on older servers. */
+  trackingRef?: string | null; parcelStatus?: string | null;
+};
 export type MerchantWebhookDeliveryPage = { items: MerchantWebhookDelivery[]; page: number; size: number; total: number };
 export type MerchantWebhookSecret = { id: string; url: string; secret: string; secretPrefix: string; active: boolean };
 

@@ -59,7 +59,12 @@ public class WebhookDeliveryRepository {
       rs.getString("last_error"),
       rs.getObject("next_attempt_at", OffsetDateTime.class),
       rs.getObject("created_at", OffsetDateTime.class),
-      rs.getObject("updated_at", OffsetDateTime.class),rs.getString("merchant_id"));
+      rs.getObject("updated_at", OffsetDateTime.class), rs.getString("merchant_id"),
+      rs.getString("tracking_ref"), rs.getString("parcel_status"));
+
+  /** Reads what history views show from the stored event envelope (always valid JSON; validated before insert). */
+  private static final String EVENT_FIELDS =
+      "d.payload::jsonb #>> '{payload,trackingRef}' AS tracking_ref, d.payload::jsonb #>> '{payload,status}' AS parcel_status";
 
   private final JdbcTemplate jdbc;
 
@@ -221,7 +226,8 @@ public class WebhookDeliveryRepository {
   public List<WebhookDelivery> listByMerchant(String merchantId, int limit, long offset, String status) {
     return jdbc.query("""
         SELECT d.id, d.subscription_id, d.event_id, d.event_type, d.parcel_id, d.status, d.attempts,
-               d.response_status, d.last_error, d.next_attempt_at, d.created_at, d.updated_at, s.merchant_id
+               d.response_status, d.last_error, d.next_attempt_at, d.created_at, d.updated_at, s.merchant_id,
+               """ + EVENT_FIELDS + """
           FROM notification.webhook_delivery d
           JOIN notification.webhook_subscription s ON s.id = d.subscription_id
          WHERE s.merchant_id = ? AND (CAST(? AS varchar) IS NULL OR d.status = ?)
@@ -246,7 +252,8 @@ public class WebhookDeliveryRepository {
   public List<WebhookDelivery> listHistory(int limit, long offset) {
     return jdbc.query("""
         SELECT d.id,d.subscription_id,d.event_id,d.event_type,d.parcel_id,d.status,d.attempts,
-               d.response_status,d.last_error,d.next_attempt_at,d.created_at,d.updated_at,s.merchant_id
+               d.response_status,d.last_error,d.next_attempt_at,d.created_at,d.updated_at,s.merchant_id,
+               """ + EVENT_FIELDS + """
           FROM notification.webhook_delivery d JOIN notification.webhook_subscription s ON s.id=d.subscription_id
          ORDER BY d.created_at DESC,d.id
          LIMIT ? OFFSET ?

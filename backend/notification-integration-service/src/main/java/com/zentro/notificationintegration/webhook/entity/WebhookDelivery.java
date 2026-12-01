@@ -11,6 +11,8 @@ import java.util.UUID;
  *
  * @param responseStatus HTTP status of the latest attempt; null when no response was received
  * @param lastError      short error of the latest failed attempt; never the response body
+ * @param trackingRef    payload.trackingRef of the stored event (history views only; null elsewhere)
+ * @param parcelStatus   payload.status of the stored event: the parcel status the event reports
  */
 public record WebhookDelivery(
     UUID id,
@@ -25,12 +27,21 @@ public record WebhookDelivery(
     OffsetDateTime nextAttemptAt,
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt,
-    String merchantId
+    String merchantId,
+    String trackingRef,
+    String parcelStatus
 ) {
   public WebhookDelivery(UUID id,UUID subscriptionId,UUID eventId,String eventType,UUID parcelId,
       WebhookDeliveryStatus status,int attempts,Integer responseStatus,String lastError,
+      OffsetDateTime nextAttemptAt,OffsetDateTime createdAt,OffsetDateTime updatedAt,String merchantId) {
+    this(id,subscriptionId,eventId,eventType,parcelId,status,attempts,responseStatus,lastError,nextAttemptAt,
+        createdAt,updatedAt,merchantId,null,null);
+  }
+
+  public WebhookDelivery(UUID id,UUID subscriptionId,UUID eventId,String eventType,UUID parcelId,
+      WebhookDeliveryStatus status,int attempts,Integer responseStatus,String lastError,
       OffsetDateTime nextAttemptAt,OffsetDateTime createdAt,OffsetDateTime updatedAt) {
-    this(id,subscriptionId,eventId,eventType,parcelId,status,attempts,responseStatus,lastError,nextAttemptAt,createdAt,updatedAt,null);
+    this(id,subscriptionId,eventId,eventType,parcelId,status,attempts,responseStatus,lastError,nextAttemptAt,createdAt,updatedAt,null,null,null);
   }
 
   /**

@@ -18,10 +18,15 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-/** Accepts API keys only on the merchant order list/create routes; all other auth remains JWT-based. */
+/**
+ * Accepts API keys only on merchant order list/create ({@code GET|POST /api/v1/merchant/orders}) and order detail
+ * ({@code GET /api/v1/merchant/orders/{uuid}}); all other auth remains JWT-based.
+ */
 public class MerchantApiKeyAuthenticationWebFilter implements WebFilter {
   public static final String HEADER = "X-API-Key";
   private static final String ORDER_PATH = "/api/v1/merchant/orders";
+  private static final java.util.regex.Pattern ORDER_DETAIL_PATH = java.util.regex.Pattern.compile(
+      "^/api/v1/merchant/orders/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
   private final GatewayIdentityGrpcClient identity;
 
   public MerchantApiKeyAuthenticationWebFilter(GatewayIdentityGrpcClient identity) {
@@ -80,7 +85,8 @@ public class MerchantApiKeyAuthenticationWebFilter implements WebFilter {
   private static boolean isIntegrationRoute(ServerWebExchange exchange) {
     String path = exchange.getRequest().getPath().value();
     HttpMethod method = exchange.getRequest().getMethod();
-    return ORDER_PATH.equals(path) && (HttpMethod.GET.equals(method) || HttpMethod.POST.equals(method));
+    return (ORDER_PATH.equals(path) && (HttpMethod.GET.equals(method) || HttpMethod.POST.equals(method)))
+        || (HttpMethod.GET.equals(method) && ORDER_DETAIL_PATH.matcher(path).matches());
   }
 
   private static Mono<Void> unauthorized(ServerWebExchange exchange) {

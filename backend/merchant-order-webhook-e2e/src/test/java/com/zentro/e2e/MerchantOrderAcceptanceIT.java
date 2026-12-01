@@ -100,6 +100,23 @@ class MerchantOrderAcceptanceIT extends DisposableGatewayStack {
 
       String expectedSignature = hmac(hookSecret, timestamp, webhookRequest.getBody().readUtf8());
       assertThat(webhookRequest.getHeader("X-SwiftDrop-Signature")).isEqualTo(expectedSignature);
+
+      // 7. The attempt is persisted and visible in the merchant's own delivery history with its references.
+      JsonNode delivered = null;
+      for (int i = 0; i < 30 && delivered == null; i++) {
+        HttpResponse<String> history = call("GET", "/api/v1/merchant/webhooks/deliveries?status=SUCCEEDED", merchantToken, null);
+        assertThat(history.statusCode()).isEqualTo(200);
+        for (JsonNode item : JSON.readTree(history.body()).path("items")) {
+          if (eventId.equals(item.path("eventId").asText())) delivered = item;
+        }
+        if (delivered == null) Thread.sleep(500);
+      }
+      assertThat(delivered).as("delivery history row for event %s", eventId).isNotNull();
+      assertThat(delivered.path("responseStatus").asInt()).isEqualTo(200);
+      assertThat(delivered.path("attempts").asInt()).isEqualTo(1);
+      assertThat(delivered.path("parcelId").asText()).isEqualTo(orderJson.path("id").asText());
+      assertThat(delivered.path("trackingRef").asText()).isEqualTo(orderJson.path("trackingRef").asText());
+      assertThat(delivered.path("parcelStatus").asText()).isEqualTo("CREATED");
     }
   }
 }

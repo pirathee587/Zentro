@@ -474,7 +474,7 @@ class GatewayKeycloakIntegrationTests {
       server.setDispatcher(new Dispatcher() {
         @Override public MockResponse dispatch(RecordedRequest request) {
           if ("S2".equals(service) && request.getPath().startsWith("/api/v1/zones/__zd31_failure")) {
-            return new MockResponse().setResponseCode(503).setBody("upstream-secret internal-host:8082 stacktrace");
+            return new MockResponse().setResponseCode(500).setBody("upstream-secret internal-host:8082 stacktrace");
           }
           if ("S2".equals(service) && request.getPath().contains("__zd31_slow")) {
             return new MockResponse().setHeadersDelay(1, TimeUnit.SECONDS).setBody("slow");

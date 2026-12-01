@@ -56,7 +56,10 @@ class GatewayUpstreamFailureTests {
           return new MockResponse().setHeadersDelay(750, TimeUnit.MILLISECONDS).setBody("slow upstream");
         }
         if (request.getPath().startsWith("/api/v1/zones/broken")) {
-          return new MockResponse().setResponseCode(503).setBody("private-upstream-host.local:8082 internal diagnostic");
+          return new MockResponse().setResponseCode(500).setBody("private-upstream-host.local:8082 internal diagnostic");
+        }
+        if (request.getPath().startsWith("/api/v1/zones/unavailable")) {
+          return new MockResponse().setResponseCode(503).setBody("private-upstream-host.local:8082 cipher key missing");
         }
         if (request.getPath().equals("/api/v1/zones/malformed")) return new MockResponse().setStatus("NOT HTTP");
         if (request.getPath().startsWith("/api/v1/zones/client-error/")) {
@@ -133,6 +136,14 @@ class GatewayUpstreamFailureTests {
         .exchange().expectStatus().isEqualTo(502).expectHeader().contentType("application/problem+json")
         .expectHeader().exists("X-Correlation-Id").expectBody().jsonPath("$.status").isEqualTo(502)
         .jsonPath("$.detail").value(value -> assertThat(value.toString()).doesNotContain("private-upstream-host", "8082", "diagnostic"));
+  }
+
+  @Test
+  void upstreamUnavailableStays503WithSafeBody() {
+    client.get().uri("/api/v1/zones/unavailable").header("Authorization", "Bearer test.ROLE_CUSTOMER")
+        .exchange().expectStatus().isEqualTo(503).expectHeader().contentType("application/problem+json")
+        .expectHeader().exists("X-Correlation-Id").expectBody().jsonPath("$.status").isEqualTo(503)
+        .jsonPath("$.detail").value(value -> assertThat(value.toString()).doesNotContain("private-upstream-host", "8082", "cipher"));
   }
 
   @TestConfiguration

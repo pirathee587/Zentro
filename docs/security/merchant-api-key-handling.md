@@ -10,7 +10,7 @@ S1 generates `zn_live_` plus 32 `SecureRandom` bytes encoded as unpadded Base64 
 
 The full key is only returned by POST in the application code. GET returns prefix and metadata. The response record previously had the default record `toString()`, which included the full secret; that is now overridden to redact it. POST now includes `Cache-Control: no-store` and `Pragma: no-cache`.
 
-**Issued keys are not currently accepted as authentication credentials.** No verifier, API-key request header, or key lookup path exists in S1, S2, or the gateway. S2 merchant orders use Keycloak bearer JWTs, derive the merchant from JWT `sub`, and call S1 to check approval and active status. Gateway and S2 enforce JWT roles independently. The checked-in realm export contains the `zentro-web` public client and no merchant API-key client. Do not describe the issued key as usable for merchant API requests until a separately reviewed contract and validating service are agreed.
+**Issued keys authenticate server-to-server merchant order requests** through the `X-API-Key` header on `GET`/`POST /api/v1/merchant/orders` and `GET /api/v1/merchant/orders/{uuid}` only. The gateway and S2 each validate the key over S1's `ValidateMerchantApiKey` gRPC (SERVICE JWT, allowlisted callers), reject revoked keys and ineligible merchants, and derive the merchant from the returned Keycloak subject; see [merchant-api-keys.md](../api/merchant-api-keys.md). All other routes, including key management, remain JWT-only.
 
 The API-key lifecycle has no rotation overlap: POST replaces the one row in one database operation, so after success only the new key is valid in storage. There is no documented grace window. The merchant can also DELETE then POST, leaving a period with no active key. Since no key verifier exists, these lifecycle states do not currently affect merchant request authentication.
 
@@ -60,11 +60,7 @@ The migration has no entity/ORM class; S1 uses JDBC. No API-key material is pres
 
 ## Follow-up issue text
 
-**Title:** Define whether merchant API keys authenticate S2 merchant requests  
-**Owning service/maintainer:** S2 Parcel & Pricing, @Kiruthiyan (coordinate with S1 owner @14Jannan and gateway owner)  
-**Gap:** S1 issues and hashes merchant API keys, but no service or gateway accepts them. S2 orders require Keycloak bearer JWTs and S1 approval.  
-**Reproduction:** Create a key through S1; send it as a bearer token or candidate API-key header to `/api/v1/merchant/orders`; the gateway/S2 has no key lookup path and does not authenticate it.  
-**Proposed fix:** Decide the supported authentication contract and validating owner first. If API keys are required, design a gateway-compatible validation path that does not read S1's database cross-service, preserves approval/ownership checks, uses constant-time hash comparison, uniform errors, revocation propagation, rate limits, and tests. Do not silently change S2's JWT contract.
+**Resolved:** merchant API keys authenticate S2 merchant order requests (gateway + S2 validation via S1 gRPC); see the summary above.
 
 **Title:** Add secret-free audit events for merchant API-key lifecycle  
 **Owning service/maintainer:** S1 Identity & Partner, @14Jannan  

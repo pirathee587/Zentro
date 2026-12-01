@@ -241,15 +241,27 @@ export function DashboardPage() {
             </div>
             <div className="sd-health-row">
               <span className="sd-health-label">Webhook endpoint</span>
-              <span className="sd-health-val-code">{webhook.isLoading ? 'Loading…' : webhook.isError ? 'Unavailable' : webhook.data?.active ? webhook.data.url : 'Not configured'}</span>
+              <span className="sd-health-val-code">{webhook.isLoading ? 'Loading…' : webhook.isError ? 'Unavailable' : webhook.data ? webhook.data.url : 'Not configured'}</span>
             </div>
+            {webhook.data && (
+              <div className="sd-health-row">
+                <span className="sd-health-label">Webhook status</span>
+                <span className={!webhook.data.active ? 'sd-badge-light'
+                  : webhook.data.verificationStatus === 'VERIFIED' ? 'sd-badge-approved'
+                  : webhook.data.verificationStatus === 'FAILED' ? 'sd-badge-coral' : 'sd-badge-yellow'}>
+                  {!webhook.data.active ? 'Disabled'
+                    : webhook.data.verificationStatus === 'VERIFIED' ? 'Enabled · Verified'
+                    : webhook.data.verificationStatus === 'FAILED' ? 'Enabled · Verification failed' : 'Enabled · Not tested'}
+                </span>
+              </div>
+            )}
             <div className="sd-health-row">
               <span className="sd-health-label">Deliveries succeeded</span>
-              <span className="sd-health-val">{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'DELIVERED' || item.status === 'SUCCEEDED').length : 'Unavailable'}</span>
+              <span className="sd-health-val">{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'SUCCEEDED').length : 'Unavailable'}</span>
             </div>
             <div className="sd-health-row">
               <span className="sd-health-label">Retries exhausted</span>
-              <span className="sd-health-val">{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'FAILED' || item.status === 'DEAD').length : 'Unavailable'}</span>
+              <span className="sd-health-val">{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'FAILED').length : 'Unavailable'}</span>
             </div>
           </div>
           <p className="sd-cell-mute" style={{ marginTop: 12 }}>
