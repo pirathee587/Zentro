@@ -3,6 +3,7 @@
   --portal-width: 1360px;
   --portal-gutter: clamp(16px, 3vw, 24px);
   --portal-accent: var(--n3-accent);
+  --portal-accent-text: color-mix(in srgb, var(--n3-accent) 44%, var(--n3-ink));
   --portal-focus: color-mix(in srgb, var(--n3-accent) 66%, var(--n3-ink));
   --sd-font: 'Plus Jakarta Sans', system-ui, sans-serif;
   --bg1: var(--z-page-bg);
@@ -32,6 +33,7 @@ html[data-theme="dark"] :where(.customer-portal, .courier-portal, .dispatcher-po
   --chip: color-mix(in srgb, var(--n3-ink) 84%, var(--n3-page));
   --paper: color-mix(in srgb, var(--n3-ink) 94%, var(--n3-page));
   --portal-focus: color-mix(in srgb, var(--n3-accent) 72%, var(--n3-page));
+  --portal-accent-text: var(--portal-focus);
   color-scheme: dark;
 }
 
@@ -48,6 +50,7 @@ html[data-theme="dark"] :where(.customer-portal, .courier-portal, .dispatcher-po
     --chip: color-mix(in srgb, var(--n3-ink) 84%, var(--n3-page));
     --paper: color-mix(in srgb, var(--n3-ink) 94%, var(--n3-page));
     --portal-focus: color-mix(in srgb, var(--n3-accent) 72%, var(--n3-page));
+    --portal-accent-text: var(--portal-focus);
     color-scheme: dark;
   }
 }
@@ -55,6 +58,14 @@ html[data-theme="dark"] :where(.customer-portal, .courier-portal, .dispatcher-po
 :is(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal) :focus-visible {
   outline: 2px solid var(--portal-focus);
   outline-offset: 3px;
+}
+
+:where(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal, .user-edit-backdrop) button.bg-primary {
+  background-color: var(--portal-accent);
+}
+
+:where(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal, .user-edit-backdrop) button.bg-primary:hover:not(:disabled) {
+  background-color: var(--n3-accent-hover);
 }
 @media (max-width: 767px) {
   :is(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal) .sd-header-wrap {

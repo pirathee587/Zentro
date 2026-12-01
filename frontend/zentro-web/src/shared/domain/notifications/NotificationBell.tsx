@@ -83,7 +83,7 @@ function NotificationList({ portal, history = false, close }: { portal: Role; hi
     <ul className="zentro-inbox-list">
       {query.data?.items.map(item => (
         <li key={item.id} className={item.readAt ? '' : 'zentro-inbox-unread'}>
-          <Button type="button" onClick={() => void open(item)} disabled={read.isPending}>
+          <Button type="button" variant="secondary" onClick={() => void open(item)} disabled={read.isPending}>
             <span className="zentro-inbox-icon" aria-hidden="true">
               {item.type.includes('FAILED') || item.type.includes('REJECTED') || item.type.includes('BLOCKED') ? (
                 <AlertTriangle size={18} />
@@ -107,9 +107,9 @@ function NotificationList({ portal, history = false, close }: { portal: Role; hi
     </ul>
     {history && (
       <nav aria-label="Notification pages" className="zentro-inbox-pagination">
-        <Button disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button>
+        <Button variant="secondary" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button>
         <span> Page {page + 1} </span>
-        <Button disabled={!query.data || (page + 1) * 20 >= query.data.total} onClick={() => setPage(p => p + 1)}>Next</Button>
+        <Button variant="secondary" disabled={!query.data || (page + 1) * 20 >= query.data.total} onClick={() => setPage(p => p + 1)}>Next</Button>
       </nav>
     )}
   </>;

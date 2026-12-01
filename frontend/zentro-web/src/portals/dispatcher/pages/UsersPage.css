@@ -148,7 +148,6 @@
   border-radius: 10px;
   font-size: 13px;
 }
-.user-edit-dialog .staff-eyebrow { color: var(--portal-focus); }
 html[data-theme='dark'] .user-edit-dialog .staff-error {
   color: #fca5a5;
 }

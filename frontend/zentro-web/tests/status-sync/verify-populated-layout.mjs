@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const origin = 'http://127.0.0.1:28179';
@@ -24,6 +26,8 @@ const scenarios = [
 ];
 const selected = process.argv.length > 2 ? scenarios.filter(([, path]) => process.argv.includes(path)) : scenarios;
 assert.ok(selected.length, 'Select at least one known portal path');
+const screenshots = process.env.ZENTRO_LAYOUT_SCREENSHOTS;
+if (screenshots) mkdirSync(screenshots, { recursive: true });
 
 function response(path, role) {
   if (path.endsWith('/users/me')) return { id: courier, name: 'Fixture User', accountStatus: 'ACTIVE', merchantStatus: 'APPROVED' };
@@ -114,6 +118,10 @@ try {
           if (path.endsWith('/webhooks') || path.endsWith('/users')) {
             const dialog = await page.getByRole('dialog').boundingBox();
             assert.ok(dialog && dialog.x >= 0 && dialog.x + dialog.width <= width);
+          }
+          if (screenshots && width === 390) {
+            const name = path.slice(1).replaceAll('/', '-') + '-' + theme + '.png';
+            await page.screenshot({ path: join(screenshots, name) });
           }
           passed++;
         }

@@ -1322,7 +1322,7 @@ html[data-theme="dark"] .sd-metric-card {
 .staff-nav a:hover, .staff-nav a.active { color: var(--espresso, #1f1f1f); }
 .staff-main { width: min(calc(100% - 64px), 1160px); margin: 0 auto; padding: 42px 0 72px; }
 .staff-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; padding: clamp(30px,5vw,54px); border-radius: 24px; background: radial-gradient(ellipse at 85% 120%,rgba(222,169,100,.3),transparent 43%),linear-gradient(115deg,#232528,#3a3d42); color: #ffffff; }
-.staff-eyebrow { color: #ffd84d; font-size: 10px; font-weight: 800; letter-spacing: 1.7px; }
+.staff-eyebrow { color: var(--portal-accent-text); font-size: 10px; font-weight: 800; letter-spacing: 1.7px; }
 .staff-hero-status { flex: 0 0 auto; padding: 11px 15px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; color: #f5f4f3; font-size: 12px; font-weight: 700; }
 .staff-section { margin-top: 30px; }
 .staff-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 16px; }

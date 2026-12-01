@@ -53,8 +53,9 @@
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 9999px;
-  background: var(--surface, var(--cream, #f1f5f9));
-  color: var(--bronze, #a8742f);
+  background: color-mix(in srgb, var(--portal-accent) 14%, var(--card));
+  color: var(--portal-accent-text);
+  white-space: nowrap;
 }
 .zentro-inbox-mark-read {
   font-size: 12px !important;
@@ -62,7 +63,7 @@
   padding: 4px 8px !important;
   height: auto !important;
   background: transparent !important;
-  color: var(--bronze, #a8742f) !important;
+  color: var(--portal-accent-text) !important;
   border: none !important;
   box-shadow: none !important;
 }
@@ -124,7 +125,7 @@
   margin-bottom: 2px;
 }
 .zentro-inbox-list li:hover {
-  background: var(--surface, var(--cream, #f8fafc));
+  background: var(--chip);
 }
 .zentro-inbox-list li > button {
   display: flex;
@@ -139,13 +140,13 @@
   align-items: flex-start;
 }
 .zentro-inbox-list li > button:focus-visible {
-  outline: 2px solid var(--ochre, #e5b574);
+  outline: 2px solid var(--portal-focus);
   outline-offset: -2px;
 }
 .zentro-inbox-icon {
   flex-shrink: 0;
   margin-top: 2px;
-  color: var(--bronze, #a8742f);
+  color: var(--portal-accent-text);
 }
 .zentro-inbox-item-body {
   display: flex;
@@ -166,15 +167,15 @@
   color: var(--ink, #1e293b);
 }
 .zentro-inbox-unread {
-  background: color-mix(in srgb, var(--bronze, #a8742f) 8%, transparent);
+  background: color-mix(in srgb, var(--portal-accent) 8%, transparent);
 }
 .zentro-inbox-new {
   font-size: 10px;
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
-  background: var(--warm-pale, #fbe9cf);
-  color: var(--dark-umber, #2b1c0c);
+  background: color-mix(in srgb, var(--portal-accent) 20%, var(--card));
+  color: var(--ink);
 }
 .zentro-inbox-message {
   display: block;
@@ -196,7 +197,7 @@
 .zentro-inbox-view-all {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--bronze, #a8742f);
+  color: var(--portal-accent-text);
   text-decoration: none;
   display: inline-block;
   padding: 4px 8px;
