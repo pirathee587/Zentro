@@ -19,6 +19,7 @@ public class CourierDeliveryController {
   private final ProofOfDeliveryService service;
   public CourierDeliveryController(ProofOfDeliveryService service) { this.service = service; }
   @GetMapping
+  @PreAuthorize("hasRole('COURIER') and !hasRole('SERVICE')")
   public ResponseEntity<List<ProofRepository.DeliverySummary>> list(@AuthenticationPrincipal Jwt jwt) {
     return privateResponse(service.deliveries(jwt));
   }
@@ -35,6 +36,7 @@ public class CourierDeliveryController {
     return privateResponse(service.historicalProofs(jwt, offset));
   }
   @GetMapping("/{parcelId}")
+  @PreAuthorize("hasRole('COURIER') and !hasRole('SERVICE')")
   public ResponseEntity<ProofRepository.DeliverySummary> delivery(@PathVariable("parcelId") UUID parcelId,
       @AuthenticationPrincipal Jwt jwt) { return privateResponse(service.delivery(parcelId, jwt)); }
   @GetMapping("/{parcelId}/proof")

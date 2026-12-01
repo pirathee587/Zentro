@@ -67,7 +67,12 @@ export function CourierRoutePage() {
                       <p className="cs-muted">Assigned {assignedDate(stop.assignedAt)}</p>
                       <ProofBadge state={stop.completionState} />
                       <p className="cs-muted">{stop.status ? `Shipment status: ${stop.status.replaceAll('_', ' ')}` : 'Shipment status is unavailable.'}</p>
-                      {stop.recipient && <p className="cs-muted">{[stop.recipient.address, stop.recipient.city].filter(Boolean).join(' · ')}</p>}
+                      {stop.recipient && <p className="cs-muted">
+                        {[stop.recipient.name, stop.recipient.address, stop.recipient.city, stop.recipient.phone].filter(Boolean).join(' · ')}
+                      </p>}
+                      {(stop.size || stop.weightKg !== null) && <p className="cs-muted">
+                        {[stop.size, stop.weightKg !== null ? `${stop.weightKg} kg` : null].filter(Boolean).join(' · ')}
+                      </p>}
                     </div>
                     <div className="cs-actions"><Link to={`/courier/deliveries/${stop.parcelId}`}>View delivery</Link></div>
                   </li>

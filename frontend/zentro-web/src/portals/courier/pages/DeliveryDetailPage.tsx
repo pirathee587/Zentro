@@ -89,6 +89,9 @@ function DeliveryDetail({ deliveryId }: { deliveryId: string }) {
     : undefined;
   const trackingRef = delivery.data?.trackingRef ?? dashboardDelivery?.trackingRef ?? null;
   const parcelStatus = delivery.data?.parcelStatus ?? dashboardDelivery?.status ?? null;
+  const recipient = delivery.data?.assignmentStatus !== 'REJECTED'
+    ? delivery.data?.recipient ?? dashboardDelivery?.recipient : null;
+  const parcel = delivery.data?.parcel;
   const nextStatus = parcelStatus === 'CREATED' ? 'PICKED_UP'
     : parcelStatus === 'PICKED_UP' ? 'IN_TRANSIT'
       : parcelStatus === 'IN_TRANSIT' ? 'OUT_FOR_DELIVERY' : null;
@@ -117,6 +120,15 @@ function DeliveryDetail({ deliveryId }: { deliveryId: string }) {
               <strong>{new Date(delivery.data!.assignedAt).toLocaleString()}</strong>
             </div>
           </div>
+          {(recipient || parcel) && <dl className="courier-detail-summary">
+            {recipient?.name && <div className="courier-summary-item"><dt>Recipient</dt><dd>{recipient.name}</dd></div>}
+            {recipient?.address && <div className="courier-summary-item"><dt>Delivery address</dt>
+              <dd>{[recipient.address, recipient.city].filter(Boolean).join(' · ')}</dd></div>}
+            {recipient?.phone && <div className="courier-summary-item"><dt>Contact</dt><dd>{recipient.phone}</dd></div>}
+            {parcel && (parcel.size || parcel.weightKg || parcel.category) &&
+              <div className="courier-summary-item"><dt>Parcel</dt>
+                <dd>{[parcel.size, parcel.weightKg && `${parcel.weightKg} kg`, parcel.category].filter(Boolean).join(' · ')}</dd></div>}
+          </dl>}
           {!trackingRef && <p className="courier-muted">Tracking information is not available for this assignment yet.</p>}
           {actionNotice && <p role="status" className="courier-notice">{actionNotice}</p>}
           {delivery.data!.assignmentStatus === 'PENDING_ACCEPTANCE' && (

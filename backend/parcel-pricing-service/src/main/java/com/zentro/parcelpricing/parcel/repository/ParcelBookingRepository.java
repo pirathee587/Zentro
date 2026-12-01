@@ -112,6 +112,13 @@ public class ParcelBookingRepository {
 
   public record ParcelStatusRow(UUID id, String trackingRef, String status) {}
 
+  public List<ParcelBooking> findByIds(List<UUID> ids) {
+    if (ids.isEmpty()) return List.of();
+    return org.springframework.jdbc.core.simple.JdbcClient.create(jdbc)
+        .sql("SELECT " + COLUMNS + " FROM parcel.parcel WHERE id IN (:ids)")
+        .param("ids", ids).query(ROW_MAPPER).list();
+  }
+
   public List<ParcelStatusRow> findStatuses(List<UUID> ids) {
     if (ids.isEmpty()) return List.of();
     return org.springframework.jdbc.core.simple.JdbcClient.create(jdbc).sql("""

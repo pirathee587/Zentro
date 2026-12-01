@@ -106,7 +106,7 @@ public class PodGrpcSecurityInterceptor implements ServerInterceptor {
   static boolean serviceClientMayCall(String clientId, String method) {
     if (clientId == null || method == null) return false;
     return switch (clientId) {
-      case "zentro-dispatch-service" -> Set.of("GetParcel", "CompleteParcelDelivery", "UpdateCourierParcelStatus").contains(method);
+      case "zentro-dispatch-service" -> Set.of("GetParcel", "GetParcelStatuses", "CompleteParcelDelivery", "UpdateCourierParcelStatus").contains(method);
       case "zentro-tracking-service" -> Set.of("GetParcel", "GetParcelStatuses", "GetCustomerDashboardSummary", "ListCustomerParcels", "GetCustomerParcel",
           "GetCustomerParcelById", "GetCustomerLiveParcel", "GetCustomerParcelHistory", "GetPublicTracking",
           "EstimateDeliveryFee").contains(method);

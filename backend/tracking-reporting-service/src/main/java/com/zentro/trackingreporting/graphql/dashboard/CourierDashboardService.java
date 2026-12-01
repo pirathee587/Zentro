@@ -90,6 +90,18 @@ public class CourierDashboardService {
           });
           parcel.setTrackingRef(source.getTrackingNumber());
           parcel.setStatus(TrackingStatus.fromString(source.getStatus()));
+          if (source.hasRecipient()) {
+            var recipient = source.getRecipient();
+            parcel.setRecipientName(recipient.getName());
+            parcel.setRecipientPhone(recipient.getPhone());
+            parcel.setRecipientAddress(recipient.getAddress());
+            parcel.setRecipientCity(recipient.getCity().isBlank() ? null : recipient.getCity());
+          }
+          if (source.hasParcel()) {
+            var details = source.getParcel();
+            if (!details.getWeightKg().isBlank()) parcel.setWeightKg(new java.math.BigDecimal(details.getWeightKg()));
+            if (!details.getSize().isBlank()) parcel.setSize(details.getSize());
+          }
         }
       }
       var terminalIds = projections.values().stream().filter(p -> terminal(p.getStatus()))

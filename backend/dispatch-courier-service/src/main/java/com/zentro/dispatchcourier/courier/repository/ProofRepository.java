@@ -25,15 +25,18 @@ public class ProofRepository {
 
   public record DeliverySummary(UUID parcelId, UUID courierId, Instant assignedAt,
       UUID proofId, String completionState, String assignmentStatus, Instant respondedAt, String rejectionReason,
-      String trackingRef, String parcelStatus) {
+      String trackingRef, String parcelStatus, DeliveryRecipient recipient, DeliveryParcel parcel) {
     public DeliverySummary(UUID parcelId, UUID courierId, Instant assignedAt, UUID proofId, String completionState,
         String assignmentStatus, Instant respondedAt, String rejectionReason) {
-      this(parcelId, courierId, assignedAt, proofId, completionState, assignmentStatus, respondedAt, rejectionReason, null, null);
+      this(parcelId, courierId, assignedAt, proofId, completionState, assignmentStatus, respondedAt, rejectionReason,
+          null, null, null, null);
     }
     public DeliverySummary(UUID parcelId, UUID courierId, Instant assignedAt, UUID proofId, String completionState) {
       this(parcelId, courierId, assignedAt, proofId, completionState, "PENDING_ACCEPTANCE", null, null);
     }
   }
+  public record DeliveryRecipient(String name, String phone, String address, String city) {}
+  public record DeliveryParcel(String weightKg, String size, String category) {}
   public record Submission(ProofOfDelivery proof, boolean created) {}
   public record Claim(UUID proofId, UUID parcelId, UUID leaseToken, int attempts, PropagationMetadata propagation) {
     public Claim(UUID proofId, UUID parcelId, UUID leaseToken, int attempts) {

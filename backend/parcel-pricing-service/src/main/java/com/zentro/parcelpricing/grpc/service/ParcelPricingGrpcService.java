@@ -95,11 +95,7 @@ public class ParcelPricingGrpcService extends ParcelPricingServiceGrpc.ParcelPri
 
     bookingRepository.findById(parcelId).ifPresentOrElse(
         parcel -> {
-          responseObserver.onNext(ParcelResponse.newBuilder()
-              .setParcelId(parcel.id().toString())
-              .setTrackingNumber(parcel.trackingRef())
-              .setStatus(parcel.status().name())
-              .build());
+          responseObserver.onNext(toParcelResponse(parcel, request.getIncludeDeliveryDetails()));
           responseObserver.onCompleted();
         },
         () -> responseObserver.onError(Status.NOT_FOUND.withDescription("Parcel not found").asRuntimeException())
@@ -120,12 +116,35 @@ public class ParcelPricingGrpcService extends ParcelPricingServiceGrpc.ParcelPri
       return;
     }
     var response = GetParcelStatusesResponse.newBuilder();
-    for (var row : bookingRepository.findStatuses(ids)) {
-      response.addParcels(ParcelResponse.newBuilder().setParcelId(row.id().toString())
-          .setTrackingNumber(row.trackingRef()).setStatus(row.status()));
+    if (request.getIncludeDeliveryDetails()) {
+      bookingRepository.findByIds(ids).forEach(parcel -> response.addParcels(toParcelResponse(parcel, true)));
+    } else {
+      for (var row : bookingRepository.findStatuses(ids)) {
+        response.addParcels(ParcelResponse.newBuilder().setParcelId(row.id().toString())
+            .setTrackingNumber(row.trackingRef()).setStatus(row.status()));
+      }
     }
     observer.onNext(response.build());
     observer.onCompleted();
+  }
+
+  private static ParcelResponse toParcelResponse(
+      com.zentro.parcelpricing.parcel.entity.ParcelBooking booking, boolean includeDetails) {
+    var builder = ParcelResponse.newBuilder().setParcelId(booking.id().toString())
+        .setTrackingNumber(booking.trackingRef()).setStatus(booking.status().name());
+    if (includeDetails) {
+      var recipient = booking.recipient();
+      if (recipient != null) {
+        builder.setRecipient(ParcelContactProto.newBuilder().setName(nullToEmpty(recipient.name()))
+            .setPhone(nullToEmpty(recipient.phone())).setAddress(nullToEmpty(recipient.address()))
+            .setCity(nullToEmpty(recipient.city())));
+      }
+      builder.setParcel(ParcelDetailsProto.newBuilder()
+          .setWeightKg(booking.weightKg() == null ? "" : booking.weightKg().toPlainString())
+          .setSize(booking.size() == null ? "" : booking.size().name())
+          .setCategory(nullToEmpty(booking.category())));
+    }
+    return builder.build();
   }
 
   @Override

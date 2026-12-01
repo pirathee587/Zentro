@@ -127,6 +127,12 @@ function ArchiveHistory({ user, action }: { user: NonNullable<ReturnType<typeof 
               <div>
                 <h3>{row.trackingRef || `Parcel ${row.parcelId}`}</h3>
                 <p className="cs-muted">Assigned {assignedDate(row.assignedAt)} · Failed</p>
+                {row.recipient && <p className="cs-muted">
+                  {[row.recipient.name, row.recipient.address, row.recipient.city, row.recipient.phone].filter(Boolean).join(' · ')}
+                </p>}
+                {row.parcel && <p className="cs-muted">
+                  {[row.parcel.size, row.parcel.weightKg && `${row.parcel.weightKg} kg`, row.parcel.category].filter(Boolean).join(' · ')}
+                </p>}
               </div>
               <Link to={`/courier/deliveries/${row.parcelId}`}>View delivery</Link>
             </li>)}</ul>}
@@ -308,6 +314,12 @@ function HistoryRecords({ switchView }: { switchView: React.ReactNode }) {
                       Assigned {assignedDate(row.assignedAt)}
                       {row.parcelStatus ? ` · ${row.parcelStatus.replaceAll('_', ' ')}` : ''}
                     </p>
+                    {row.recipient && <p className="cs-muted">
+                      {[row.recipient.name, row.recipient.address, row.recipient.city, row.recipient.phone].filter(Boolean).join(' · ')}
+                    </p>}
+                    {row.parcel && <p className="cs-muted">
+                      {[row.parcel.size, row.parcel.weightKg && `${row.parcel.weightKg} kg`, row.parcel.category].filter(Boolean).join(' · ')}
+                    </p>}
                     {row.proofId ? <ProofBadge state={row.completionState} />
                       : <span className="cs-badge">{row.parcelStatus === 'FAILED' ? 'Delivery failed' : 'Assignment rejected'}</span>}
                   </div>

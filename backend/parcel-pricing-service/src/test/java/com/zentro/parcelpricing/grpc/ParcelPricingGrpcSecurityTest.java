@@ -129,10 +129,11 @@ class ParcelPricingGrpcSecurityTest {
   }
 
   @Test
-  void statusBatchIsRestrictedToTrackingAndReturnsOnlyMinimalRows() {
+  void statusBatchReturnsMinimalRowsByDefaultAndRestrictsOptInDetails() {
     UUID parcel = UUID.randomUUID();
     UUID missing = UUID.randomUUID();
     when(jwtDecoder.decode("tracking")).thenReturn(jwt("zentro-tracking-service", List.of("SERVICE"), ""));
+    when(jwtDecoder.decode("dispatch")).thenReturn(jwt("zentro-dispatch-service", List.of("SERVICE"), ""));
     when(jwtDecoder.decode("notification")).thenReturn(jwt("zentro-notification-service", List.of("SERVICE"), "pod:read"));
     when(bookingRepository.findStatuses(List.of(parcel, missing))).thenReturn(
         List.of(new ParcelBookingRepository.ParcelStatusRow(parcel, "ZT-BATCH", "IN_TRANSIT")));
@@ -146,7 +147,25 @@ class ParcelPricingGrpcSecurityTest {
       assertThat(result.getParcelId()).isEqualTo(parcel.toString());
       assertThat(result.getTrackingNumber()).isEqualTo("ZT-BATCH");
       assertThat(result.getStatus()).isEqualTo("IN_TRANSIT");
+      assertThat(result.hasRecipient()).isFalse();
+      assertThat(result.hasParcel()).isFalse();
     });
+    var booking = mock(com.zentro.parcelpricing.parcel.entity.ParcelBooking.class);
+    when(booking.id()).thenReturn(parcel);
+    when(booking.trackingRef()).thenReturn("ZT-BATCH");
+    when(booking.status()).thenReturn(ParcelStatus.IN_TRANSIT);
+    when(booking.recipient()).thenReturn(new com.zentro.parcelpricing.parcel.entity.ParcelBooking.Contact(
+        "Synthetic recipient", "0000000000", "Synthetic address", "Colombo"));
+    when(booking.weightKg()).thenReturn(new java.math.BigDecimal("2.5"));
+    when(bookingRepository.findByIds(List.of(parcel, missing))).thenReturn(List.of(booking));
+    var details = request.toBuilder().setIncludeDeliveryDetails(true).build();
+    assertThat(stubWithToken("dispatch").getParcelStatuses(details).getParcels(0).getRecipient().getPhone())
+        .isEqualTo("0000000000");
+    assertThat(stubWithToken("tracking").getParcelStatuses(details).getParcels(0).getParcel().getWeightKg())
+        .isEqualTo("2.5");
+    assertThatThrownBy(() -> stubWithToken("notification").getParcelStatuses(details))
+        .isInstanceOf(StatusRuntimeException.class)
+        .extracting(e -> ((StatusRuntimeException) e).getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
     var oversized = GetParcelStatusesRequest.newBuilder().addAllParcelIds(
         java.util.Collections.nCopies(101, parcel.toString())).build();
     assertThatThrownBy(() -> stubWithToken("tracking").getParcelStatuses(oversized))

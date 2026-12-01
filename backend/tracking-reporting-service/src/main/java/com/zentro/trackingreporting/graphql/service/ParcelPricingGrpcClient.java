@@ -126,7 +126,7 @@ public class ParcelPricingGrpcClient {
     try {
       return stub.withDeadlineAfter(5, TimeUnit.SECONDS)
           .getParcel(com.zentro.contracts.parcel.v1.GetParcelRequest.newBuilder()
-              .setParcelId(parcelId.toString()).build());
+              .setParcelId(parcelId.toString()).setIncludeDeliveryDetails(true).build());
     } catch (StatusRuntimeException error) {
       throw mapException(error);
     }
@@ -138,7 +138,8 @@ public class ParcelPricingGrpcClient {
       var batch = parcelIds.subList(from, Math.min(from + MAX_STATUS_BATCH, parcelIds.size()));
       try {
         results.addAll(stub.withDeadlineAfter(5, TimeUnit.SECONDS).getParcelStatuses(
-            GetParcelStatusesRequest.newBuilder().addAllParcelIds(batch.stream().map(UUID::toString).toList()).build())
+            GetParcelStatusesRequest.newBuilder().addAllParcelIds(batch.stream().map(UUID::toString).toList())
+                .setIncludeDeliveryDetails(true).build())
             .getParcelsList());
       } catch (StatusRuntimeException failure) {
         if (failure.getStatus().getCode() == Status.Code.UNIMPLEMENTED) {

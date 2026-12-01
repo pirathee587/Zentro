@@ -25,7 +25,7 @@ public class CourierAssignmentSnapshotRepository {
         SELECT a.parcel_id, a.assigned_at, p.id AS proof_id, p.completion_state, p.completed_at
         FROM dispatch.delivery_assignment a
         LEFT JOIN dispatch.proof_of_delivery p ON p.parcel_id = a.parcel_id
-        WHERE a.courier_user_id = ? AND a.courier_profile_id = ?
+        WHERE a.courier_user_id = ? AND a.courier_profile_id = ? AND a.assignment_status <> 'REJECTED'
         ORDER BY a.assigned_at, a.parcel_id LIMIT 5001
         """, (rs, index) -> {
           OffsetDateTime completed = rs.getObject("completed_at", OffsetDateTime.class);

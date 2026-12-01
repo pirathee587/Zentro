@@ -5,6 +5,8 @@ export type CompletionState = 'PENDING' | 'COMPLETED' | 'REJECTED' | 'BLOCKED';
 export type AssignmentStatus = 'PENDING_ACCEPTANCE' | 'ACCEPTED' | 'REJECTED';
 export interface DeliverySummary {
   trackingRef?: string | null; parcelStatus?: string | null;
+  recipient?: { name: string; phone: string; address: string; city: string | null } | null;
+  parcel?: { weightKg: string; size: string; category: string } | null;
   parcelId: string; courierId: string; assignedAt: string;
   proofId: string | null; completionState: CompletionState | null;
   assignmentStatus?: AssignmentStatus; respondedAt?: string | null; rejectionReason?: string | null;
