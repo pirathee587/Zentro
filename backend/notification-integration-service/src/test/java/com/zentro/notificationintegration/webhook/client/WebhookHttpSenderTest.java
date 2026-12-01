@@ -69,6 +69,72 @@ class WebhookHttpSenderTest {
     assertThat(sent.timeout()).contains(readTimeout);
   }
 
+  @Test
+  void httpsTransportPreservesSignedBytesRefusesRedirectsAndChecksHostname(
+      @org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+    var keystorePath = directory.resolve("tls-fixture.p12");
+    String executable = System.getProperty("os.name").startsWith("Windows") ? "keytool.exe" : "keytool";
+    var keys = new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"),"bin",executable).toString(),
+        "-genkeypair","-alias","local","-keyalg","RSA","-keysize","2048","-validity","2",
+        "-dname","CN=localhost","-ext","SAN=dns:localhost","-storetype","PKCS12",
+        "-keystore",keystorePath.toString(),"-storepass","synthetic-fixture")
+        .redirectError(ProcessBuilder.Redirect.DISCARD).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+    assertThat(keys.waitFor(15,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+    assertThat(keys.exitValue()).isZero();
+    var keystore = java.security.KeyStore.getInstance("PKCS12");
+    try (var stream = java.nio.file.Files.newInputStream(keystorePath)) {
+      keystore.load(stream,"synthetic-fixture".toCharArray());
+    }
+    var kmf = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm());
+    kmf.init(keystore,"synthetic-fixture".toCharArray());
+    var tmf = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+    tmf.init(keystore);
+    var serverTls = javax.net.ssl.SSLContext.getInstance("TLS");
+    serverTls.init(kmf.getKeyManagers(),null,null);
+    var clientTrust = javax.net.ssl.SSLContext.getInstance("TLS");
+    clientTrust.init(null,tmf.getTrustManagers(),null);
+    var server = com.sun.net.httpserver.HttpsServer.create(
+        new java.net.InetSocketAddress(java.net.InetAddress.getByName("127.0.0.1"),0),0);
+    server.setHttpsConfigurator(new com.sun.net.httpserver.HttpsConfigurator(serverTls));
+    var body = new java.util.concurrent.atomic.AtomicReference<byte[]>();
+    var signature = new java.util.concurrent.atomic.AtomicReference<String>();
+    var redirected = new java.util.concurrent.atomic.AtomicBoolean();
+    server.createContext("/receiver", exchange -> {
+      try (exchange) {
+        body.set(exchange.getRequestBody().readAllBytes());
+        signature.set(exchange.getRequestHeaders().getFirst(WebhookHttpSender.SIGNATURE_HEADER));
+        exchange.getResponseHeaders().set("Location","/redirect");
+        exchange.sendResponseHeaders(307,-1);
+      }
+    });
+    server.createContext("/redirect", exchange -> {
+      try (exchange) {
+        redirected.set(true);
+        exchange.sendResponseHeaders(204,-1);
+      }
+    });
+    server.start();
+    var properties = new com.zentro.notificationintegration.webhook.config.WebhookProperties(
+        true,true,"","fixture",null,new com.zentro.notificationintegration.webhook.config.WebhookProperties.Http(2000,3000),null);
+    var checked = new com.zentro.notificationintegration.webhook.validation.WebhookUrlValidator(properties);
+    var transport = new WebhookHttpSender(properties,checked,clientTrust);
+    try {
+      URI url = checked.validate("https://localhost:" + server.getAddress().getPort() + "/receiver");
+      String exact = "{\"value\":\"caf\u00e9\"}";
+      var result = transport.send(new SignedRequest(url,"fixture","parcel.created",123,"fixture-signature",exact));
+      assertThat(result.status()).isEqualTo(307);
+      assertThat(body.get()).isEqualTo(exact.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      assertThat(signature.get()).isEqualTo("fixture-signature");
+      assertThat(redirected).isFalse();
+      var wrongHost = checked.validate("https://127.0.0.1:" + server.getAddress().getPort() + "/receiver");
+      assertThat(transport.send(new SignedRequest(wrongHost,"fixture","parcel.created",123,"fixture-signature",exact))
+          .hasResponse()).isFalse();
+    } finally {
+      transport.close();
+      server.stop(0);
+    }
+  }
+
   @ParameterizedTest(name = "HTTP response {0} mapped to status result")
   @ValueSource(ints = {200, 201, 204, 301, 302, 400, 401, 403, 404, 408, 429, 500, 502, 503, 504})
   @DisplayName("HTTP responses return their status code with null error")

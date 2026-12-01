@@ -9,14 +9,17 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.jar.JarFile;
 import java.util.stream.Stream;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -47,6 +50,8 @@ import org.testcontainers.lifecycle.Startables;
 @Testcontainers(disabledWithoutDocker = true)
 @Execution(ExecutionMode.SAME_THREAD)
 abstract class DisposableGatewayStack {
+  private static Path runtimeDirectory;
+  private static final Map<String, Path> runtimeJars = new HashMap<>();
   protected static final boolean PERF = Boolean.getBoolean("zentro.perf");
   protected static Process s3;
   protected static Process s4;
@@ -83,12 +88,12 @@ abstract class DisposableGatewayStack {
       .withExposedPorts(8080)
       .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN_USER)
       .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD)
-      .withEnv("JAVA_OPTS_APPEND", "-Xms192m -Xmx384m")
+      .withEnv("JAVA_OPTS_APPEND", "-XX:ActiveProcessorCount=2 -Xms192m -Xmx384m")
       .withCopyFileToContainer(MountableFile.forHostPath(REPO.resolve("infra/keycloak/realm-export.json")),
           "/opt/keycloak/data/import/zentro-realm.json")
       .withCommand("start-dev", "--import-realm", "--http-enabled=true", "--hostname-strict=false")
       .waitingFor(Wait.forHttp("/realms/zentro/.well-known/openid-configuration").forStatusCode(200)
-          .withStartupTimeout(Duration.ofMinutes(2)));
+          .withStartupTimeout(Duration.ofMinutes(4)));
   private static final boolean KAFKA_STATUS = Boolean.getBoolean("zentro.e2e.kafkaStatus");
   private static final int HTTP_BASE = KAFKA_STATUS ? freePortBlock(30000, 6) : 18080;
   private static final int GRPC_BASE = KAFKA_STATUS ? freePortBlock(45000, 3) : 9081;
@@ -200,7 +205,16 @@ abstract class DisposableGatewayStack {
       jwksServer = null;
       jwksUri = null;
     }
-    KEYCLOAK.stop(); KAFKA.stop(); POSTGRES.stop();
+    try {
+      KEYCLOAK.stop(); KAFKA.stop(); POSTGRES.stop();
+    } finally {
+      for (Path jar : runtimeJars.values()) Files.deleteIfExists(jar);
+      runtimeJars.clear();
+      if (runtimeDirectory != null) {
+        Files.deleteIfExists(runtimeDirectory);
+        runtimeDirectory = null;
+      }
+    }
   }
 
   /** Test-fixture equivalent of a manual Keycloak admin action; production approval does not do this today. */
@@ -229,6 +243,8 @@ abstract class DisposableGatewayStack {
         Map.entry("SERVICE_CLIENT_ID", "zentro-parcel-service"), Map.entry("SERVICE_CLIENT_SECRET", PARCEL_SERVICE_SECRET),
         Map.entry("KAFKA_BOOTSTRAP_SERVERS", KAFKA.getBootstrapServers()),
         Map.entry("OUTBOX_PUBLISHER_ENABLED", "true"),
+        Map.entry("ZENTRO_ASSIGNMENT_ELIGIBLE_STATUSES", "CREATED,PICKED_UP"),
+        Map.entry("ZENTRO_ASSIGNMENT_DISPATCH_BASE_URL", fixtureUrl(18083)),
         Map.entry("GRPC_SERVER_PORT", Integer.toString(fixtureGrpcPort(9082))));
     s2 = launch("parcel-pricing-service", fixturePort(18082), parcelConfiguration);
     s5 = launch("notification-integration-service", fixturePort(18085), Map.ofEntries(
@@ -238,8 +254,11 @@ abstract class DisposableGatewayStack {
         Map.entry("SERVICE_TOKEN_URI", issuer + "/protocol/openid-connect/token"),
         Map.entry("SERVICE_CLIENT_ID", "zentro-notification-service"), Map.entry("SERVICE_CLIENT_SECRET", NOTIFICATION_SERVICE_SECRET),
         Map.entry("PARCEL_GRPC_HOST", "127.0.0.1"), Map.entry("PARCEL_GRPC_PORT", Integer.toString(fixtureGrpcPort(9082))),
+        Map.entry("DISPATCH_GRPC_HOST", "127.0.0.1"), Map.entry("DISPATCH_GRPC_PORT", Integer.toString(fixtureGrpcPort(9083))),
         Map.entry("KAFKA_BOOTSTRAP_SERVERS", KAFKA.getBootstrapServers()),
-        Map.entry("NOTIFICATIONS_CONSUMER_ENABLED", "true"), Map.entry("WEBHOOKS_ENABLED", "true"), Map.entry("WEBHOOKS_ALLOW_INSECURE_LOCAL", "true"),
+        Map.entry("NOTIFICATIONS_CONSUMER_ENABLED", "true"),
+        Map.entry("INBOX_CONSUMER_ENABLED", System.getProperty("zentro.e2e.privatePhoto", "false")),
+        Map.entry("WEBHOOKS_ENABLED", "true"), Map.entry("WEBHOOKS_ALLOW_INSECURE_LOCAL", "true"),
         Map.entry("WEBHOOK_SECRET_KEY", Base64.getEncoder().encodeToString(new byte[32])), Map.entry("WEBHOOK_RETRY_POLL_MS", "100"),
         Map.entry("WEBHOOK_RETRY_BASE_DELAY_MS", "100"), Map.entry("WEBHOOK_RETRY_MAX_DELAY_MS", "500"), Map.entry("SERVER_PORT", "18085")));
     if (PERF) {
@@ -290,22 +309,64 @@ abstract class DisposableGatewayStack {
     System.out.print(output);
   }
 
-  protected static Process launch(String module, int port, Map<String, String> properties) throws Exception {
-    Path jar = MODULE.getParent().resolve(module + "/target/" + module + "-0.1.0-SNAPSHOT.jar");
-    if (!java.nio.file.Files.isRegularFile(jar)) throw new IllegalStateException("Expected packaged service jar: " + jar);
-    ProcessBuilder builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-        "-Xms96m", "-Xmx256m", "-Xlog:gc:file=" + MODULE.resolve("target/gc-" + module + ".log"), "-jar", jar.toString());
-    builder.environment().putAll(properties);
-    if (KAFKA_STATUS) {
-      builder.environment().put("SPRING_CONFIG_IMPORT", "");
-      builder.environment().put("KEYCLOAK_ADMIN_URL", keycloak());
-      builder.environment().put("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN_USER);
-      builder.environment().put("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD);
-      builder.environment().put("SMTP_HOST", "127.0.0.1");
-      builder.environment().put("SMTP_PORT", "9");
-      builder.environment().put("SMTP_USER", "");
-      builder.environment().put("SMTP_PASSWORD", "");
+  private static void assertFixtureDestinations(Map<String, String> properties) {
+    var localHosts = java.util.Set.of("localhost", "127.0.0.1", "::1", "[::1]");
+    for (var entry : properties.entrySet()) {
+      String value = entry.getValue();
+      if (value.startsWith("jdbc:")) {
+        if (!value.startsWith("jdbc:postgresql://" + POSTGRES.getHost() + ":" + POSTGRES.getMappedPort(5432) + "/"))
+          throw new IllegalStateException("Service database is outside the disposable fixture");
+      } else if (value.startsWith("http://") || value.startsWith("https://")) {
+        String host = URI.create(value).getHost();
+        if (!localHosts.contains(host))
+          throw new IllegalStateException("Service destination is outside loopback: " + entry.getKey());
+      }
+      if (entry.getKey().endsWith("_GRPC_HOST") && !localHosts.contains(value))
+        throw new IllegalStateException("Service gRPC destination is outside loopback: " + entry.getKey());
+      if (entry.getKey().endsWith("KAFKA_BOOTSTRAP_SERVERS") && !value.equals(KAFKA.getBootstrapServers()))
+        throw new IllegalStateException("Service broker is outside the disposable fixture");
     }
+  }
+
+  private static synchronized Path runtimeJar(String module) throws Exception {
+    if (runtimeJars.containsKey(module)) return runtimeJars.get(module);
+    Path source = MODULE.getParent().resolve(module + "/target/" + module + "-0.1.0-SNAPSHOT.jar");
+    if (!Files.isRegularFile(source)) throw new IllegalStateException("Expected packaged service jar: " + source);
+    if (runtimeDirectory == null) runtimeDirectory = Files.createTempDirectory("zentro-gateway-jars-");
+    Path snapshot = runtimeDirectory.resolve(source.getFileName());
+    try {
+      Files.copy(source, snapshot);
+      try (var archive = new JarFile(snapshot.toFile())) {
+        if (archive.getManifest() == null || archive.getManifest().getMainAttributes().getValue("Start-Class") == null) {
+          throw new IllegalStateException("Expected an executable Spring Boot archive for " + module);
+        }
+      }
+    } catch (Exception failure) {
+      Files.deleteIfExists(snapshot);
+      throw failure;
+    }
+    runtimeJars.put(module, snapshot);
+    return snapshot;
+  }
+
+  protected static Process launch(String module, int port, Map<String, String> properties) throws Exception {
+    assertFixtureDestinations(properties);
+    // Spring Boot reads nested libraries lazily. A concurrent Maven package can rewrite target JARs.
+    Path jar = runtimeJar(module);
+    ProcessBuilder builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+        "-XX:ActiveProcessorCount=2", "-Xms96m", "-Xmx256m", "-Xlog:gc:file=" + MODULE.resolve("target/gc-" + module + ".log"), "-jar", jar.toString());
+    // Do not inherit Spring options, credentials, proxies or service destinations from the host.
+    builder.environment().keySet().removeIf(key -> !java.util.Set.of(
+        "SYSTEMROOT", "WINDIR", "TMP", "TEMP", "PATH", "HOME", "USERPROFILE", "LANG").contains(key.toUpperCase(java.util.Locale.ROOT)));
+    builder.environment().putAll(properties);
+    builder.environment().put("SPRING_CONFIG_IMPORT", "");
+    builder.environment().put("KEYCLOAK_ADMIN_URL", keycloak());
+    builder.environment().put("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN_USER);
+    builder.environment().put("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD);
+    builder.environment().put("SMTP_HOST", "127.0.0.1");
+    builder.environment().put("SMTP_PORT", "9");
+    builder.environment().put("SMTP_USER", "");
+    builder.environment().put("SMTP_PASSWORD", "");
     builder.environment().put("SERVER_ADDRESS", "127.0.0.1");
     if (module.equals("dispatch-courier-service")) {
       // S3 Flyway is off by default (shared Supabase safety). Enable it only for this disposable Testcontainers database.
@@ -329,7 +390,7 @@ abstract class DisposableGatewayStack {
     try {
       Awaitility.await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofMillis(250)).until(() -> {
       if (!process.isAlive()) throw new IllegalStateException(module + " exited during startup");
-      try { return HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health")).timeout(Duration.ofSeconds(3)).GET().build(),
+      try { return HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health/liveness")).timeout(Duration.ofSeconds(3)).GET().build(),
           HttpResponse.BodyHandlers.discarding()).statusCode() == 200; }
       catch (Exception ignored) { return false; }
       });

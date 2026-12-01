@@ -165,7 +165,7 @@ services:
     entrypoint: [/bin/bash, -ec]
     command:
       - |
-        for topic in parcel.created parcel.status.updated notification.parcel notification.assignment notification.proof delivery.assigned delivery.reassigned delivery.cancelled delivery.accepted delivery.rejected; do
+        for topic in parcel.created parcel.status.updated notification.parcel notification.assignment notification.proof notification.earnings delivery.assigned delivery.reassigned delivery.cancelled delivery.accepted delivery.rejected; do
           kafka-topics --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
         done
 

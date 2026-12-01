@@ -18,4 +18,9 @@ public class WebhookReplayService {
   public ReplayResult replay(UUID deliveryId, String dispatcherSubject) {
     return deliveries.replayFailed(deliveryId, dispatcherSubject, WebhookDeliveryService.DISABLED_ERROR);
   }
+  @Transactional
+  public ReplayResult replayForMerchant(UUID deliveryId,String subject) {
+    return deliveries.replayFailed(deliveryId,subject,WebhookDeliveryService.DISABLED_ERROR,subject);
+  }
+
 }

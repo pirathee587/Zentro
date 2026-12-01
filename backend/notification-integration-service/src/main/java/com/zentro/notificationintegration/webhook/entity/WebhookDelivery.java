@@ -24,8 +24,15 @@ public record WebhookDelivery(
     String lastError,
     OffsetDateTime nextAttemptAt,
     OffsetDateTime createdAt,
-    OffsetDateTime updatedAt
+    OffsetDateTime updatedAt,
+    String merchantId
 ) {
+  public WebhookDelivery(UUID id,UUID subscriptionId,UUID eventId,String eventType,UUID parcelId,
+      WebhookDeliveryStatus status,int attempts,Integer responseStatus,String lastError,
+      OffsetDateTime nextAttemptAt,OffsetDateTime createdAt,OffsetDateTime updatedAt) {
+    this(id,subscriptionId,eventId,eventType,parcelId,status,attempts,responseStatus,lastError,nextAttemptAt,createdAt,updatedAt,null);
+  }
+
   /**
    * High-level response classification of the latest attempt.
    * Null if the delivery is still pending and has not been attempted yet.

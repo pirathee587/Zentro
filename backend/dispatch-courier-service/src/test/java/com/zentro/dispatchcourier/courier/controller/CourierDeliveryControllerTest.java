@@ -139,6 +139,34 @@ class CourierDeliveryControllerTest {
     mvc.perform(get(ROOT).with(courier())).andExpect(status().isOk()).andExpect(jsonPath("$[0].parcelId").value(PARCEL.toString()))
         .andExpect(jsonPath("$[0].recipientName").doesNotExist()).andExpect(jsonPath("$[0].proofReference").doesNotExist());
   }
+  @Test void historyEndpointsEnforceRoleOffsetAndOwnerScope() throws Exception {
+    UUID auditId = UUID.randomUUID(), revisionId = UUID.randomUUID(), proofId = UUID.randomUUID();
+    when(proofs.formerAssignments(PROFILE, 0)).thenReturn(List.of(
+        new ProofRepository.FormerAssignment(auditId, PARCEL, "REASSIGNED", Instant.now())));
+    when(proofs.historicalProofs(PROFILE, USER, "keycloak-subject-distinct-from-both-UUIDs", 0)).thenReturn(List.of(
+        new ProofRepository.HistoricalProofRevision(revisionId, proofId, PARCEL, 1, "Nimal", null, "REF-1",
+            Instant.now(), "REJECTED", "Blurry photo", "PENDING", null)));
+    for (String path : List.of(ROOT + "/history/assignments", ROOT + "/history/proofs")) {
+      mvc.perform(get(path)).andExpect(status().isUnauthorized());
+      for (String role : List.of("CUSTOMER", "MERCHANT", "DISPATCHER", "SERVICE")) {
+        mvc.perform(get(path).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role))))
+            .andExpect(status().isForbidden());
+      }
+      mvc.perform(get(path + "?offset=-1").with(courier())).andExpect(status().isBadRequest());
+    }
+    mvc.perform(get(ROOT + "/history/assignments").with(courier()))
+        .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$[0].auditId").value(auditId.toString()))
+        .andExpect(jsonPath("$[0].outcome").value("REASSIGNED"));
+    mvc.perform(get(ROOT + "/history/proofs").with(courier()))
+        .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$[0].revisionId").value(revisionId.toString()))
+        .andExpect(jsonPath("$[0].reviewStatus").value("REJECTED"))
+        .andExpect(jsonPath("$[0].rejectionReason").value("Blurry photo"))
+        .andExpect(jsonPath("$[0].objectPath").doesNotExist());
+    verify(proofs).formerAssignments(PROFILE, 0);
+    verify(proofs).historicalProofs(PROFILE, USER, "keycloak-subject-distinct-from-both-UUIDs", 0);
+  }
   @Test void replayIs200AndConflictingProof409() throws Exception {
     var proof = new ProofOfDelivery(UUID.randomUUID(), PARCEL, "Nimal", null, "REF-1", "actor", Instant.now(), "PENDING", null);
     when(proofs.saveOwned(any(), any(), any(), any(), any())).thenReturn(new ProofRepository.Submission(proof, false));

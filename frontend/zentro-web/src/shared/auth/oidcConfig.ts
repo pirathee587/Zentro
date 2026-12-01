@@ -78,51 +78,29 @@ oidcManager.signinRedirect = async function (args) {
   return originalSigninRedirect(args);
 };
 
-const originalSignoutRedirect = oidcManager.signoutRedirect.bind(oidcManager);
 oidcManager.signoutRedirect = async function (args) {
-  // 1. Retrieve current user tokens before removal to terminate server-side session
-  let currentUser = null;
-  try {
-    currentUser = await oidcManager.getUser();
-  } catch {
-    // ignore
-  }
-
-  const idToken = currentUser?.id_token;
-  const refreshToken = currentUser?.refresh_token;
-
-  // 2. Perform secure server-side session termination / token revocation via shared API client
-  if (idToken || refreshToken) {
+  const origin = window.location.origin;
+  let target = new URL('/', origin);
+  if (args?.post_logout_redirect_uri) {
     try {
-      await terminateServerSession(refreshToken, idToken);
-    } catch {
-      // ignore network errors so client logout is never blocked
-    }
+      const requested = new URL(args.post_logout_redirect_uri, origin);
+      if (requested.origin === origin) target = requested;
+    } catch { /* Keep the landing page as fallback. */ }
   }
 
-  // 3. Clear local tokens and state
-  try {
-    await oidcManager.removeUser();
-  } catch {
-    // ignore
-  }
-
-  // 4. Safely redirect within the SwiftDrop application
-  if (typeof window !== 'undefined' && window.location && window.location.origin) {
-    const rawTarget = args?.post_logout_redirect_uri || `${window.location.origin}/`;
-    let target = `${window.location.origin}/`;
-    try {
-      const url = new URL(rawTarget, window.location.origin);
-      if (url.origin === window.location.origin) {
-        target = url.toString();
-      }
-    } catch {
-      target = `${window.location.origin}/`;
-    }
-    window.location.replace(target);
+  const current = await oidcManager.getUser().catch(() => null);
+  await oidcManager.removeUser().catch(() => undefined);
+  const idToken = args?.id_token_hint ?? current?.id_token;
+  if (idToken) {
+    // End the browser's Keycloak SSO session, including its first-party cookies.
+    const endSession = new URL(authority + '/protocol/openid-connect/logout');
+    endSession.searchParams.set('id_token_hint', idToken);
+    endSession.searchParams.set('post_logout_redirect_uri', target.toString());
+    window.location.replace(endSession.toString());
     return;
   }
-  return originalSignoutRedirect(args);
+  if (current?.refresh_token) await terminateServerSession(current.refresh_token);
+  window.location.replace(target.toString());
 };
 
 /** Remove tokens left by older builds that persisted OIDC users in localStorage. */

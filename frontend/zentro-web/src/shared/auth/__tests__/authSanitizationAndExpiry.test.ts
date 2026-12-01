@@ -142,7 +142,7 @@ describe('signoutRedirect interception', () => {
     removeSpy.mockRestore();
   });
 
-  it('terminates the server-side session via Keycloak logout endpoint when user tokens exist', async () => {
+  it('navigates to the Keycloak end-session endpoint when an ID token exists', async () => {
     const getUserSpy = vi.spyOn(oidcManager, 'getUser').mockResolvedValue({
       id_token: 'id-token-123',
       refresh_token: 'refresh-token-456',
@@ -154,7 +154,12 @@ describe('signoutRedirect interception', () => {
       post_logout_redirect_uri: 'https://zentro.jeyakumaranpiratheepan120.workers.dev/?zentro_signed_out=1',
     });
 
-    expect(terminateSpy).toHaveBeenCalledWith('refresh-token-456', 'id-token-123');
+    expect(terminateSpy).not.toHaveBeenCalled();
+    const destination = new URL(vi.mocked(window.location.replace).mock.calls[0][0]);
+    expect(destination.pathname).toMatch(/\/realms\/[^/]+\/protocol\/openid-connect\/logout$/);
+    expect(destination.searchParams.get('id_token_hint')).toBe('id-token-123');
+    expect(destination.searchParams.get('post_logout_redirect_uri')).toBe(
+      'https://zentro.jeyakumaranpiratheepan120.workers.dev/?zentro_signed_out=1');
     expect(removeSpy).toHaveBeenCalled();
     getUserSpy.mockRestore();
     removeSpy.mockRestore();

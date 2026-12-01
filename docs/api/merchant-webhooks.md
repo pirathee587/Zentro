@@ -23,8 +23,20 @@ Base path `/api/v1/merchant/webhooks`, through the gateway (route to S5, `ROLE_M
 | `POST /api/v1/merchant/webhooks` | Register the endpoint, or replace URL and secret and enable it again | `201` (new) / `200` (replaced), body includes the new `secret` |
 | `GET /api/v1/merchant/webhooks` | Current configuration, never the secret | `200` |
 | `DELETE /api/v1/merchant/webhooks` | Disable the endpoint; nothing more is sent | `204` |
+| `POST /api/v1/merchant/webhooks/enable` | Revalidate and re-enable the current endpoint, keeping the signing key | `204` |
+| `POST /api/v1/merchant/webhooks/test` | Send one signed verification event to the current enabled endpoint | `200` with verification state, or `429` within the test cooldown |
 | `POST /api/v1/merchant/webhooks/secret` | Rotate the signing secret of the active endpoint | `200`, body includes the new `secret` |
-| `GET /api/v1/merchant/webhooks/deliveries?page=0&size=20` | Own delivery attempts, newest first (`size` 1-100) | `200` |
+| `GET /api/v1/merchant/webhooks/deliveries?page=0&size=20` | Own delivery attempts, newest first (`size` 1-100). Optional `status` is one of `PENDING`, `RETRY`, `SUCCEEDED`, `FAILED` | `200` |
+| `POST /api/v1/merchant/webhooks/deliveries/{deliveryId}/retry` | Schedule one audited replay of an owned failed delivery while its endpoint is enabled | `202` |
+
+A test uses the same signature and headers as a normal delivery. It uses event type `webhook.test` and a body of the following form. It contains no parcel or recipient data and does not count toward parcel delivery history.
+
+```json
+{"eventId":"00000000-0000-4000-8000-000000000001","eventType":"webhook.test","occurredAt":"2026-11-30T12:00:00Z","payload":{"test":true}}
+```
+
+An HTTP 2xx test response records the endpoint as verified. Other responses or connection failures record failure. Replacing the URL or rotating the signing key clears verification. Verify the signature and timestamp on the exact request bytes before returning 2xx. An enabled endpoint may be unverified.
+
 
 Rules:
 - **Identity:** the merchant is always the token subject. There is no merchant id in the path, so a merchant can only see or change its own endpoint and deliveries. Without a registered endpoint the API returns `404`.
@@ -254,7 +266,7 @@ Checked when the endpoint is registered and again before every attempt:
 
 **Development only:** `WEBHOOKS_ALLOW_INSECURE_LOCAL=true` also accepts `http://localhost`, `127.0.0.1` and `[::1]` (http or https), as long as the name resolves only to loopback. Every other private address stays blocked. It is `false` by default and must stay `false` outside local development.
 
-**Known limit:** the HTTP client resolves the host again when it connects, so a host whose DNS answer changes between the check and the connection (DNS rebinding) is not fully covered. Checking before every attempt keeps that window small.
+The sender checks the address policy again in the resolver that supplies the actual socket destinations. TLS validates the certificate against the configured host. Automatic redirects and transport retries are disabled. An enabled subscription is eligible for delivery; check the history to confirm receipt.
 
 ## Configuration
 

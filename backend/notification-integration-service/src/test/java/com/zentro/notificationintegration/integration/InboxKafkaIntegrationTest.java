@@ -52,6 +52,24 @@ class InboxKafkaIntegrationTest extends AbstractNotificationIntegrationTest {
     await().atMost(Duration.ofSeconds(30)).until(()->inbox.summary(other,"CUSTOMER").total()==1);
     assertThat(inbox.summary(owner,"CUSTOMER").total()).isEqualTo(1);
   }
+
+  @Test void observesEarningsTopicCreatedByProducerWithMultiplePartitions() throws Exception {
+    String topic = "notification.earnings";
+    UUID event = UUID.randomUUID();
+    String courier = UUID.randomUUID().toString();
+    try (var admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()))) {
+      admin.createTopics(List.of(new NewTopic(topic, 3, (short) 1))).all().get(30, TimeUnit.SECONDS);
+    }
+    awaitBrokerServes(topic);
+    String payload = objectMapper.writeValueAsString(Map.of("eventId", event, "eventType", topic,
+        "aggregateId", UUID.randomUUID(), "occurredAt", OffsetDateTime.now().toString(),
+        "payload", Map.of("kind", "PAYOUT_RECORDED", "courierSubject", courier)));
+    kafka.send(topic, 2, event.toString(), payload).get(30, TimeUnit.SECONDS);
+    await().atMost(Duration.ofSeconds(45)).untilAsserted(() ->
+        assertThat(inbox.list(courier, "COURIER", 0)).extracting(InboxRepository.Item::type)
+            .containsExactly("PAYOUT_RECORDED"));
+  }
+
   @Test void disposableBrokerRestartRecoversPendingPublication() throws Exception {
     doReturn(List.of("dispatcher")).when(identities).notificationRecipients(true,null);
     String owner=UUID.randomUUID().toString(); UUID id=UUID.randomUUID();

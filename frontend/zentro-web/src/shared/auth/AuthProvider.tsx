@@ -62,6 +62,7 @@ export function resetSigninRedirectGuardForTests(): void {
 }
 const AUTH_FLOW_STORAGE_KEY = 'zentro.auth-flow';
 const SSO_RESTORE_SUPPRESSED_KEY = 'zentro.sso-restore-suppressed';
+const SESSION_SIGN_OUT_EVENT = 'zentro.session-sign-out';
 const SWITCH_ACCOUNT_QUERY_KEY = 'switch_account';
 const SIGNED_OUT_QUERY_KEY = 'zentro_signed_out';
 const IDENTITY_CONFLICT_QUERY_KEY = 'identity_conflict';
@@ -140,6 +141,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [oidcUser, setOidcUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState('');
+  const suppressLocalSession = useCallback(() => {
+    window.sessionStorage.setItem(SSO_RESTORE_SUPPRESSED_KEY, '1');
+    window.sessionStorage.removeItem(AUTH_FLOW_STORAGE_KEY);
+    setAccessToken(undefined);
+    setOidcUser(null);
+  }, []);
   const profilePatchInFlight = useRef(new Set<string>());
   const merchantRoleRefreshAttempted = useRef(new Set<string>());
 
@@ -180,7 +187,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     restoreSession()
       .then((user) => {
         if (!mounted) return;
-        const activeUser = user && !user.expired ? user : null;
+        const activeUser = user && !user.expired && !isExplicitSignOut() ? user : null;
         setAccessToken(activeUser?.access_token);
         setOidcUser(activeUser);
         setLoading(false);
@@ -194,6 +201,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       });
 
     const onUserLoaded = (user: User) => {
+      if (isExplicitSignOut()) {
+        void oidcManager.removeUser();
+        return;
+      }
       setAccessToken(user.access_token);
       setOidcUser(user);
       setAuthError('');
@@ -203,21 +214,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setOidcUser(null);
     };
 
+    const onSessionSignOut = (event: StorageEvent) => {
+      if (event.key !== SESSION_SIGN_OUT_EVENT || !event.newValue) return;
+      suppressLocalSession();
+      void queryClient.cancelQueries().then(() => queryClient.clear());
+      void oidcManager.removeUser().catch(() => undefined);
+    };
+    window.addEventListener('storage', onSessionSignOut);
     oidcManager.events.addUserLoaded(onUserLoaded);
     oidcManager.events.addUserUnloaded(onUserUnloaded);
 
     return () => {
       mounted = false;
+      window.removeEventListener('storage', onSessionSignOut);
       oidcManager.events.removeUserLoaded(onUserLoaded);
       oidcManager.events.removeUserUnloaded(onUserUnloaded);
     };
-  }, []);
+  }, [suppressLocalSession]);
 
   const accessToken = oidcUser?.access_token;
   useEffect(() => setAccessToken(accessToken), [accessToken]);
 
   const refreshAccessToken = useCallback(async (force = false) => {
+    if (isExplicitSignOut()) return undefined;
     let current = await oidcManager.getUser();
+    if (isExplicitSignOut()) return undefined;
     const expiresSoon = current?.expires_at !== undefined && current.expires_at - Date.now() / 1000 < 120;
     if (force || !current || current.expired || expiresSoon) {
       try {
@@ -225,6 +246,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       } catch {
         current = await oidcManager.getUser();
       }
+    }
+    if (isExplicitSignOut()) {
+      await oidcManager.removeUser();
+      return undefined;
     }
     if (!current || current.expired) {
       setAccessToken(undefined);
@@ -480,6 +505,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       });
 
       await oidcManager.storeUser(loadedUser);
+      window.sessionStorage.removeItem(SSO_RESTORE_SUPPRESSED_KEY);
       setAccessToken(loadedUser.access_token);
       setOidcUser(loadedUser);
       setLoading(false);
@@ -512,7 +538,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     signinRedirectInFlight = true;
     setAuthError('');
     const suppressRestoreOnFailure = window.sessionStorage.getItem(SSO_RESTORE_SUPPRESSED_KEY) === '1';
-    window.sessionStorage.removeItem(SSO_RESTORE_SUPPRESSED_KEY);
+    if (options?.reauthenticate !== false) window.sessionStorage.removeItem(SSO_RESTORE_SUPPRESSED_KEY);
     // After an explicit sign-out the previous account must never be reused silently.
     const forceCredentials = options?.reauthenticate !== false || suppressRestoreOnFailure;
     try {
@@ -556,11 +582,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const logout = useCallback(async (returnTo = '/') => {
-    window.sessionStorage.setItem(SSO_RESTORE_SUPPRESSED_KEY, '1');
-    setAccessToken(undefined);
-    setOidcUser(null);
+    suppressLocalSession();
     setAuthError(returnTo.includes(`${IDENTITY_CONFLICT_QUERY_KEY}=1`) ? IDENTITY_CONFLICT_MESSAGE : '');
-    window.sessionStorage.removeItem(AUTH_FLOW_STORAGE_KEY);
+    try {
+      window.localStorage.setItem(SESSION_SIGN_OUT_EVENT, crypto.randomUUID());
+    } catch {
+      // Browser storage restrictions do not prevent signing out of this tab.
+    }
     await queryClient.cancelQueries();
     queryClient.clear();
     try {
@@ -575,7 +603,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
       setAuthError('We could not reach the sign-out service. Please try again.');
     }
-  }, []);
+  }, [suppressLocalSession]);
 
   // Never keep a session whose identity S1 refused: end the Keycloak session too (no silent re-entry loop)
   // and explain the situation on the sign-in page.

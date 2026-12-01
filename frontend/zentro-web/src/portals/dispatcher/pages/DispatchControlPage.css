@@ -83,8 +83,8 @@
   display: inline-flex;
   padding: 11px;
   border-radius: 13px;
-  background: #ffd84d38;
-  color: #66520a;
+  background: color-mix(in srgb, var(--portal-accent) 22%, transparent);
+  color: var(--ink);
 }
 
 .dispatch-dashboard .dispatch-metric>strong {
@@ -309,7 +309,7 @@
 .dispatch-dashboard .dispatch-count {
   text-align: center;
   padding: 6px 12px;
-  background: #ffd84d20;
+  background: color-mix(in srgb, var(--portal-accent) 12%, transparent);
   border-radius: 10px;
 }
 
@@ -345,8 +345,8 @@
 
 .dispatch-dashboard .dispatch-notice {
   padding: 12px 16px;
-  background: #ffd84d28;
-  border: 1px solid #bfa03645;
+  background: color-mix(in srgb, var(--portal-accent) 16%, transparent);
+  border: 1px solid var(--line);
   border-radius: 12px;
   font-size: 13px;
   margin: 0 0 18px;

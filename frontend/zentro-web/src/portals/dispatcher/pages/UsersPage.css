@@ -2,8 +2,8 @@
   --user-surface: var(--chip, #fff);
   --user-text: var(--ink, #1f1f1f);
   --user-muted: var(--mute, #686868);
-  --user-border: #858585;
-  --user-accent: #ffd84d;
+  --user-border: color-mix(in srgb, var(--mute) 70%, var(--chip));
+  --user-accent: var(--portal-accent);
   position: fixed;
   inset: 0;
   z-index: 10001;
@@ -107,6 +107,7 @@
 }
 .user-edit-dialog .staff-edit-panel-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   padding: 18px 24px;
@@ -125,7 +126,7 @@
 }
 .user-edit-dialog .staff-review-button.is-approve {
   background: var(--user-accent);
-  color: #171717;
+  color: var(--n3-ink);
   border-color: var(--user-accent);
   font-weight: 600;
 }
@@ -137,7 +138,7 @@
   cursor: not-allowed;
 }
 .user-edit-dialog :is(input, select, button):focus-visible {
-  outline: 2px solid var(--user-text);
+  outline: 2px solid var(--portal-focus);
   outline-offset: 3px;
 }
 .user-edit-dialog .staff-error {
@@ -147,19 +148,8 @@
   border-radius: 10px;
   font-size: 13px;
 }
-html[data-theme='dark'] .user-edit-backdrop {
-  --user-surface: #262626;
-  --user-text: #f5f5f5;
-  --user-muted: #bdbdbd;
-  --user-accent: #facc15;
-  --card: #333333;
-  --line: #404040;
-}
 html[data-theme='dark'] .user-edit-dialog .staff-error {
   color: #fca5a5;
-}
-html[data-theme='dark'] .user-edit-dialog :is(input, select, button):focus-visible {
-  outline-color: var(--user-accent);
 }
 /* Only Users views: keep the header in flow and hide the skip link until focused. */
 .dispatcher-portal:has(.users-page) .sd-header-wrap {

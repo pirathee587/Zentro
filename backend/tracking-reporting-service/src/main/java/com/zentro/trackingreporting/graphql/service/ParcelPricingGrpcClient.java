@@ -7,6 +7,7 @@ import com.zentro.contracts.parcel.v1.CustomerParcelViewResponse;
 import com.zentro.contracts.parcel.v1.CustomerSubjectRequest;
 import com.zentro.contracts.parcel.v1.EstimateDeliveryFeeRequest;
 import com.zentro.contracts.parcel.v1.EstimateDeliveryFeeResponse;
+import com.zentro.contracts.parcel.v1.GetParcelStatusesRequest;
 import com.zentro.contracts.parcel.v1.ListCustomerParcelsRequest;
 import com.zentro.contracts.parcel.v1.OptionalCustomerParcelViewResponse;
 import com.zentro.contracts.parcel.v1.ParcelHistoryResponse;
@@ -21,6 +22,8 @@ import io.grpc.ManagedChannelBuilder;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import jakarta.annotation.PreDestroy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Component
 public class ParcelPricingGrpcClient {
+  private static final int MAX_STATUS_BATCH = 100;
   private final ManagedChannel channel;
   private final ParcelPricingServiceGrpc.ParcelPricingServiceBlockingStub stub;
   private final GrpcServiceTokenProvider tokens;
@@ -126,6 +130,33 @@ public class ParcelPricingGrpcClient {
     } catch (StatusRuntimeException error) {
       throw mapException(error);
     }
+  }
+
+  public List<ParcelResponse> getParcelStatuses(List<UUID> parcelIds) {
+    var results = new ArrayList<ParcelResponse>();
+    for (int from = 0; from < parcelIds.size(); from += MAX_STATUS_BATCH) {
+      var batch = parcelIds.subList(from, Math.min(from + MAX_STATUS_BATCH, parcelIds.size()));
+      try {
+        results.addAll(stub.withDeadlineAfter(5, TimeUnit.SECONDS).getParcelStatuses(
+            GetParcelStatusesRequest.newBuilder().addAllParcelIds(batch.stream().map(UUID::toString).toList()).build())
+            .getParcelsList());
+      } catch (StatusRuntimeException failure) {
+        if (failure.getStatus().getCode() == Status.Code.UNIMPLEMENTED) {
+          // During mixed-version rollout, older S2 still serves individual status reads.
+          for (UUID id : parcelIds.subList(from, parcelIds.size())) {
+            try {
+              results.add(getParcel(id));
+            } catch (ResponseStatusException unavailable) {
+              // Leave projections usable for missing or temporarily unavailable rows.
+            }
+          }
+        } else if (failure.getStatus().getCode() == Status.Code.UNAUTHENTICATED && tokens != null) {
+          tokens.invalidate();
+        }
+        break;
+      }
+    }
+    return results;
   }
 
   public ParcelHistoryResponse getHistory(String subject, String reference) {

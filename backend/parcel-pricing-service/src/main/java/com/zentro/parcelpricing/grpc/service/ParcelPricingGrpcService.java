@@ -12,6 +12,8 @@ import com.zentro.contracts.parcel.v1.EstimateDeliveryFeeRequest;
 import com.zentro.contracts.parcel.v1.EstimateDeliveryFeeResponse;
 import com.zentro.contracts.parcel.v1.FeeBreakdownProto;
 import com.zentro.contracts.parcel.v1.GetParcelRequest;
+import com.zentro.contracts.parcel.v1.GetParcelStatusesRequest;
+import com.zentro.contracts.parcel.v1.GetParcelStatusesResponse;
 import com.zentro.contracts.parcel.v1.ListCustomerParcelsRequest;
 import com.zentro.contracts.parcel.v1.OptionalCustomerParcelViewResponse;
 import com.zentro.contracts.parcel.v1.ParcelContactProto;
@@ -102,6 +104,28 @@ public class ParcelPricingGrpcService extends ParcelPricingServiceGrpc.ParcelPri
         },
         () -> responseObserver.onError(Status.NOT_FOUND.withDescription("Parcel not found").asRuntimeException())
     );
+  }
+
+  @Override
+  public void getParcelStatuses(GetParcelStatusesRequest request, StreamObserver<GetParcelStatusesResponse> observer) {
+    if (request.getParcelIdsCount() > 100) {
+      observer.onError(Status.INVALID_ARGUMENT.withDescription("At most 100 parcel IDs are allowed").asRuntimeException());
+      return;
+    }
+    java.util.List<UUID> ids;
+    try {
+      ids = request.getParcelIdsList().stream().map(UUID::fromString).distinct().toList();
+    } catch (IllegalArgumentException ex) {
+      observer.onError(Status.INVALID_ARGUMENT.withDescription("Invalid parcelId UUID").asRuntimeException());
+      return;
+    }
+    var response = GetParcelStatusesResponse.newBuilder();
+    for (var row : bookingRepository.findStatuses(ids)) {
+      response.addParcels(ParcelResponse.newBuilder().setParcelId(row.id().toString())
+          .setTrackingNumber(row.trackingRef()).setStatus(row.status()));
+    }
+    observer.onNext(response.build());
+    observer.onCompleted();
   }
 
   @Override

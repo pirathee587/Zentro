@@ -110,6 +110,16 @@ public class ParcelBookingRepository {
     return rows.stream().findFirst();
   }
 
+  public record ParcelStatusRow(UUID id, String trackingRef, String status) {}
+
+  public List<ParcelStatusRow> findStatuses(List<UUID> ids) {
+    if (ids.isEmpty()) return List.of();
+    return org.springframework.jdbc.core.simple.JdbcClient.create(jdbc).sql("""
+        SELECT id, tracking_ref, status FROM parcel.parcel WHERE id IN (:ids)
+        """).param("ids", ids).query((row, number) ->
+        new ParcelStatusRow(row.getObject("id", UUID.class), row.getString("tracking_ref"), row.getString("status"))).list();
+  }
+
   public List<ParcelBooking> findCustomerPage(String subject, List<String> statuses, String search, int offset, int size) {
     var args = new java.util.ArrayList<Object>();
     String where = customerWhere(subject, statuses, search, args);

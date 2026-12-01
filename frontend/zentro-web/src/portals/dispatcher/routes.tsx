@@ -1,3 +1,4 @@
+import { CourierEarningsPanel } from '@/shared/domain/earnings/CourierEarningsPanel';
 import { NotificationHistory } from '@/shared/domain/notifications/NotificationBell';
 import type { RouteObject } from 'react-router-dom';
 import { DispatcherLayout } from './layout/DispatcherLayout';
@@ -27,6 +28,10 @@ export const portalRoutes: RouteObject[] = [
       { path: 'couriers', element: <CouriersPage /> },
       { path: 'workload', element: <WorkloadPage /> },
       { path: 'reports', element: <ReportsPage /> },
+      { path: 'reports/courier-earnings', element: <main className="sd-page-container">
+        <h1 className="sd-page-title">Courier earnings and payouts</h1>
+        <CourierEarningsPanel dispatcher />
+      </main> },
       { path: 'users', element: <UsersPage /> },
       { path: 'merchant-approvals', element: <MerchantApprovalsPage /> },
       { path: 'partner-approvals', element: <MerchantApprovalsPage /> },

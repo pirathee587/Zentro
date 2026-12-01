@@ -12,6 +12,9 @@ import {
   issueMerchantApiKey,
   revokeMerchantApiKey,
   getMerchantWebhook,
+  enableMerchantWebhook,
+  testMerchantWebhook,
+  retryMerchantWebhook,
   getMerchantWebhookDeliveries,
   registerMerchantWebhook,
   disableMerchantWebhook,
@@ -47,14 +50,43 @@ export function useMerchantBillingQuery(month: string, enabled = true) {
   return useQuery({ queryKey: merchantQueryKeys.billing(month, user?.id), enabled: Boolean(user?.accessToken) && enabled,
     queryFn: ({ signal }) => getMerchantBillingOrders({ accessToken: user?.accessToken, refreshAccessToken, signal }, month) });
 }
-export function useMerchantWebhookDeliveriesQuery(enabled = true) {
+export function useMerchantWebhookDeliveriesQuery(enabled = true, page = 0, refreshWhileVisible = false, status?: string) {
   const { user, refreshAccessToken } = useAuth();
-  return useQuery({ queryKey: merchantQueryKeys.webhookDeliveries(user?.id), enabled: Boolean(user?.accessToken) && enabled,
-    queryFn: ({ signal }) => getMerchantWebhookDeliveries({ accessToken: user?.accessToken, refreshAccessToken, signal }) });
+  return useQuery<Awaited<ReturnType<typeof getMerchantWebhookDeliveries>>>({
+    queryKey: [...merchantQueryKeys.webhookDeliveries(user?.id), page, status],
+    enabled: Boolean(user?.accessToken) && enabled,
+    refetchInterval: (query) => refreshWhileVisible && query.state.fetchStatus === 'idle' ? 10_000 : false,
+    refetchIntervalInBackground: false,
+    queryFn: ({ signal }) => getMerchantWebhookDeliveries({ accessToken: user?.accessToken, refreshAccessToken, signal }, page, 20, status),
+  });
 }
 export function useRegisterMerchantWebhookMutation() {
   const { user, refreshAccessToken } = useAuth(); const client = useQueryClient();
   return useMutation({ mutationFn: (url: string) => registerMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }, url), onSuccess: () => client.invalidateQueries({ queryKey: merchantQueryKeys.webhook(user?.id) }) });
+}
+export function useRetryMerchantWebhookMutation() {
+  const { user, refreshAccessToken } = useAuth();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => retryMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }, id),
+    onSuccess: () => client.invalidateQueries({ queryKey: merchantQueryKeys.webhookDeliveries(user?.id) }),
+  });
+}
+export function useTestMerchantWebhookMutation() {
+  const { user, refreshAccessToken } = useAuth();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => testMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }),
+    onSuccess: () => client.invalidateQueries({ queryKey: merchantQueryKeys.webhook(user?.id) }),
+  });
+}
+export function useEnableMerchantWebhookMutation() {
+  const { user, refreshAccessToken } = useAuth();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => enableMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }),
+    onSuccess: () => client.invalidateQueries({ queryKey: merchantQueryKeys.webhook(user?.id) }),
+  });
 }
 export function useDisableMerchantWebhookMutation() {
   const { user, refreshAccessToken } = useAuth(); const client = useQueryClient();

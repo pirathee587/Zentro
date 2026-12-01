@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -73,6 +74,7 @@ class MerchantOrderIntegrationTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired ObjectMapper objectMapper;
+  @Autowired com.zentro.parcelpricing.parcel.repository.ParcelBookingRepository bookingRepository;
   @MockitoBean IdentityMerchantClient identityClient;
   @MockitoBean JwtDecoder jwtDecoder;
 
@@ -355,8 +357,13 @@ class MerchantOrderIntegrationTest {
         merchantId, "ORD-SUMMARY-001");
     jdbc.update("UPDATE parcel.parcel SET status = 'FAILED' WHERE merchant_id = ? AND external_order_ref = ?",
         merchantId, "ORD-SUMMARY-002");
-    jdbc.update("UPDATE parcel.parcel SET created_at = date_trunc('month', NOW()) - interval '1 second' "
-        + "WHERE merchant_id = ? AND external_order_ref = ?", merchantId, "ORD-SUMMARY-052");
+    var billingMonth = java.time.YearMonth.now(java.time.ZoneOffset.UTC);
+    var monthStart = billingMonth.atDay(1).atStartOfDay().atOffset(java.time.ZoneOffset.UTC);
+    var monthEnd = monthStart.plusMonths(1);
+    jdbc.update("UPDATE parcel.parcel SET created_at = ? WHERE merchant_id IN (?, ?)",
+        monthStart, merchantId, "merchant-summary-beta");
+    jdbc.update("UPDATE parcel.parcel SET created_at = ? WHERE merchant_id = ? AND external_order_ref = ?",
+        monthStart.minusSeconds(1), merchantId, "ORD-SUMMARY-052");
 
     JsonNode summary = objectMapper.readTree(mvc.perform(get(URL + "/summary").with(merchant(merchantId)))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -373,15 +380,14 @@ class MerchantOrderIntegrationTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     assertThat(otherMerchantSummary.get("totalOrders").asLong()).isEqualTo(1);
 
-    String month = java.time.YearMonth.now(java.time.ZoneOffset.UTC).toString();
+    String month = billingMonth.toString();
     JsonNode billing = objectMapper.readTree(mvc.perform(get(URL + "/billing").with(merchant(merchantId))
             .param("month", month))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     java.math.BigDecimal persistedFees = jdbc.queryForObject("""
         SELECT COALESCE(SUM(fee), 0) FROM parcel.parcel
-         WHERE merchant_id = ? AND created_at >= date_trunc('month', NOW())
-           AND created_at < date_trunc('month', NOW()) + interval '1 month'
-        """, java.math.BigDecimal.class, merchantId);
+         WHERE merchant_id = ? AND created_at >= ? AND created_at < ?
+        """, java.math.BigDecimal.class, merchantId, monthStart, monthEnd);
     assertThat(billing.get("month").asText()).isEqualTo(month);
     assertThat(billing.get("orderCount").asInt()).isEqualTo(51);
     assertThat(billing.get("quotedFeeTotal").decimalValue()).isEqualByComparingTo(persistedFees);
@@ -394,6 +400,44 @@ class MerchantOrderIntegrationTest {
     assertThat(otherMerchantBilling.get("orderCount").asInt()).isEqualTo(1);
     assertThat(otherMerchantBilling.get("orders").get(0).get("merchantId").asText())
         .isEqualTo("merchant-summary-beta");
+  }
+
+  @Test
+  void batchedStatusLookupMatchesIndividualReadsOnPostgres() throws Exception {
+    String merchant = "merchant-status-batch";
+    var ids = new java.util.ArrayList<UUID>();
+    for (int number = 0; number < 12; number++) {
+      var response = mvc.perform(post(URL).with(merchant(merchant)).contentType(MediaType.APPLICATION_JSON)
+          .content(BODY.replace("ORD-IT-001", "ORD-BATCH-" + number)))
+          .andExpect(status().isCreated()).andReturn().getResponse();
+      ids.add(UUID.fromString(objectMapper.readTree(response.getContentAsString()).path("id").asText()));
+    }
+    var expected = ids.stream().map(id -> bookingRepository.findById(id).orElseThrow())
+        .map(parcel -> new com.zentro.parcelpricing.parcel.repository.ParcelBookingRepository.ParcelStatusRow(
+            parcel.id(), parcel.trackingRef(), parcel.status().name())).toList();
+    var requested = new java.util.ArrayList<>(ids);
+    requested.add(UUID.randomUUID());
+    assertThat(bookingRepository.findStatuses(requested)).containsExactlyInAnyOrderElementsOf(expected);
+
+    long[] individual = new long[7];
+    long[] batch = new long[7];
+    for (int round = 0; round < individual.length; round++) {
+      if (round % 2 == 0) batch[round] = measureBatch(ids);
+      long started = System.nanoTime();
+      ids.forEach(id -> bookingRepository.findById(id).orElseThrow());
+      individual[round] = System.nanoTime() - started;
+      if (round % 2 != 0) batch[round] = measureBatch(ids);
+    }
+    java.util.Arrays.sort(individual);
+    java.util.Arrays.sort(batch);
+    System.out.printf(java.util.Locale.ROOT, "PostgreSQL 12 statuses, median ms: individual=%.3f batch=%.3f%n",
+        individual[3] / 1_000_000.0, batch[3] / 1_000_000.0);
+  }
+
+  private long measureBatch(java.util.List<UUID> ids) {
+    long started = System.nanoTime();
+    bookingRepository.findStatuses(ids);
+    return System.nanoTime() - started;
   }
 
   @Test

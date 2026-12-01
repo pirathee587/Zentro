@@ -15,6 +15,7 @@ export type IntegrationAttempt = {
   parcelStatus?: string;
   channel?: string;
   responseStatus?: number | null;
+  merchantId?: string | null;
 };
 
 type HistoryResponse = {
@@ -26,17 +27,11 @@ type HistoryResponse = {
   totalWebhooks: number;
 };
 
-export async function getIntegrationAttempts(page = 0, size = 25): Promise<HistoryResponse> {
-  const [notifications, webhooks] = await Promise.all([
-    apiClient.get<HistoryResponse>('/api/v1/admin/notification-attempts', { params: { page, size } }),
-    apiClient.get<HistoryResponse>('/api/v1/admin/webhook-deliveries', { params: { page, size } }),
-  ]);
-  return {
-    notifications: notifications.data.notifications,
-    webhooks: webhooks.data.webhooks,
-    page,
-    size,
-    totalNotifications: notifications.data.totalNotifications,
-    totalWebhooks: webhooks.data.totalWebhooks,
-  };
+export async function getIntegrationAttempts(page = 0, size = 25, signal?: AbortSignal): Promise<HistoryResponse> {
+  const response = await apiClient.get<HistoryResponse>('/api/v1/admin/webhook-deliveries', { params: { page, size }, signal });
+  return response.data;
+}
+
+export async function replayIntegrationWebhook(deliveryId: string) {
+  await apiClient.post(`/api/v1/admin/webhook-deliveries/${encodeURIComponent(deliveryId)}/replay`);
 }

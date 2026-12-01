@@ -22,7 +22,7 @@ public class InboxEvents {
   public void accept(String topic, String body) throws Exception {
     JsonNode e=mapper.readTree(body), p=e.path("payload");
     String type=e.path("eventType").asText();
-    if (!topic.equals(type) || !java.util.Set.of("notification.parcel","notification.assignment","notification.proof").contains(type))
+    if (!topic.equals(type) || !java.util.Set.of("notification.parcel","notification.assignment","notification.proof","notification.earnings").contains(type))
       throw new IllegalArgumentException("Unexpected notification event");
     UUID event=UUID.fromString(e.path("eventId").asText()), parcel=UUID.fromString(e.path("aggregateId").asText());
     OffsetDateTime occurred=OffsetDateTime.parse(e.path("occurredAt").asText());
@@ -59,6 +59,14 @@ public class InboxEvents {
         if (!id.isBlank()) subjects.addAll(identities.notificationRecipients(false,id));
       }
       for (String subject:subjects) add(event,subject,"COURIER","ASSIGNMENT_"+action,title,title+". Review your current deliveries.",parcel,occurred);
+    } else if (type.equals("notification.earnings")) {
+      String kind = p.path("kind").asText();
+      String title = switch (kind) {
+        case "EARNING_RECORDED" -> "Delivery earning recorded";
+        case "PAYOUT_RECORDED" -> "Courier payout recorded";
+        default -> throw new IllegalArgumentException("Unknown earnings event");
+      };
+      add(event,p.path("courierSubject").asText(""),"COURIER",kind,title,title+".",parcel,occurred);
     } else {
       String decision=p.path("decision").asText();
       String title=switch(decision) {
@@ -83,7 +91,8 @@ public class InboxEvents {
     String target=switch(portal) {
       case "CUSTOMER" -> "/customer/history";
       case "MERCHANT" -> "/merchant/dashboard/orders";
-      case "COURIER" -> "/courier/deliveries/"+parcel;
+      case "COURIER" -> java.util.Set.of("EARNING_RECORDED","PAYOUT_RECORDED").contains(type)
+          ? "/courier/earnings" : "/courier/deliveries/"+parcel;
       default -> type.startsWith("PROOF_") ? "/dispatcher/proof-reviews" : "/dispatcher/parcels";
     };
     inbox.insert(event,subject,portal,type,title,message,parcel,target,at);

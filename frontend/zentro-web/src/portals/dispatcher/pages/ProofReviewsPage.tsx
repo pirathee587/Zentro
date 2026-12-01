@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { ExternalLink, RefreshCw, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/useAuth';
 import {
@@ -41,7 +41,7 @@ export function ProofReviewsPage() {
 
   const [state, setState] = useState<ProofReviewStatus | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<ProofReview | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -76,13 +76,7 @@ export function ProofReviewsPage() {
   );
   const refresh = () => void client.invalidateQueries({ queryKey: ['proof-reviews'] });
 
-  useEffect(() => {
-    if (!selected && list.length > 0) {
-      setSelected(list[0]);
-    } else if (selected && !list.some((r) => r.id === selected.id) && list.length > 0) {
-      setSelected(list[0]);
-    }
-  }, [list, selected]);
+  const selected = list.find(review => review.id === selectedId) ?? list[0];
 
   const photoQuery = useQuery({
     queryKey: ['proof-photo', selected?.id],
@@ -108,7 +102,7 @@ export function ProofReviewsPage() {
           // completion can also be triggered manually
         }
       }
-      setNotice(`Proof ${decision}d successfully.`);
+      setNotice(decision === 'approve' ? 'Proof approved successfully.' : 'Proof rejected successfully.');
       setReason('');
       refresh();
     } catch {
@@ -222,7 +216,7 @@ export function ProofReviewsPage() {
                       <tr
                         key={r.id}
                         className={selected?.id === r.id ? 'is-selected' : ''}
-                        onClick={() => setSelected(r)}
+                        onClick={() => setSelectedId(r.id)}
                       >
                         <td>
                           <strong>{p?.reference ?? r.parcelId}</strong>
@@ -272,7 +266,7 @@ export function ProofReviewsPage() {
                                   disabled={submitting}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setSelected(r);
+                                    setSelectedId(r.id);
                                   }}
                                 >
                                   Reject
@@ -384,7 +378,7 @@ export function ProofReviewsPage() {
                   </div>
 
                   {selected.rejectionReason && (
-                    <div style={{ margin: '14px 0', padding: '10px 14px', background: 'var(--badge-danger-bg)', borderRadius: 10, border: '1px solid var(--badge-danger-border)', fontSize: 13, color: 'var(--err)' }}>
+                    <div className="proof-rejection-banner">
                       <strong>Rejection reason:</strong> {selected.rejectionReason}
                     </div>
                   )}

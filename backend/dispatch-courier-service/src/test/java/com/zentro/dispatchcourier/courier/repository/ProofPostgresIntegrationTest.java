@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.zentro.dispatchcourier.courier.dto.SubmitProofRequest;
 import com.zentro.dispatchcourier.exception.ProofException;
+import com.zentro.dispatchcourier.pod.ProofStageRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -46,10 +48,160 @@ class ProofPostgresIntegrationTest {
   }
   @AfterAll static void close() { if (context != null) context.close(); }
   @BeforeEach void assignment() {
-    jdbc.execute("TRUNCATE dispatch.proof_completion_attempt, dispatch.proof_review_audit, dispatch.proof_review, dispatch.proof_revision, dispatch.proof_upload_stage, dispatch.proof_of_delivery, dispatch.delivery_assignment");
+    jdbc.execute("TRUNCATE dispatch.courier_earning, dispatch.courier_payout, dispatch.courier_earning_rate, dispatch.proof_completion_attempt, dispatch.proof_review_audit, dispatch.proof_review, dispatch.proof_revision, dispatch.proof_upload_stage, dispatch.proof_of_delivery, dispatch.delivery_assignment");
     jdbc.update("INSERT INTO dispatch.delivery_assignment(parcel_id,courier_profile_id,courier_user_id,assigned_by_subject) VALUES (?,?,?,?)",
         parcel, profile, user, "dispatcher");
   }
+  @Test void v9UpgradeKeepsHistoricalReviewWithoutCreatingEarnings() throws Exception {
+    String db = "upgrade_" + UUID.randomUUID().toString().replace("-", "");
+    try (var conn = java.sql.DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+         var stmt = conn.createStatement()) {
+      stmt.execute("CREATE DATABASE " + db);
+    }
+    String url = "jdbc:postgresql://" + postgres.getHost() + ":" + postgres.getMappedPort(5432) + "/" + db;
+    Flyway.configure().dataSource(url,postgres.getUsername(),postgres.getPassword()).schemas("dispatch")
+        .defaultSchema("dispatch").target("9").load().migrate();
+    var upgradeJdbc = new JdbcTemplate(new DriverManagerDataSource(url,postgres.getUsername(),postgres.getPassword()));
+    UUID anchor = UUID.randomUUID();
+    UUID revision = UUID.randomUUID();
+    UUID review = UUID.randomUUID();
+    upgradeJdbc.update("""
+        INSERT INTO dispatch.delivery_assignment(parcel_id,courier_profile_id,courier_user_id,assigned_by_subject)
+        VALUES (?,?,?,'dispatcher')
+        """,parcel,profile,user);
+    upgradeJdbc.update("""
+        INSERT INTO dispatch.proof_of_delivery(id,parcel_id,recipient_name,proof_reference,submitted_by_subject)
+        VALUES (?,?,'Original','fixture','courier')
+        """,anchor,parcel);
+    upgradeJdbc.update("""
+        INSERT INTO dispatch.proof_revision(id,proof_id,revision_no,submitted_by_subject)
+        VALUES (?,?,1,'courier')
+        """,revision,anchor);
+    upgradeJdbc.update("""
+        INSERT INTO dispatch.proof_review(id,revision_id,decision,reviewed_by_subject,reviewed_at)
+        VALUES (?,?,'COMPLETED','dispatcher',now())
+        """,review,revision);
+    Flyway.configure().dataSource(url,postgres.getUsername(),postgres.getPassword()).schemas("dispatch")
+        .defaultSchema("dispatch").load().migrate();
+    assertThat(new ProofRepository(upgradeJdbc).photoResponse(anchor,null).orElseThrow().recipientName()).isEqualTo("Original");
+    assertThat(upgradeJdbc.queryForObject("SELECT count(*) FROM dispatch.courier_earning",Integer.class)).isZero();
+  }
+
+  @Test void rejectedPhotoCanBeCorrectedAndLegacyWorkerCannotClaimIt() {
+    jdbc.update("UPDATE dispatch.delivery_assignment SET assignment_status='ACCEPTED' WHERE parcel_id=?", parcel);
+    var revisions = new com.zentro.dispatchcourier.pod.ProofRevisionRepository(jdbc);
+    var image = new org.springframework.mock.web.MockMultipartFile("photo", "fixture.png", "image/png", new byte[]{1, 2, 3});
+    var first = transactions.execute(status -> {
+      var anchor = proofs.lockPhotoAnchor(parcel, profile, user, "courier", evidence);
+      revisions.save(anchor.id(), 1, "proofs/original", "image/png", image, "courier", evidence);
+      return anchor;
+    });
+    assertThat(proofs.claim(8)).isEmpty();
+    assertThatThrownBy(() -> proofs.lockPhotoAnchor(parcel, profile, user, "courier", evidence))
+        .isInstanceOf(ProofException.class);
+    assertThat(jdbc.update("""
+        UPDATE dispatch.proof_review SET decision='REJECTED', rejection_reason='Correct recipient',
+               reviewed_by_subject='dispatcher', reviewed_at=now()
+        WHERE revision_id=(SELECT id FROM dispatch.proof_revision WHERE proof_id=? AND revision_no=1)
+        """, first.id())).isEqualTo(1);
+    var correction = new SubmitProofRequest("Corrected", null, "REF-2");
+    transactions.executeWithoutResult(status -> {
+      var anchor = proofs.lockPhotoAnchor(parcel, profile, user, "courier", correction);
+      assertThat(anchor.id()).isEqualTo(first.id());
+      revisions.save(anchor.id(), 2, "proofs/corrected", "image/png", image, "courier", correction);
+    });
+    assertThat(proofs.photoResponse(first.id(), null).orElseThrow().recipientName()).isEqualTo("Corrected");
+    assertThat(proofs.photoResponse(first.id(), "proofs/original").orElseThrow().reviewStatus()).isEqualTo("REJECTED");
+    assertThat(proofs.claim(8)).isEmpty();
+  }
+
+  @Test void approvedPhotoEarningIsIdempotentAndKeepsItsFirstRate() throws Exception {
+    var earnings = new com.zentro.dispatchcourier.earnings.CourierEarningsService(jdbc);
+    jdbc.update("UPDATE dispatch.delivery_assignment SET assignment_status='ACCEPTED' WHERE parcel_id=?", parcel);
+    var revisions = new com.zentro.dispatchcourier.pod.ProofRevisionRepository(jdbc);
+    var image = new org.springframework.mock.web.MockMultipartFile("photo", "fixture.png", "image/png", new byte[]{1});
+    UUID review = transactions.execute(status -> {
+      var anchor = proofs.lockPhotoAnchor(parcel, profile, user, "courier", evidence);
+      revisions.save(anchor.id(), 1, "proofs/earning-fixture", "image/png", image, "courier", evidence);
+      return jdbc.queryForObject("SELECT id FROM dispatch.proof_review",UUID.class);
+    });
+
+    transactions.executeWithoutResult(status -> earnings.recordConfirmed(review,"SYNTHETIC"));
+    assertThat(earnings.totals("courier",null).awaitingRate()).isZero();
+
+    jdbc.update("""
+        UPDATE dispatch.proof_review SET decision='COMPLETED',reviewed_by_subject='dispatcher',reviewed_at=now()
+        WHERE id=?
+        """,review);
+    jdbc.update("UPDATE dispatch.proof_of_delivery SET completion_state='COMPLETED',completed_at=now() WHERE parcel_id=?",parcel);
+    jdbc.update("""
+        INSERT INTO dispatch.proof_review_audit(id,review_id,to_decision,actor_subject)
+        VALUES (?,?,'COMPLETION_PENDING','dispatcher')
+        """,UUID.randomUUID(),review);
+    jdbc.update("""
+        INSERT INTO dispatch.proof_completion_attempt(id,review_id,requested_by_subject,outcome)
+        VALUES (?,?,'dispatcher','CONFIRMED')
+        """,UUID.randomUUID(),review);
+
+    transactions.executeWithoutResult(status -> {
+      earnings.recordConfirmed(review,"SYNTHETIC");
+      earnings.recordConfirmed(review,"SYNTHETIC");
+    });
+    assertThat(earnings.totals("courier",null).awaitingRate()).isEqualTo(1);
+    assertThat(earnings.list("unrelated",null,null,null,"ALL",0)).isEmpty();
+    transactions.executeWithoutResult(status -> {
+      earnings.configure(new java.math.BigDecimal("125.50"),"dispatcher");
+      earnings.configure(new java.math.BigDecimal("200"),"dispatcher");
+    });
+    assertThat(earnings.totals("courier",null).total()).isEqualByComparingTo("125.50");
+    var today = java.time.LocalDate.now(com.zentro.dispatchcourier.earnings.CourierEarningsService.BUSINESS_ZONE);
+    var start = new CyclicBarrier(2);
+    var results = new java.util.ArrayList<java.util.concurrent.Future<java.util.Optional<UUID>>>();
+    try (var workers = Executors.newFixedThreadPool(2)) {
+      for (String reference : List.of("fixture-payment","another-payment")) {
+        results.add(workers.submit(() -> {
+          start.await(10,TimeUnit.SECONDS);
+          try {
+            return java.util.Optional.ofNullable(transactions.execute(status ->
+                earnings.recordPayout(profile,List.of(parcel),reference,today,"dispatcher")));
+          } catch (ProofException denied) {
+            assertThat(denied.code()).isEqualTo("PAYOUT_CONFLICT");
+            return java.util.Optional.empty();
+          }
+        }));
+      }
+      var successful = new java.util.ArrayList<UUID>();
+      for (var result : results) result.get(10,TimeUnit.SECONDS).ifPresent(successful::add);
+      assertThat(successful).hasSize(1);
+    }
+    assertThat(earnings.totals("courier",null).paid()).isEqualByComparingTo("125.50");
+    UUID payment = earnings.list("courier",null,null,null,"PAID",0).getFirst().payoutId();
+    assertThat(earnings.payouts("unrelated",null,0)).isEmpty();
+    assertThat(earnings.payouts("courier",null,0)).singleElement().satisfies(row -> {
+      assertThat(row.id()).isEqualTo(payment);
+      assertThat(row.amountLkr()).isEqualByComparingTo("125.50");
+      assertThat(row.deliveryCount()).isEqualTo(1);
+      assertThat(row.recordedBy()).isNull();
+    });
+    assertThat(earnings.payouts(null,profile,0).getFirst().recordedBy()).isEqualTo("dispatcher");
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM dispatch.outbox_event WHERE event_type='notification.earnings' AND (aggregate_id=? OR aggregate_id=?)",
+        Integer.class,parcel,payment)).isEqualTo(2);
+  }
+
+  @Test void uploadStatusRequiresPersistedPhotoForTheSameCourier() {
+    var stages = new ProofStageRepository(jdbc);
+    UUID key = UUID.randomUUID();
+    assertThat(stages.hasUploadedPhoto(parcel, "courier")).isFalse();
+
+    var stage = stages.begin(parcel, "courier", key, "proofs/staged/" + parcel + "/" + key,
+        "image/jpeg", 20, "0".repeat(64));
+    assertThat(stages.hasUploadedPhoto(parcel, "courier")).isFalse();
+
+    assertThat(stages.uploaded(stage.id())).isTrue();
+    assertThat(stages.hasUploadedPhoto(parcel, "courier")).isTrue();
+    assertThat(stages.hasUploadedPhoto(parcel, "other-courier")).isFalse();
+  }
+
   @Test void persistsServerTimestampAndIdenticalRetryWithoutOverwrite() {
     Instant before = Instant.now().minusSeconds(1);
     var first = proofs.save(parcel, "courier-subject", evidence);
@@ -333,6 +485,74 @@ class ProofPostgresIntegrationTest {
       var futures = pool.invokeAll(List.of(claim, claim));
       assertThat(List.of(futures.get(0).get(), futures.get(1).get())).containsExactlyInAnyOrder(true, false);
     }
+  }
+  @Test void historicalArchiveIsolatesReassignedAssignmentsImmutableProofsAndFailedStatuses() {
+    UUID otherProfile = UUID.randomUUID(), otherUser = UUID.randomUUID(), cancelledParcel = UUID.randomUUID();
+    var assignments = new com.zentro.dispatchcourier.dispatch.repository.AssignmentRepository(jdbc,
+        context.getBean(PlatformTransactionManager.class));
+    var revisions = new com.zentro.dispatchcourier.pod.ProofRevisionRepository(jdbc);
+    var image = new org.springframework.mock.web.MockMultipartFile("photo", "archive.png", "image/png", new byte[]{1, 2, 3});
+    jdbc.update("UPDATE dispatch.delivery_assignment SET assignment_status='ACCEPTED' WHERE parcel_id=?", parcel);
+    var anchor = transactions.execute(status -> {
+      var saved = proofs.lockPhotoAnchor(parcel, profile, user, "courier-a", evidence);
+      revisions.save(saved.id(), 1, "proofs/courier-a-rev1", "image/png", image, "courier-a", evidence);
+      return saved;
+    });
+    assertThat(jdbc.update("""
+        UPDATE dispatch.proof_review SET decision='REJECTED', rejection_reason='Retake photo',
+               reviewed_by_subject='dispatcher', reviewed_at=now()
+        WHERE revision_id=(SELECT id FROM dispatch.proof_revision WHERE proof_id=? AND revision_no=1)
+        """, anchor.id())).isEqualTo(1);
+    // Reassign parcel to another courier; the second courier's revision must stay invisible to Courier A.
+    var courierA = new com.zentro.dispatchcourier.courier.service.IdentityCourierClient.Courier(profile, user, "Courier A", true, "ACTIVE");
+    var courierB = new com.zentro.dispatchcourier.courier.service.IdentityCourierClient.Courier(otherProfile, otherUser, "Courier B", true, "ACTIVE");
+    assignments.reassign(parcel, courierB, "dispatcher");
+    jdbc.update("UPDATE dispatch.delivery_assignment SET assignment_status='ACCEPTED' WHERE parcel_id=?", parcel);
+    transactions.executeWithoutResult(status -> {
+      var second = proofs.lockPhotoAnchor(parcel, otherProfile, otherUser, "courier-b",
+          new SubmitProofRequest("Other Recipient", null, "REF-OTHER"));
+      revisions.save(second.id(), 2, "proofs/courier-b-rev2", "image/png", image, "courier-b",
+          new SubmitProofRequest("Other Recipient", null, "REF-OTHER"));
+    });
+    assignments.insert(cancelledParcel, courierA, "dispatcher");
+    assignments.cancel(cancelledParcel, "dispatcher");
+
+    assertThat(proofs.formerAssignments(profile, 0))
+        .filteredOn(item -> item.parcelId().equals(parcel) || item.parcelId().equals(cancelledParcel))
+        .extracting(ProofRepository.FormerAssignment::outcome)
+        .containsExactlyInAnyOrder("REASSIGNED", "CANCELLED");
+    assertThat(proofs.formerAssignments(otherProfile, 0))
+        .noneMatch(item -> item.parcelId().equals(parcel) || item.parcelId().equals(cancelledParcel));
+
+    var courierAHistory = proofs.historicalProofs(profile, user, "courier-a", 0);
+    assertThat(courierAHistory).hasSize(1);
+    assertThat(courierAHistory.getFirst().parcelId()).isEqualTo(parcel);
+    assertThat(courierAHistory.getFirst().reviewStatus()).isEqualTo("REJECTED");
+    assertThat(courierAHistory.getFirst().rejectionReason()).isEqualTo("Retake photo");
+
+    var identity = org.mockito.Mockito.mock(com.zentro.dispatchcourier.courier.service.IdentityCourierClient.class);
+    org.mockito.Mockito.when(identity.currentCourier("token-a")).thenReturn(courierA);
+    var parcelStatusClient = org.mockito.Mockito.mock(com.zentro.dispatchcourier.courier.service.ParcelStatusClient.class);
+    UUID failedParcel = UUID.randomUUID();
+    assignments.insert(failedParcel, courierA, "dispatcher");
+    org.mockito.Mockito.when(parcelStatusClient.getParcelStatuses(List.of(failedParcel))).thenReturn(Map.of(
+        failedParcel, com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder()
+            .setParcelId(failedParcel.toString()).setTrackingNumber("ZT-FAILED-HIST").setStatus("FAILED").build()));
+    @SuppressWarnings("unchecked")
+    org.springframework.beans.factory.ObjectProvider<com.zentro.dispatchcourier.courier.service.ParcelStatusClient> provider =
+        org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+    org.mockito.Mockito.when(provider.getIfAvailable()).thenReturn(parcelStatusClient);
+    var service = new com.zentro.dispatchcourier.courier.service.ProofOfDeliveryService(identity, assignments, proofs, provider);
+    var jwtA = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("token-a").header("alg", "test").subject("courier-a").build();
+    assertThat(service.deliveries(jwtA)).singleElement().satisfies(summary -> {
+      assertThat(summary.parcelId()).isEqualTo(failedParcel);
+      assertThat(summary.trackingRef()).isEqualTo("ZT-FAILED-HIST");
+      assertThat(summary.parcelStatus()).isEqualTo("FAILED");
+    });
+    assertThatThrownBy(() -> service.delivery(parcel, jwtA)).isInstanceOfSatisfying(ProofException.class,
+        error -> assertThat(error.status()).isEqualTo(403));
+    assertThatThrownBy(() -> service.proof(parcel, jwtA)).isInstanceOfSatisfying(ProofException.class,
+        error -> assertThat(error.status()).isEqualTo(403));
   }
 }
 

@@ -28,7 +28,7 @@ class CourierDashboardGraphQlTest {
   @MockitoBean CourierAssignmentSnapshotClient snapshots;
   @MockitoBean com.zentro.trackingreporting.graphql.service.ParcelPricingGrpcClient parcelPricing;
   @org.junit.jupiter.api.BeforeEach void isolateAuthoritativeReads() {
-    when(parcelPricing.getParcel(any())).thenReturn(com.zentro.contracts.parcel.v1.ParcelResponse.getDefaultInstance());
+    when(parcelPricing.getParcelStatuses(any())).thenReturn(List.of());
     when(bookings.publicTracking("ZT-SYNTHETIC1")).thenReturn(
         new com.zentro.trackingreporting.graphql.dto.PublicTrackingParcelDto(
             "ZT-SYNTHETIC1", TrackingStatus.IN_TRANSIT, "IN_TRANSIT", null, null, null,
@@ -49,6 +49,11 @@ class CourierDashboardGraphQlTest {
     when(parcels.findByTrackingRef("ZT-SYNTHETIC1")).thenReturn(Optional.of(parcel));
     when(snapshots.snapshot(anyString())).thenReturn(List.of(new CourierAssignmentSnapshotClient.Assignment(
         parcelId, Instant.parse("2026-11-01T00:00:00Z"), "ASSIGNED", null, null, null)));
+    when(parcelPricing.getParcelStatuses(List.of(parcelId))).thenReturn(List.of(
+        com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder().setParcelId(parcelId.toString())
+            .setTrackingNumber("ZT-SYNTHETIC1").setStatus("OUT_FOR_DELIVERY").build(),
+        com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder().setParcelId(UUID.randomUUID().toString())
+            .setTrackingNumber("ZT-OTHER").setStatus("DELIVERED").build()));
     SecurityContextHolder.getContext().setAuthentication(CourierDashboardServiceTest.auth("COURIER", "CUSTOMER"));
     graph.document("""
         query {
@@ -61,7 +66,9 @@ class CourierDashboardGraphQlTest {
         """).execute().errors().verify()
         .path("courierTodayDashboard.counts.assigned").entity(Integer.class).isEqualTo(1)
         .path("courierTodayDashboard.deliveries[0].parcelId").entity(String.class).isEqualTo(parcelId.toString())
+        .path("courierTodayDashboard.deliveries[0].status").entity(String.class).isEqualTo("OUT_FOR_DELIVERY")
         .path("publicTracking.trackingRef").entity(String.class).isEqualTo("ZT-SYNTHETIC1");
+    verify(parcelPricing).getParcelStatuses(List.of(parcelId));
   }
   @Test void anonymousDashboardFieldIsDenied() {
     graph.document("{ courierTodayDashboard { counts { assigned } } }").execute().errors()

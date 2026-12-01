@@ -79,12 +79,13 @@ class GatewayKeycloakIntegrationTests {
       .withExposedPorts(8080)
       .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "zd31-admin")
       .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", TOKEN_PASSWORD)
+      .withEnv("JAVA_OPTS_APPEND", "-XX:ActiveProcessorCount=2 -Xms128m -Xmx384m")
       .withCopyFileToContainer(
           org.testcontainers.utility.MountableFile.forHostPath(realmExportPath()),
           "/opt/keycloak/data/import/zentro-realm.json")
       .withCommand("start-dev", "--import-realm", "--http-enabled=true", "--hostname-strict=false")
       .waitingFor(Wait.forHttp("/realms/zentro/.well-known/openid-configuration")
-          .forStatusCode(200).withStartupTimeout(Duration.ofMinutes(2)));
+          .forStatusCode(200).withStartupTimeout(Duration.ofMinutes(4)));
 
   @Autowired WebTestClient client;
   @LocalServerPort int port;

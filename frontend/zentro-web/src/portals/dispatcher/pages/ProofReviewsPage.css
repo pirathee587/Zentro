@@ -62,9 +62,8 @@
 }
 
 .proof-kpi-btn.is-selected {
-  border-color: #facc15;
-  background: #fffdf2;
-  box-shadow: 0 2px 10px rgba(250, 204, 21, 0.2);
+  border-color: var(--portal-focus);
+  background: color-mix(in srgb, var(--portal-accent) 12%, var(--card));
 }
 
 .proof-kpi-label {
@@ -172,7 +171,7 @@
 }
 
 .proof-table-wrap tr.is-selected {
-  background: #fffdf0;
+  background: color-mix(in srgb, var(--portal-accent) 12%, var(--card));
 }
 
 .proof-table-actions {
@@ -257,6 +256,22 @@
   color: var(--mute, #686868);
 }
 
+.proof-rejection-banner {
+  margin: 14px 0;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--err) 10%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--err) 35%, transparent);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--err);
+}
+
+html[data-theme='dark'] .proof-rejection-banner {
+  background: rgba(220, 38, 38, 0.14);
+  border-color: rgba(252, 165, 165, 0.4);
+  color: #fca5a5;
+}
+
 .proof-decision-form {
   margin-top: 20px;
   padding-top: 18px;
@@ -279,11 +294,12 @@
 }
 
 .proof-reason-input:focus {
-  border-color: #facc15;
+  border-color: var(--portal-focus);
 }
 
 .proof-decision-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -293,7 +309,7 @@
 
 @media (max-width: 960px) {
   .proof-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .proof-detail-card {
     position: static;
@@ -311,8 +327,8 @@ html[data-theme='dark'] .proof-detail-card {
 }
 
 html[data-theme='dark'] .proof-kpi-btn.is-selected {
-  background: #393319;
-  border-color: #facc15;
+  background: color-mix(in srgb, var(--portal-accent) 15%, var(--card));
+  border-color: var(--portal-focus);
 }
 
 html[data-theme='dark'] .proof-table-wrap th {
@@ -325,7 +341,7 @@ html[data-theme='dark'] .proof-table-wrap td {
 }
 
 html[data-theme='dark'] .proof-table-wrap tr.is-selected {
-  background: #393319;
+  background: color-mix(in srgb, var(--portal-accent) 15%, var(--card));
 }
 
 html[data-theme='dark'] .proof-photo-box {

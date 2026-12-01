@@ -117,6 +117,22 @@ describe('Courier history available proof records', () => {
     proofId: '33333333-3333-4333-8333-333333333333',
     completionState: 'COMPLETED' as const,
   };
+  it('shows durable completed deliveries with tracking links and scoped date filters', async () => {
+    vi.spyOn(api, 'listDeliveries').mockResolvedValue([]);
+    const read = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [
+      { parcelId: id, trackingReference: 'ZT-CONFIRMED', completedAt: row.assignedAt },
+    ] });
+    mount(<CourierHistoryPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'View confirmed deliveries' }));
+    expect(await screen.findByRole('link', { name: 'ZT-CONFIRMED' })).toHaveAttribute('href', '/track/ZT-CONFIRMED');
+    fireEvent.change(screen.getByLabelText('Completed from'), { target: { value: '2026-11-01' } });
+    expect(read).toHaveBeenCalledWith('/api/v1/courier/earnings', expect.objectContaining({
+      params: { from: '2026-11-01', to: undefined, offset: 0 },
+      headers: { Authorization: 'Bearer synthetic-token' },
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'View current proof records' }));
+    expect(await screen.findByText('No proof records available')).toBeInTheDocument();
+  });
   it('uses real proof state, filters and canonical navigation without fake failure statuses', async () => {
     vi.spyOn(api, 'listDeliveries').mockResolvedValue([
       proof,
@@ -176,28 +192,68 @@ describe('Courier history available proof records', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Delivery records unavailable');
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
+  it('shows failed deliveries, reassigned assignments, and immutable proof revisions in the archive', async () => {
+    const failedParcel = '66666666-6666-4666-8666-666666666666';
+    const reassignedParcel = '77777777-7777-4777-8777-777777777777';
+    vi.spyOn(api, 'listDeliveries').mockResolvedValue([{
+      ...row, parcelId: failedParcel, trackingRef: 'ZT-FAILED-1', parcelStatus: 'FAILED',
+    }]);
+    vi.spyOn(api, 'listFormerAssignments').mockResolvedValue([{
+      auditId: '88888888-8888-4888-8888-888888888888',
+      parcelId: reassignedParcel,
+      outcome: 'REASSIGNED',
+      changedAt: row.assignedAt,
+    }]);
+    vi.spyOn(api, 'listHistoricalProofs').mockResolvedValue([{
+      revisionId: '99999999-9999-4999-8999-999999999999',
+      proofId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      parcelId: reassignedParcel,
+      revisionNo: 1,
+      recipientName: 'Old Recipient',
+      notes: null,
+      proofReference: 'REF-OLD',
+      submittedAt: row.assignedAt,
+      reviewStatus: 'REJECTED',
+      rejectionReason: 'Photo blurry',
+      completionState: 'PENDING',
+      completedAt: null,
+    }]);
+    const view = mount(<CourierHistoryPage />);
+    expect(await screen.findByText(/ZT-FAILED-1/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View delivery archive' }));
+    expect(await screen.findByText('ZT-FAILED-1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View delivery' })).toHaveAttribute('href', `/courier/deliveries/${failedParcel}`);
+    expect(await screen.findByText(`Parcel ${reassignedParcel}`)).toBeInTheDocument();
+    expect(screen.getByText(/Rejection reason: Photo blurry/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: new RegExp(reassignedParcel) })).not.toBeInTheDocument();
+
+    vi.spyOn(api, 'listDeliveries').mockResolvedValue([]);
+    vi.spyOn(api, 'listFormerAssignments').mockResolvedValue([]);
+    vi.spyOn(api, 'listHistoricalProofs').mockResolvedValue([]);
+    view.changeAccount({ ...account, id: 'other-courier', accessToken: 'other-token' });
+    expect(await screen.findByText('No proof records available')).toBeInTheDocument();
+    expect(screen.queryByText(/ZT-FAILED-1/)).not.toBeInTheDocument();
+  });
 });
 
-describe('Courier earnings without a financial API', () => {
-  it('shows an honest unavailable state without invented amounts or charts', () => {
-    const deliveries = vi.spyOn(api, 'listDeliveries');
+describe('Courier earnings', () => {
+  it('loads the authenticated courier ledger and payout history', async () => {
+    const read = vi.spyOn(apiClient, 'get').mockImplementation(async url => ({
+      data: url.endsWith('/summary') ? {
+        totals: { today: 350, month: 350, total: 350, paid: 0, unpaid: 350, awaitingRate: 1 },
+        trend: [{ date: '2026-11-17', amountLkr: 350 }],
+      } : url.endsWith('/payouts') ? [{
+        id, paymentReference: 'SYNTHETIC-PAYOUT', paidOn: '2026-11-17', amountLkr: 350, deliveryCount: 1,
+      }] : [{ parcelId: id, trackingReference: 'SYNTHETIC-1', completedAt: row.assignedAt,
+        amountLkr: null, payoutId: null }],
+    }));
     mount(<CourierEarningsPage />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Earnings' })).toBeInTheDocument();
-    expect(screen.getByText('Earnings unavailable')).toBeInTheDocument();
-    expect(screen.queryByText('80%')).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(deliveries).not.toHaveBeenCalled();
-  });
-  it('provides working navigation to existing courier pages', () => {
-    mount(<CourierEarningsPage />);
-    expect(screen.getByRole('link', { name: /Today dashboard/ })).toHaveAttribute(
-      'href',
-      '/courier',
-    );
-    expect(screen.getByRole('link', { name: 'View delivery records' })).toHaveAttribute(
-      'href',
-      '/courier/history',
-    );
+    expect(await screen.findByText('SYNTHETIC-1')).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: /SYNTHETIC-PAYOUT/ })).toBeInTheDocument();
+    expect(screen.getByText(/deliveries are awaiting/)).toBeInTheDocument();
+    expect(read).toHaveBeenCalledWith('/api/v1/courier/earnings',
+      expect.objectContaining({ headers: { Authorization: 'Bearer synthetic-token' } }));
+    expect(screen.queryByRole('button', { name: 'Record payout' })).not.toBeInTheDocument();
   });
 });
 
