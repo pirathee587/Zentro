@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient, withBearerToken } from '@/shared/api/apiClient';
+import { principalCacheScope } from '@/shared/api/queryKeys';
 import { Button, Input, Select } from '@/shared/ui';
 import { useAuth } from '@/shared/auth/useAuth';
 import { useCourierAssignments } from '../hooks/useCourierAssignments';
@@ -9,9 +12,61 @@ import { assignedDate, assignedDay, completionLabels } from './courierPageUtils'
 
 export function CourierHistoryPage() {
   const { user } = useAuth();
-  return <HistoryRecords key={user?.id || 'anonymous'} />;
+  return <HistoryView key={user?.id || 'anonymous'} user={user} />;
 }
-function HistoryRecords() {
+
+function HistoryView({ user }: { user: ReturnType<typeof useAuth>['user'] }) {
+  const [completed, setCompleted] = useState(false);
+  const switchView = user?.accessToken && <Button type="button" variant="secondary" onClick={() => setCompleted(!completed)}>
+    {completed ? 'View current proof records' : 'View confirmed deliveries'}
+  </Button>;
+  return completed && user?.id && user.accessToken ? <CompletedHistory user={user} action={switchView} />
+    : <HistoryRecords switchView={switchView} />;
+}
+
+type CompletedDelivery = { parcelId: string; trackingReference: string; completedAt: string };
+const historyPageSize = 100;
+
+function CompletedHistory({ user, action }: { user: NonNullable<ReturnType<typeof useAuth>['user']>; action: React.ReactNode }) {
+  const [page, setPage] = useState(0);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const validDates = !from || !to || from <= to;
+  const query = useQuery({
+    queryKey: ['courier-confirmed-history', principalCacheScope(user.id), page, from, to],
+    enabled: validDates,
+    gcTime: 0,
+    queryFn: async ({ signal }) => (await apiClient.get<CompletedDelivery[]>('/api/v1/courier/earnings', {
+      ...withBearerToken(user.accessToken, { signal }),
+      params: { from: from || undefined, to: to || undefined, offset: page * historyPageSize },
+    })).data,
+  });
+  return <CourierPage title="Confirmed deliveries" description="Deliveries confirmed after proof approval, including records awaiting an earning rate." action={action}>
+    <section className="cs-card" aria-label="Confirmed delivery records">
+      <div className="cs-filter">
+        <label>Completed from <Input type="date" value={from} onChange={event => { setFrom(event.target.value); setPage(0); }} /></label>
+        <label>Completed through <Input type="date" value={to} onChange={event => { setTo(event.target.value); setPage(0); }} /></label>
+      </div>
+      {!validDates && <p role="alert">The start date must be on or before the end date.</p>}
+      {validDates && (query.isPending ? <ReadState loading retry={() => void query.refetch()} />
+        : query.isError ? <ReadState error={query.error} retry={() => void query.refetch()} />
+          : <>
+            {query.data.length === 0 ? <p>No confirmed deliveries in this date range.</p>
+              : <ul className="cs-list">{query.data.map(delivery => <li key={delivery.parcelId}>
+                <Link to={`/track/${encodeURIComponent(delivery.trackingReference)}`}>{delivery.trackingReference}</Link>
+                <time dateTime={delivery.completedAt}>{assignedDate(delivery.completedAt)}</time>
+                <span>Delivered</span>
+              </li>)}</ul>}
+            {(page > 0 || query.data.length === historyPageSize) && <nav className="cs-pagination" aria-label="Confirmed delivery pages">
+              <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+              <span>Page {page + 1}</span>
+              <Button variant="secondary" disabled={query.data.length < historyPageSize} onClick={() => setPage(page + 1)}>Next</Button>
+            </nav>}
+          </>)}
+    </section>
+  </CourierPage>;
+}
+function HistoryRecords({ switchView }: { switchView: React.ReactNode }) {
   const { user } = useAuth();
   const query = useCourierAssignments();
   const [search, setSearch] = useState('');
@@ -42,16 +97,18 @@ function HistoryRecords() {
       description="Proof records for deliveries currently assigned to you."
       action={
         user?.accessToken && (
-          <Button disabled={query.isFetching} onClick={() => void query.refetch()}>
-            <RefreshCw size={16} aria-hidden="true" /> Refresh
-          </Button>
+          <div className="cs-actions">
+            <Button disabled={query.isFetching} onClick={() => void query.refetch()}>
+              <RefreshCw size={16} aria-hidden="true" /> Refresh
+            </Button>
+            {switchView}
+          </div>
         )
       }
     >
       <p className="cs-notice">
-        A complete delivery archive is not available yet. Reassigned or removed deliveries may not
-        appear. Proof states are not failed-delivery statuses; completion dates and tracking
-        references are not supplied by this list.
+        These proof records cover your current assignments. Open confirmed deliveries for the
+        tracking references and dates of completed, dispatcher-approved deliveries.
       </p>
       {!user?.accessToken ? (
         <p role="status">Sign in to view your delivery records.</p>

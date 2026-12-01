@@ -117,6 +117,22 @@ describe('Courier history available proof records', () => {
     proofId: '33333333-3333-4333-8333-333333333333',
     completionState: 'COMPLETED' as const,
   };
+  it('shows durable completed deliveries with tracking links and scoped date filters', async () => {
+    vi.spyOn(api, 'listDeliveries').mockResolvedValue([]);
+    const read = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [
+      { parcelId: id, trackingReference: 'ZT-CONFIRMED', completedAt: row.assignedAt },
+    ] });
+    mount(<CourierHistoryPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'View confirmed deliveries' }));
+    expect(await screen.findByRole('link', { name: 'ZT-CONFIRMED' })).toHaveAttribute('href', '/track/ZT-CONFIRMED');
+    fireEvent.change(screen.getByLabelText('Completed from'), { target: { value: '2026-11-01' } });
+    expect(read).toHaveBeenCalledWith('/api/v1/courier/earnings', expect.objectContaining({
+      params: { from: '2026-11-01', to: undefined, offset: 0 },
+      headers: { Authorization: 'Bearer synthetic-token' },
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'View current proof records' }));
+    expect(await screen.findByText('No proof records available')).toBeInTheDocument();
+  });
   it('uses real proof state, filters and canonical navigation without fake failure statuses', async () => {
     vi.spyOn(api, 'listDeliveries').mockResolvedValue([
       proof,

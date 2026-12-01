@@ -19,6 +19,7 @@ const scenarios = [
   ['CUSTOMER', '/customer/notifications', 'Synthetic delivery notice'],
   ['COURIER', '/courier/earnings', 'PAYMENT-FIXTURE'],
   ['COURIER', '/courier/profile', 'Fixture zone'],
+  ['COURIER', '/courier/history', 'ZT-EARNING'],
   ['DISPATCHER', '/dispatcher/reports/courier-earnings', 'PAYMENT-FIXTURE'],
   ['DISPATCHER', '/dispatcher/users', 'Fixture staff record'],
   ['MERCHANT', '/merchant/dashboard/webhooks', 'fixture-event'],
@@ -35,6 +36,7 @@ function response(path, role) {
     createdAt: timestamp, deliveredAt: timestamp, originCity: 'Colombo', destinationCity: 'Kandy', priceLkr: 500 }] };
   if (path.endsWith('/courier/profile')) return { id: courier, name: 'Fixture user', phone: '+94770000000',
     userId: courier, active: true, assignedZone: 'Fixture zone', vehicleType: 'BICYCLE' };
+  if (path.endsWith('/courier/deliveries')) return [];
   if (path === '/api/v1/admin/users') return [{ id: parcel, name: 'Fixture staff record', email: 'synthetic@fixture.test',
     phone: '+94770000000', roles: ['CUSTOMER'], accountStatus: 'ACTIVE', createdAt: timestamp }];
   if (path.endsWith('/merchant/orders')) return [{ id: parcel, trackingRef: 'ZT-ORDER', externalOrderRef: 'ORDER-FIXTURE',
@@ -90,12 +92,15 @@ try {
         if (url.origin !== origin) return route.abort();
         if (!url.pathname.startsWith('/api/') && url.pathname !== '/graphql') return route.continue();
         const data = response(url.pathname, role);
-        return data ? route.fulfill({ json: data }) : route.fulfill({ status: 404, json: { code: 'FIXTURE' } });
+        return data !== null ? route.fulfill({ json: data }) : route.fulfill({ status: 404, json: { code: 'FIXTURE' } });
       });
       const page = await context.newPage();
       for (const theme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme: theme });
         await page.goto(origin + path, { waitUntil: 'commit' });
+        if (path === '/courier/history') {
+          await page.getByRole('button', { name: 'View confirmed deliveries' }).click();
+        }
         await page.getByText(populatedText, { exact: true }).first().waitFor({ timeout: 45000 });
         await page.locator('html[data-theme="' + theme + '"]').waitFor({ timeout: 10000 });
         if (path.endsWith('/courier-earnings')) {
