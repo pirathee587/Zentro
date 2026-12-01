@@ -38,6 +38,34 @@ export const DASHBOARD_HISTORY_QUERY = `query CustomerDashboardHistory($page: In
   myDeliveries(page: $page, size: $size, customerOnly: true) { items { ${fields} } pageInfo { page size totalElements totalPages hasNext } }
 }`;
 export const DASHBOARD_LIVE_QUERY = `query CustomerDashboardLive { customerLiveDelivery { ${fieldsWithCourier} } }`;
+/**
+ * The dashboard's three S4 reads in ONE GraphQL operation (one POST): stat cards, the live parcel and the
+ * four most recent shipments. Field selections are identical to the individual queries above.
+ */
+export const DASHBOARD_OVERVIEW_QUERY = `query CustomerDashboardOverview {
+  customerDashboardSummary { activeCount deliveredCount awaitingPickupCount failedCount inTransitCount totalParcels
+    monthlyFees { currency amount } totalFees { currency amount } }
+  customerLiveDelivery { ${fieldsWithCourier} }
+  myDeliveries(page: 1, size: 4, customerOnly: true) { items { ${fields} } pageInfo { page size totalElements totalPages hasNext } }
+}`;
+
+export interface DashboardSummary {
+  activeCount: number; deliveredCount: number; awaitingPickupCount: number; failedCount: number;
+  inTransitCount: number; totalParcels: number; monthlyFees: Money[]; totalFees: Money[];
+}
+export interface DashboardOverview { summary: DashboardSummary; liveParcel: Parcel | null; recentParcels: Parcel[] }
+
+/** Stat cards, live parcel and recent shipments in a single request. */
+export async function getDashboardOverview(signal?: AbortSignal): Promise<DashboardOverview> {
+  const data = await graphqlQuery<{ customerDashboardSummary: Summary; customerLiveDelivery: Delivery | null;
+    myDeliveries: { items: Delivery[] } }>(DASHBOARD_OVERVIEW_QUERY, {}, signal);
+  return {
+    summary: data.customerDashboardSummary,
+    liveParcel: data.customerLiveDelivery ? parcel(data.customerLiveDelivery) : null,
+    recentParcels: data.myDeliveries.items.map(parcel),
+  };
+}
+
 export const DASHBOARD_TRACK_QUERY = `query CustomerDashboardTrack($trackingRef: String!) {
   publicTracking(trackingRef: $trackingRef) { trackingRef status originCity destinationCity }
 }`;
@@ -73,7 +101,7 @@ function parcel(value: Delivery): Parcel {
         }
       : undefined,
     timeline: value.events.map((event, index) => ({ id: event.id, title: event.title || event.status,
-      description: event.description || undefined, timestamp: event.occurredAt,
+      description: event.description || undefined, timestamp: event.occurredAt, eventStatus: event.status,
       status: index === value.events.length - 1 ? 'current' : 'completed' })),
   };
 }
@@ -98,13 +126,9 @@ export async function getDashboardLiveParcel(signal?: AbortSignal): Promise<Parc
 }
 
 export async function getDashboardData(signal?: AbortSignal): Promise<DashboardData> {
-  const [summary, history, liveParcel, inbox] = await Promise.all([
-    graphqlQuery<{ customerDashboardSummary: Summary }>(DASHBOARD_SUMMARY_QUERY, {}, signal),
-    graphqlQuery<{ myDeliveries: { items: Delivery[] } }>(DASHBOARD_HISTORY_QUERY, { page: 1, size: 4 }, signal),
-    getDashboardLiveParcel(signal),
-    getDashboardNotifications(signal),
-  ]);
-  const s = summary.customerDashboardSummary;
+  const [overview, inbox] = await Promise.all([getDashboardOverview(signal), getDashboardNotifications(signal)]);
+  const s = overview.summary;
+  const liveParcel = overview.liveParcel;
   const liveCourier = liveParcel?.courier
     ? {
         name: liveParcel.courier.name,
@@ -114,7 +138,7 @@ export async function getDashboardData(signal?: AbortSignal): Promise<DashboardD
         phone: liveParcel.courier.phone || '',
       }
     : undefined;
-  return { ...s, greeting: 'Welcome back', recentParcels: history.myDeliveries.items.map(parcel), liveParcel,
+  return { ...s, greeting: 'Welcome back', recentParcels: overview.recentParcels, liveParcel,
     courier: liveCourier,
     // Currencies remain separated in display; numeric legacy fields are used only for single-currency callers.
     totalSpent: s.totalFees.length === 1 ? s.totalFees[0].amount : null,

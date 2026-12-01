@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TrackView } from '../../components/TrackView';
 import { PublicTrackPage } from '../PublicTrackPage';
 import { TrackParcelPage } from '../index';
+import { renderPage } from './fixtures';
 import { ToastProvider } from '../../components/Toast';
 import * as customerApi from '../../services/customerApi';
 import type { Parcel } from '../../services/customerApi';
@@ -561,20 +562,12 @@ describe('TrackView and Tracking Pages', () => {
   });
 
   it('renders customer portal TrackParcelPage within customer layout', async () => {
+    // The customer route now uses the redesigned TrackPage (the public /track page keeps TrackView).
     vi.spyOn(customerApi, 'getParcel').mockResolvedValue(mockInProgressParcel);
-
-    render(
-      <MemoryRouter initialEntries={['/customer/track/ZTR-SD8941K2M7']}>
-        <Routes>
-          <Route path="/customer/track/:trackingRef" element={<TrackParcelPage />} />
-        </Routes>
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Track Parcel')).toBeInTheDocument();
-      expect(screen.getByText('ZTR-SD8941K2M7')).toBeInTheDocument();
-    });
+    renderPage(<TrackParcelPage />, { path: '/customer/track/ZTR-SD8941K2M7', route: '/customer/track/:trackingRef' });
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent("Where's my parcel?");
+    expect(await screen.findByRole('heading', { level: 2, name: 'ZTR-SD8941K2M7' })).toBeInTheDocument();
+    expect(customerApi.getParcel).toHaveBeenCalledWith('ZTR-SD8941K2M7', false, expect.any(AbortSignal));
   });
 
   it('correctly maps and renders S4 PublicTrackingResponse shape without private customer data', async () => {

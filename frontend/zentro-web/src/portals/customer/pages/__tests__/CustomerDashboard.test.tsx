@@ -1,436 +1,185 @@
-import React from 'react';
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, delay } from 'msw';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { server } from '@/shared/testing/mocks/server';
 import { setAccessToken } from '@/shared/api/apiClient';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { CustomerDashboard } from '../CustomerDashboard';
-import * as customerApi from '../../services/customerApi';
-import type { DashboardData, Parcel } from '../../services/customerApi';
+import { delivery, inboxItem, renderPage, summary, TOKEN } from './fixtures';
 
-const mockDashboardData: DashboardData = {
-  greeting: 'Welcome back to SwiftDrop',
-  userName: 'Amara Fernando',
-  activeCount: 3,
-  deliveredCount: 8,
-  failedCount: 1,
-  awaitingPickupCount: 2,
-  inTransitCount: 1,
-  totalParcels: 12,
-  totalSpent: 9800,
-  formattedTotalSpent: 'LKR 9,800',
-  monthlySpent: 4200,
-  formattedMonthlySpent: 'LKR 4,200',
-  courier: {
-    name: 'Nuwan Jayasuriya',
-    initials: 'NJ',
-    role: 'Senior Courier',
-    zone: 'Colombo Metro',
-    phone: '+94 77 800 1234',
-  },
-  recentParcels: [
-    {
-      id: 'pcl-001',
-      trackingRef: 'ZTR-SD8941K2M7',
-      status: 'In progress',
-      sender: {
-        name: 'Amara Fernando',
-        phone: '+94 77 123 4567',
-        address: '42 Galle Road',
-        city: 'Colombo 04',
-      },
-      recipient: {
-        name: 'Kasun Perera',
-        phone: '+94 71 987 6543',
-        address: '15 Peradeniya Road',
-        city: 'Kandy',
-      },
-      parcel: {
-        description: 'Ceylon tea box',
-        weightKg: 1.5,
-        category: 'Care Package',
-      },
-      fee: 1072,
-      formattedFee: 'LKR 1,072',
-      createdAt: '2026-10-27T08:30:00.000Z',
-      formattedCreatedAt: 'Oct 27, 2026',
-      estimatedDeliveryDate: '2026-10-29T14:00:00.000Z',
-      formattedEstimatedDeliveryDate: 'Oct 29, 2026',
-      timeline: [
-        {
-          id: 'ev-1',
-          title: 'Booking Confirmed',
-          timestamp: '2026-10-27T08:30:00.000Z',
-          status: 'completed',
-        },
-        {
-          id: 'ev-2',
-          title: 'Parcel Picked Up',
-          timestamp: '2026-10-27T11:15:00.000Z',
-          status: 'completed',
-        },
-        {
-          id: 'ev-3',
-          title: 'In Transit to Regional Hub',
-          timestamp: '2026-10-27T15:45:00.000Z',
-          status: 'current',
-        },
-        {
-          id: 'ev-4',
-          title: 'Out for Delivery',
-          timestamp: '2026-10-28T09:00:00.000Z',
-          status: 'upcoming',
-        },
-        {
-          id: 'ev-5',
-          title: 'Delivered',
-          timestamp: '2026-10-29T14:00:00.000Z',
-          status: 'upcoming',
-        },
-      ],
-    },
-    {
-      id: 'pcl-002',
-      trackingRef: 'ZTR-SD5512B8X9',
-      status: 'Delivered',
-      sender: {
-        name: 'Amara Fernando',
-        phone: '+94 77 123 4567',
-        address: '42 Galle Road',
-        city: 'Colombo 04',
-      },
-      recipient: {
-        name: 'Nimali Senanayake',
-        phone: '+94 76 333 8899',
-        address: '88 Beach Road',
-        city: 'Negombo',
-      },
-      parcel: {
-        description: 'Architectural drawings',
-        weightKg: 0.6,
-        category: 'Documents',
-      },
-      fee: 550,
-      formattedFee: 'LKR 550',
-      createdAt: '2026-10-26T10:00:00.000Z',
-      formattedCreatedAt: 'Oct 26, 2026',
-      timeline: [],
-    },
-  ],
-  notifications: [
-    {
-      id: 'notif-1',
-      icon: 'truck',
-      title: 'Parcel in transit',
-      body: 'ZTR-SD8941K2M7 passed Kadawatha interchange',
-      time: '12 min ago',
-      isNew: true,
-    },
-    {
-      id: 'notif-2',
-      icon: 'check',
-      title: 'Delivery confirmed',
-      body: 'ZTR-SD5512B8X9 signed by Nimali S.',
-      time: '3 hours ago',
-      isNew: false,
-    },
-  ],
-};
+type GraphqlBody = { query: string; variables?: Record<string, unknown> };
+let operations: GraphqlBody[] = [];
 
-describe('CustomerDashboard Page', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    vi.spyOn(customerApi, 'estimateDashboardFee').mockResolvedValue({ fee: 800, formattedFee: 'LKR 800', currency: 'LKR',
-      estimatedDays: 1, breakdown: { baseFee: 550, weightFee: 250 } });
+function mockGraphql(overview: Record<string, unknown> | 'error', fee: Record<string, unknown> | 'error' = {
+  fee: 1072, formattedFee: 'LKR 1,072', currency: 'LKR', estimatedDays: 2, breakdown: { baseFee: 650, weightFee: 116, distanceSurcharge: 306, expressFee: 0 },
+}) {
+  server.use(http.post('*/graphql', async ({ request }) => {
+    const body = await request.json() as GraphqlBody;
+    operations.push(body);
+    if (body.query.includes('dashboardFeeEstimate')) {
+      return fee === 'error' ? HttpResponse.json({ errors: [{ message: 'Pricing unavailable' }] }) : HttpResponse.json({ data: { dashboardFeeEstimate: fee } });
+    }
+    if (overview === 'error') return HttpResponse.json({ errors: [{ message: 'S4 unavailable' }] });
+    return HttpResponse.json({ data: overview });
+  }));
+}
+const mockInbox = (items: unknown[] | 'error' | 503) => server.use(http.get('*/api/v1/notifications', () => (
+  items === 'error' ? new HttpResponse(null, { status: 500 }) : items === 503 ? new HttpResponse(null, { status: 503 })
+    : HttpResponse.json({ items, unread: items.length, total: items.length, page: 0 }))));
+const overview = (extra: Record<string, unknown> = {}) => ({
+  customerDashboardSummary: summary(), customerLiveDelivery: delivery(),
+  myDeliveries: { items: [delivery(), delivery({ id: 'p2', trackingRef: 'ZT-TSS9BHJ6AX', rawStatus: 'CREATED', status: 'CREATED', fee: 1630, recipient: { name: 'R', phone: '0', address: 'x', city: 'Jaffna' } })] },
+  ...extra,
+});
+const overviewOperations = () => operations.filter((operation) => operation.query.includes('customerDashboardSummary'));
+
+beforeEach(() => { operations = []; window.localStorage.clear(); mockInbox([inboxItem()]); });
+afterEach(() => setAccessToken(undefined));
+
+describe('Customer dashboard', () => {
+  it('loads stat cards, live tracking and recent shipments with ONE GraphQL request', async () => {
+    mockGraphql(overview());
+    renderPage(<CustomerDashboard />);
+    expect(await screen.findByText('This month\'s spend')).toBeInTheDocument();
+    expect(overviewOperations()).toHaveLength(1);
+    const query = overviewOperations()[0].query;
+    expect(query).toContain('customerLiveDelivery');
+    expect(query).toMatch(/myDeliveries\(page: 1, size: 4, customerOnly: true\)/);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome back, Amara');
+    expect(screen.getByText('You have 6 active parcels. One is out for delivery today.')).toBeInTheDocument();
+    expect(screen.getByText('8,700')).toBeInTheDocument();
+    expect(screen.getByText('2 moving · 4 awaiting pickup')).toBeInTheDocument();
   });
 
-  const graphqlDashboard = () => {
-    const p = mockDashboardData.recentParcels[0];
-    const delivery = { ...p, status: 'IN_TRANSIT', rawStatus: 'IN_TRANSIT', category: 'Documents',
-      weightKg: 2.75, size: 'SMALL', description: 'Documents', currency: 'LKR', events: [],
-      estimatedDeliveryDate: '2026-11-20T12:00:00Z', deliveredAt: null, failureReason: null };
-    return http.post('*/graphql', async ({ request }) => {
-      const body = await request.json() as { query: string };
-      if (body.query.includes('customerDashboardSummary')) return HttpResponse.json({ data: { customerDashboardSummary: {
-        activeCount: 1, deliveredCount: 0, awaitingPickupCount: 0, failedCount: 0, inTransitCount: 1, totalParcels: 1,
-        totalFees: [{ currency: 'LKR', amount: 1000 }], monthlyFees: [{ currency: 'LKR', amount: 1000 }],
-      } } });
-      if (body.query.includes('myDeliveries')) return HttpResponse.json({ data: { myDeliveries: { items: [delivery] } } });
-      return HttpResponse.json({ data: { customerLiveDelivery: delivery } });
-    });
-  };
-
-  it('shows the customer\'s real S5 inbox entries in the Notifications panel', async () => {
-    setAccessToken('synthetic-jwt');
-    server.use(graphqlDashboard(), http.get('*/api/v1/notifications', ({ request }) => {
-      const url = new URL(request.url);
-      expect(url.searchParams.get('portal')).toBe('CUSTOMER');
-      expect(request.headers.get('authorization')).toBe('Bearer synthetic-jwt');
-      return HttpResponse.json({ unread: 1, total: 2, page: 0, items: [
-        { id: 'n1', type: 'PARCEL_OUT_FOR_DELIVERY', title: 'Courier is on the way', message: 'ZT-SYNTHETIC01 is on its way',
-          parcelId: 'p1', target: '/customer/track/ZT-SYNTHETIC01', occurredAt: '2026-11-28T10:00:00Z', readAt: null },
-        { id: 'n2', type: 'PARCEL_CREATED', title: 'Parcel booked', message: 'ZT-SYNTHETIC01 was created',
-          parcelId: 'p1', target: '/customer/track/ZT-SYNTHETIC01', occurredAt: '2026-11-28T09:00:00Z', readAt: '2026-11-28T09:05:00Z' },
-      ] });
-    }));
-    render(<MemoryRouter><CustomerDashboard /></MemoryRouter>);
-    expect(await screen.findByText('Courier is on the way')).toBeInTheDocument();
-    expect(screen.getByText('ZT-SYNTHETIC01 is on its way')).toBeInTheDocument();
-    expect(screen.getByText('Parcel booked')).toBeInTheDocument();
-    expect(screen.queryByText('Customer notifications are not available yet.')).not.toBeInTheDocument();
-    setAccessToken(undefined);
+  it('shows skeletons while loading and an error with Retry (never placeholder numbers) when S4 fails', async () => {
+    server.use(http.post('*/graphql', async () => { await delay(50); return HttpResponse.json({ errors: [{ message: 'S4 unavailable' }] }); }));
+    renderPage(<CustomerDashboard />);
+    expect(screen.getByText('Loading your dashboard…')).toBeInTheDocument();
+    const alert = await screen.findByText("We couldn't load your dashboard");
+    expect(screen.queryByText('8,700')).not.toBeInTheDocument();
+    mockGraphql(overview());
+    await userEvent.click(within(alert.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('8,700')).toBeInTheDocument();
   });
 
-  it('keeps the dashboard working and explains an inbox failure', async () => {
-    setAccessToken('synthetic-jwt');
-    server.use(graphqlDashboard(), http.get('*/api/v1/notifications', () => new HttpResponse(null, { status: 500 })));
-    render(<MemoryRouter><CustomerDashboard /></MemoryRouter>);
-    expect(await screen.findByText('Could not load notifications.')).toBeInTheDocument();
-    expect(screen.getByText(/2.75 kg • SMALL/)).toBeInTheDocument();
-    setAccessToken(undefined);
+  it('renders the live parcel: 5-step bar with real milestone times, facts, courier and actions', async () => {
+    mockGraphql(overview());
+    renderPage(<CustomerDashboard />);
+    const steps = await screen.findByRole('list', { name: 'Delivery progress' });
+    const items = within(steps).getAllByRole('listitem');
+    expect(items.map((item) => item.className.replace('sw-step ', ''))).toEqual(['done', 'done', 'done', 'cur', 'todo']);
+    expect(items[0]).toHaveTextContent('29 Nov, 13:09');
+    expect(items[3]).toHaveAttribute('aria-current', 'step');
+    expect(items[4]).toHaveTextContent('Expected');
+    expect(screen.getAllByText('ZT-7K3QX9M2PA')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Out for delivery').length).toBeGreaterThan(0);
+    expect(screen.getByText('Pushpanesan Pavithan')).toBeInTheDocument();
+    expect(screen.getByText('Motorcycle · Colombo Central')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Call courier/ })).toHaveAttribute('href', 'tel:+94770000000');
+    expect(screen.getByRole('link', { name: /Report problem/ })).toHaveAttribute('href', '/customer/support/report?ref=ZT-7K3QX9M2PA');
+    expect(screen.getByRole('link', { name: /^Receipt$/ })).toHaveAttribute('href', '/customer/receipts?ref=ZT-7K3QX9M2PA');
   });
 
-  it('renders GraphQL values without courier/notification or tracking placeholders', async () => {
-    const p = mockDashboardData.recentParcels[0];
-    const delivery = { ...p, status: 'IN_TRANSIT', rawStatus: 'IN_TRANSIT', category: 'Documents',
-      weightKg: 2.75, size: 'SMALL', description: 'Documents', currency: 'LKR', events: [],
-      estimatedDeliveryDate: '2026-11-20T12:00:00Z', deliveredAt: null, failureReason: null };
+  it('hides the courier until the assignment is accepted (and never offers a call without a phone)', async () => {
+    mockGraphql(overview({ customerLiveDelivery: delivery({ courier: { name: 'Pending Courier', phone: '0770000000', assignmentStatus: 'PENDING' } }) }));
+    renderPage(<CustomerDashboard />);
+    expect(await screen.findByText('Courier not assigned yet')).toBeInTheDocument();
+    expect(screen.queryByText('Pending Courier')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Call courier/ })).not.toBeInTheDocument();
+  });
+
+  it('refreshes live tracking and reports a failed refresh with Retry', async () => {
+    mockGraphql(overview());
+    renderPage(<CustomerDashboard />);
+    await screen.findByText('Pushpanesan Pavithan');
+    mockGraphql('error');
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Live tracking is unavailable')).toBeInTheDocument();
+    expect(overviewOperations()).toHaveLength(2);
+  });
+
+  it('shows an empty live card and empty shipments for a new customer', async () => {
+    mockGraphql({ customerDashboardSummary: summary({ activeCount: 0, awaitingPickupCount: 0, inTransitCount: 0, totalParcels: 0, monthlyFees: [], totalFees: [] }),
+      customerLiveDelivery: null, myDeliveries: { items: [] } });
+    renderPage(<CustomerDashboard />);
+    expect(await screen.findByText('Nothing on the move right now')).toBeInTheDocument();
+    expect(screen.getByText('No shipments yet')).toBeInTheDocument();
+    expect(screen.getByText('No parcels on the move right now.')).toBeInTheDocument();
+  });
+
+  it('lists recent shipments; a row opens tracking and View all opens History', async () => {
+    mockGraphql(overview());
+    renderPage(<CustomerDashboard />);
+    const table = await screen.findByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getByText('Colombo 04 → Jaffna')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /View all/ })).toHaveAttribute('href', '/customer/history');
+    await userEvent.click(within(table).getByText('Colombo 04 → Jaffna'));
+    expect(screen.getByTestId('location')).toHaveTextContent('/customer/track/ZT-TSS9BHJ6AX');
+  });
+
+  it('shows the latest S5 inbox entries as recent activity and keeps working when the inbox fails', async () => {
+    mockGraphql(overview());
+    const { unmount } = renderPage(<CustomerDashboard />);
+    expect(await screen.findByText('ZT-7K3QX9M2PA is on its way to Kandy')).toBeInTheDocument();
+    unmount();
+    mockInbox('error');
+    renderPage(<CustomerDashboard />);
+    expect(await screen.findByText('Could not load updates')).toBeInTheDocument();
+    expect(await screen.findByText('Pushpanesan Pavithan')).toBeInTheDocument();
+  });
+
+  it('estimates the fee through GraphQL (debounced) and carries the values to Send parcel', async () => {
+    mockGraphql(overview());
+    renderPage(<CustomerDashboard />);
+    expect(await screen.findByText('LKR 1,072')).toBeInTheDocument();
+    expect(screen.getByText('LKR 306')).toBeInTheDocument();
+    const weight = screen.getByLabelText('Weight (kg)');
+    await userEvent.clear(weight);
+    await userEvent.type(weight, '3.5');
+    await userEvent.selectOptions(screen.getByLabelText('Destination'), 'SAME_CITY');
+    await userEvent.click(screen.getByRole('radio', { name: /Large/ }));
+    await waitFor(() => expect(operations.some((op) => op.query.includes('dashboardFeeEstimate')
+      && op.variables?.weightKg === 3.5 && op.variables?.destinationType === 'SAME_CITY')).toBe(true), { timeout: 3000 });
+    await userEvent.click(screen.getByRole('button', { name: /Continue to send/ }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/customer/send?size=LARGE&weight=3.5&destination=SAME_CITY');
+  });
+
+  it('validates the quick-estimate weight and offers Retry when pricing fails', async () => {
+    mockGraphql(overview(), 'error');
+    renderPage(<CustomerDashboard />);
+    expect(await screen.findByText('Could not calculate the fee.')).toBeInTheDocument();
+    const weight = screen.getByLabelText('Weight (kg)');
+    await userEvent.clear(weight);
+    await userEvent.type(weight, '25');
+    expect(screen.getByText('Weight must be between 0.1 and 20 kg.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue to send/ })).toBeDisabled();
+  });
+
+  it('counts open reports sent from this device, otherwise shows awaiting pickup', async () => {
+    mockGraphql(overview());
+    const { unmount } = renderPage(<CustomerDashboard />);
+    expect(await screen.findByText('Awaiting pickup')).toBeInTheDocument();
+    unmount();
+    window.localStorage.setItem('swiftdrop-tickets:synthetic-customer', JSON.stringify(['t1', 't2']));
+    server.use(http.get('*/api/v1/support/tickets/:id', ({ params }) => HttpResponse.json({
+      id: params.id, ticketNumber: `ZT-SUP-${params.id}`, subject: 's', category: 'delivery', message: 'm',
+      status: params.id === 't1' ? 'Open' : 'Resolved', createdAt: '2026-11-29T00:00:00Z', formattedCreatedAt: '' })));
+    renderPage(<CustomerDashboard />);
+    const card = (await screen.findByText('Open reports')).closest('article') as HTMLElement;
+    await waitFor(() => expect(within(card).getByText('1')).toBeInTheDocument());
+  });
+
+  it('sends the customer JWT with every dashboard request', async () => {
+    const auths: (string | null)[] = [];
     server.use(http.post('*/graphql', async ({ request }) => {
-      const body = await request.json() as { query: string };
-      if (body.query.includes('customerDashboardSummary')) return HttpResponse.json({ data: { customerDashboardSummary: {
-        activeCount: 7, deliveredCount: 12, awaitingPickupCount: 2, failedCount: 1, inTransitCount: 5, totalParcels: 20,
-        totalFees: [{ currency: 'LKR', amount: 5432.5 }], monthlyFees: [{ currency: 'LKR', amount: 1234.5 }],
-      } } });
-      if (body.query.includes('myDeliveries')) return HttpResponse.json({ data: { myDeliveries: { items: [delivery] } } });
-      return HttpResponse.json({ data: { customerLiveDelivery: delivery } });
+      auths.push(request.headers.get('Authorization'));
+      const body = await request.json() as GraphqlBody;
+      return HttpResponse.json({ data: body.query.includes('dashboardFeeEstimate') ? { dashboardFeeEstimate: null } : overview() });
     }));
-    setAccessToken('synthetic-jwt');
-    server.use(http.get('*/api/v1/notifications', () => HttpResponse.json(
-      { title: 'Service Unavailable', detail: 'Notifications are not available yet.' }, { status: 503 })));
-    render(<MemoryRouter><CustomerDashboard /></MemoryRouter>);
-    expect(await screen.findByText('LKR 1,234.5')).toBeInTheDocument();
-    expect(screen.getByText('7', { selector: '.dash-big-stat-value' })).toBeInTheDocument();
-    expect(screen.getByText(/2.75 kg • SMALL/)).toBeInTheDocument();
-    expect(screen.getByText('Courier unavailable')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Call courier' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Customer notifications are not available yet.')).toBeInTheDocument();
-    expect(screen.queryByText('Saman Perera')).not.toBeInTheDocument();
-    expect(screen.queryByText('4:30 PM')).not.toBeInTheDocument();    setAccessToken(undefined);
-  });
-
-  it('reports tracking refresh failures without inventing a parcel state and offers retry', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue(mockDashboardData);
-    vi.spyOn(customerApi, 'getDashboardLiveParcel').mockRejectedValue(new Error('Unavailable'));
-    render(<MemoryRouter><CustomerDashboard /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Refresh tracking' }));
-    expect(await screen.findByText('Tracking unavailable')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Refresh tracking' })).toBeInTheDocument();
-    expect(screen.queryByText('All scheduled parcels have been delivered or await pickup.')).not.toBeInTheDocument();
-  });
-
-  it('renders skeleton loading state initially', () => {
-    vi.spyOn(customerApi, 'getDashboard').mockImplementation(
-      () => new Promise(() => {}) // never resolves
-    );
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByLabelText(/Loading Customer Dashboard/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Customer dashboard' })).toBeInTheDocument();
-  });
-
-  it('renders top row with greeting, segmented bar, monthly spend and 3 large stats', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue(mockDashboardData);
-    vi.spyOn(customerApi, 'estimateDashboardFee').mockResolvedValue({
-      fee: 800,
-      formattedFee: 'LKR 800',
-      currency: 'LKR',
-      estimatedDays: 1,
-      breakdown: { baseFee: 550, weightFee: 250 },
-    });
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    // H1 check
-    expect(await screen.findByRole('heading', { level: 1, name: /Welcome back, Amara/i })).toBeInTheDocument();
-
-    // Segmented bar checks
-    expect(screen.getByText('Delivered', { selector: '.dash-seg-label' })).toBeInTheDocument();
-    expect(screen.getByText('In transit', { selector: '.dash-seg-label' })).toBeInTheDocument();
-    expect(screen.getByText('Awaiting', { selector: '.dash-seg-label' })).toBeInTheDocument();
-    expect(screen.getByText('Failed', { selector: '.dash-seg-label' })).toBeInTheDocument();
-
-    // Spend check
-    expect(screen.getByText("This month's spend")).toBeInTheDocument();
-    expect(screen.getByText('LKR 4,200')).toBeInTheDocument();
-
-    // 3 Large stats check
-    expect(screen.getByText('Active parcels')).toBeInTheDocument();
-    expect(screen.getByText('Awaiting pickup')).toBeInTheDocument();
-    expect(screen.getByText('3', { selector: '.dash-big-stat-value' })).toBeInTheDocument();
-    expect(screen.getByText('8', { selector: '.dash-big-stat-value' })).toBeInTheDocument();
-    expect(screen.getByText('2', { selector: '.dash-big-stat-value' })).toBeInTheDocument();
-  });
-
-  it('renders Courier card with avatar initials, name, and Call courier pill', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue(mockDashboardData);
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('Nuwan Jayasuriya')).toBeInTheDocument();
-    expect(screen.getByText('NJ')).toBeInTheDocument();
-    expect(screen.getByText(/Senior Courier/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Call courier/i })).toBeInTheDocument();
-  });
-
-  it('renders Live tracking card with 5-step stepper and receipt button', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue(mockDashboardData);
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    // Tracking number big and route
-    expect(await screen.findByRole('heading', { level: 3, name: 'ZTR-SD8941K2M7' })).toBeInTheDocument();
-    expect(screen.getByText(/Colombo 04 → Kandy/i)).toBeInTheDocument();
-
-    // 5-step horizontal stepper
-    expect(screen.getByText('Created', { selector: '.dash-step-label' })).toBeInTheDocument();
-    expect(screen.getByText('Picked up', { selector: '.dash-step-label' })).toBeInTheDocument();
-    expect(screen.getByText('In transit', { selector: '.dash-step-label' })).toBeInTheDocument();
-    expect(screen.getByText('Out for delivery', { selector: '.dash-step-label' })).toBeInTheDocument();
-    expect(screen.getByText('Delivered', { selector: '.dash-step-label' })).toBeInTheDocument();
-
-    // Download receipt button linking to /customer/receipts
-    const receiptBtn = screen.getByRole('button', { name: /Download receipt/i });
-    expect(receiptBtn).toBeInTheDocument();
-    expect(receiptBtn.closest('a')).toHaveAttribute('href', '/customer/receipts');
-  });
-
-  it('renders Quick fee estimate card and enables continuing to send', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue(mockDashboardData);
-    vi.spyOn(customerApi, 'estimateDashboardFee').mockResolvedValue({
-      fee: 1250,
-      formattedFee: 'LKR 1,250',
-      currency: 'LKR',
-      estimatedDays: 2,
-      breakdown: { baseFee: 550, weightFee: 700 },
-    });
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('Quick Fee Estimate')).toBeInTheDocument();
-    expect(await screen.findByText('LKR 1,250')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continue to send/i })).toBeInTheDocument();
-  });
-
-  it('renders Delivery history card with parcels and View all link', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue(mockDashboardData);
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('Delivery History')).toBeInTheDocument();
-    expect(screen.getByText('Negombo')).toBeInTheDocument();
-    expect(screen.getByText('LKR 550')).toBeInTheDocument();
-    const viewAllBtn = screen.getByRole('button', { name: /View all/i });
-    expect(viewAllBtn.closest('a')).toHaveAttribute('href', '/customer/history');
-  });
-
-  it('allows tracking any parcel via the Track Any Parcel card', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue(mockDashboardData);
-    const mockLookupParcel: Parcel = {
-      ...mockDashboardData.recentParcels[0],
-      trackingRef: 'ZTR-SD9999K001',
-      recipient: { name: 'Test', phone: '123', address: 'Road', city: 'Galle' },
-    };
-    vi.spyOn(customerApi, 'getDashboardTracking').mockResolvedValue(mockLookupParcel);
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    await screen.findByText('Track Any Parcel');
-    const input = screen.getByPlaceholderText(/SD-20377|ZTR-SD/i);
-    fireEvent.change(input, { target: { value: 'ZTR-SD9999K001' } });
-    fireEvent.click(screen.getByRole('button', { name: /Track parcel/i }));
-
-    expect(await screen.findByText(/Colombo 04 → Galle/i)).toBeInTheDocument();
-    expect(screen.getByText('View full progress →')).toBeInTheDocument();
-  });
-
-  it('renders Notifications panel with rows and newest icon highlight', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue(mockDashboardData);
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('Notifications')).toBeInTheDocument();
-    expect(screen.getByText('Parcel in transit')).toBeInTheDocument();
-    expect(screen.getByText(/passed Kadawatha/)).toBeInTheDocument();
-    expect(screen.getByText('12 min ago')).toBeInTheDocument();
-  });
-
-  it('renders empty state when customer has no parcels', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockResolvedValue({
-      ...mockDashboardData,
-      totalParcels: 0,
-      activeCount: 0,
-      deliveredCount: 0,
-      inTransitCount: 0,
-      awaitingPickupCount: 0,
-      recentParcels: [],
-    });
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('No parcels yet')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Send your first parcel/i })).toBeInTheDocument();
-  });
-
-  it('renders error card with retry button when loading fails', async () => {
-    vi.spyOn(customerApi, 'getDashboard').mockRejectedValue(new Error('Network gateway timeout'));
-
-    render(
-      <MemoryRouter>
-        <CustomerDashboard />
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('Unable to load dashboard')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Customer dashboard' })).toBeInTheDocument();
-    expect(screen.getByText('Network gateway timeout')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+    renderPage(<CustomerDashboard />);
+    await screen.findByText('Pushpanesan Pavithan');
+    expect(auths.length).toBeGreaterThan(0);
+    expect(new Set(auths)).toEqual(new Set([`Bearer ${TOKEN}`]));
   });
 });

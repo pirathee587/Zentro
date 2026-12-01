@@ -9,6 +9,8 @@ export interface TimelineEvent {
   formattedDate?: string;
   location?: string;
   status: 'completed' | 'current' | 'upcoming' | 'failed';
+  /** Backend parcel status of this event (e.g. PICKED_UP), when known. */
+  eventStatus?: string;
 }
 
 export interface TimelineProps {

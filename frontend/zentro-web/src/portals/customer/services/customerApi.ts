@@ -373,7 +373,7 @@ export function normalizeParcelRecord(p: RawTrackingPayload | Partial<Parcel> | 
       : undefined,
     timeline: (Array.isArray(raw.timeline) ? raw.timeline : (raw.events || []).map((event, index, events) => ({
       id: event.id, title: event.title || event.status, description: event.description, timestamp: event.occurredAt,
-      status: index === events.length - 1 ? 'current' : 'completed',
+      eventStatus: event.status, status: index === events.length - 1 ? 'current' : 'completed',
     }))) as Parcel['timeline'],
   };
 }
@@ -421,11 +421,13 @@ export function normalizeListParcelsResponse(raw: unknown): ListParcelsResponse 
 }
 
 export async function listParcels(
-  params?: ListParcelsParams
+  params?: ListParcelsParams,
+  signal?: AbortSignal
 ): Promise<ListParcelsResponse> {
   const status = params?.status?.toUpperCase().replaceAll(' ', '_');
   const { data } = await apiClient.get(`${customerApiConfig.parcelsPath}/mine`, {
     params: { page: params?.page ?? 1, size: params?.limit ?? 10, status, q: params?.q ?? params?.search },
+    signal,
   });
   return normalizeListParcelsResponse(data);
 }
@@ -434,10 +436,10 @@ export async function listParcels(
  * Public tracking must never attempt the customer-owned lookup merely because
  * a courier or merchant happens to have an access token in the browser.
  */
-export async function getParcel(idOrRef: string, publicOnly = false): Promise<Parcel | null> {
+export async function getParcel(idOrRef: string, publicOnly = false, signal?: AbortSignal): Promise<Parcel | null> {
   const reference = idOrRef.trim();
   if (!publicOnly && getAccessToken()) {
-    const owned = await getCustomerDelivery(reference);
+    const owned = await getCustomerDelivery(reference, signal);
     if (owned) return owned;
   }
   let publicTracking: RawTrackingPayload | null;
@@ -449,19 +451,19 @@ export async function getParcel(idOrRef: string, publicOnly = false): Promise<Pa
           estimatedDeliveryDate createdAt deliveredAt failureReason
           events { id title description occurredAt status }
         }
-      }`, { trackingRef: reference.toUpperCase() }));
+      }`, { trackingRef: reference.toUpperCase() }, signal));
   } catch (error) {
     // S4 reports an unknown reference as a GraphQL error; its public REST endpoint answers 404 for the
     // same reference. Only a confirmed 404 becomes "not found"; any other failure is still reported.
-    if (error instanceof GraphqlRequestError && await isUnknownPublicReference(reference)) return null;
+    if (error instanceof GraphqlRequestError && await isUnknownPublicReference(reference, signal)) return null;
     throw error;
   }
   return publicTracking ? normalizeParcelRecord(publicTracking) : null;
 }
 
-async function isUnknownPublicReference(reference: string): Promise<boolean> {
+async function isUnknownPublicReference(reference: string, signal?: AbortSignal): Promise<boolean> {
   try {
-    await apiClient.get(`/api/v1/tracking/${encodeURIComponent(reference.toUpperCase())}`);
+    await apiClient.get(`/api/v1/tracking/${encodeURIComponent(reference.toUpperCase())}`, { signal });
     return false;
   } catch (error) {
     return axios.isAxiosError(error) && error.response?.status === 404;
@@ -500,6 +502,12 @@ export async function askAssistant(
   return data;
 }
 
+/** One support ticket by id (S5). Used to show the real status of reports sent from this device. */
+export async function getSupportTicket(id: string, signal?: AbortSignal): Promise<SupportTicket> {
+  const { data } = await apiClient.get<SupportTicket>(`/api/v1/support/tickets/${encodeURIComponent(id)}`, { signal });
+  return data;
+}
+
 export async function sendSupportMessage(
   payload: SupportMessagePayload
 ): Promise<SupportTicket> {
@@ -507,4 +515,5 @@ export async function sendSupportMessage(
   return data;
 }
 
-export { getDashboardTracking, getDashboardLiveParcel, estimateDashboardFee } from './dashboardGraphql';
+export { getDashboardTracking, getDashboardLiveParcel, getDashboardOverview, estimateDashboardFee } from './dashboardGraphql';
+export type { DashboardOverview, DashboardSummary } from './dashboardGraphql';

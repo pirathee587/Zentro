@@ -39,10 +39,52 @@ async function mockApi(page: Page) {
   await page.addInitScript(() => { (window as unknown as { __E2E__?: boolean }).__E2E__ = true; });
   await page.route('**/api/v1/notifications/events**', (route) => route.fulfill({ status: 503, body: '' }));
   await page.route(/\/api\/v1\/notifications(\?.*)?$/, (route) => route.fulfill({ json: NOTIFICATIONS }));
-  // Pages are rebuilt in later phases; until then their requests get empty successful answers.
-  await page.route('**/graphql', (route) => route.fulfill({ json: { data: null } }));
-  await page.route('**/api/v1/parcels/**', (route) => route.fulfill({ json: { content: [], items: [], totalElements: 0, total: 0 } }));
+  await page.route('**/graphql', async (route) => {
+    const query = (route.request().postDataJSON() as { query: string }).query;
+    if (query.includes('dashboardFeeEstimate')) return route.fulfill({ json: { data: { dashboardFeeEstimate: FEE } } });
+    if (query.includes('customerDelivery')) return route.fulfill({ json: { data: { customerDelivery: LIVE } } });
+    if (query.includes('customerDashboardSummary')) {
+      return route.fulfill({ json: { data: { customerDashboardSummary: SUMMARY, customerLiveDelivery: LIVE, myDeliveries: { items: DELIVERIES.slice(0, 4) } } } });
+    }
+    return route.fulfill({ json: { data: null } });
+  });
+  await page.route('**/api/v1/parcels/mine**', (route) => {
+    const size = Number(new URL(route.request().url()).searchParams.get('size') ?? 10);
+    return route.fulfill({ json: { content: MINE.slice(0, size), totalElements: MINE.length, page: 1, size, hasNext: false, totalFees: [] } });
+  });
 }
+
+/* ---- Test fixtures mirroring the design's demo data (times are Asia/Colombo, i.e. UTC+5:30) ---- */
+const party = (city: string) => ({ name: 'Recipient', phone: '0710000000', address: `${city} address`, city });
+const SENDER = { name: 'Piratheepan Jeyakumaran', phone: '0771234567', address: '42 Galle Road', city: 'Colombo 04' };
+const EVENTS = [
+  { id: 'e1', status: 'CREATED', title: 'Created', description: null, occurredAt: '2026-11-29T07:39:00Z' },
+  { id: 'e2', status: 'PICKED_UP', title: 'Picked up', description: null, occurredAt: '2026-11-29T07:48:00Z' },
+  { id: 'e3', status: 'IN_TRANSIT', title: 'In transit', description: null, occurredAt: '2026-11-30T03:10:00Z' },
+  { id: 'e4', status: 'OUT_FOR_DELIVERY', title: 'Out for delivery', description: null, occurredAt: '2026-11-30T07:49:00Z' },
+];
+const gql = (ref: string, city: string, rawStatus: string, fee: number, size = 'LARGE', kg = 6, events: unknown[] = []) => ({
+  id: ref, trackingRef: ref, status: rawStatus === 'CREATED' ? 'CREATED' : 'IN_PROGRESS', rawStatus, category: 'Documents', size, description: null,
+  weightKg: kg, destinationType: 'OTHER_DISTRICT', isExpress: false, sender: SENDER, recipient: party(city), fee, currency: 'LKR',
+  createdAt: '2026-11-29T07:39:00Z', deliveredAt: null, estimatedDeliveryDate: '2026-12-01T00:00:00Z', failureReason: null, courier: null, events,
+});
+const LIVE = { ...gql('ZT-HEQ0XFH79H', 'Kandy', 'OUT_FOR_DELIVERY', 1030, 'MEDIUM', 5, EVENTS),
+  courier: { name: 'Pushpanesan Pavithan', phone: '+94770000000', vehicle: 'Motorcycle', zone: 'Colombo Central', assignmentStatus: 'ACCEPTED', assignedAt: null, respondedAt: null } };
+const DELIVERIES = [LIVE, gql('ZT-TSS9BHJ6AX', 'Jaffna', 'IN_TRANSIT', 1630, 'LARGE', 8), gql('ZT-CDVTPGEH1K', 'Galle', 'CREATED', 1630), gql('ZT-WF62C63W96', 'Matara', 'CREATED', 1630, 'LARGE', 7)];
+const SUMMARY = { activeCount: 6, deliveredCount: 0, awaitingPickupCount: 4, failedCount: 0, inTransitCount: 2, totalParcels: 6,
+  monthlyFees: [{ currency: 'LKR', amount: 8700 }], totalFees: [{ currency: 'LKR', amount: 8700 }] };
+const FEE = { fee: 1072, formattedFee: 'LKR 1,072', currency: 'LKR', estimatedDays: 2, breakdown: { baseFee: 650, weightFee: 116, distanceSurcharge: 306, expressFee: 0 } };
+const mine = (ref: string, city: string, status: string, fee: number, size: string, kg: number, createdAt: string) => ({
+  id: ref, trackingRef: ref, status, fee, currency: 'LKR', estimatedDays: 2, createdAt, destinationType: 'OTHER_DISTRICT', isExpress: false,
+  sender: SENDER, recipient: party(city), parcel: { weightKg: kg, category: 'Documents', size, description: null } });
+const MINE = [
+  mine('ZT-HEQ0XFH79H', 'Kandy', 'OUT_FOR_DELIVERY', 1030, 'MEDIUM', 5, '2026-11-29T07:39:00Z'),
+  mine('ZT-TSS9BHJ6AX', 'Jaffna', 'IN_TRANSIT', 1630, 'LARGE', 8, '2026-11-28T04:32:00Z'),
+  mine('ZT-CDVTPGEH1K', 'Galle', 'CREATED', 1630, 'LARGE', 6, '2026-11-28T04:00:00Z'),
+  mine('ZT-WF62C63W96', 'Matara', 'CREATED', 1630, 'LARGE', 7, '2026-11-27T12:15:00Z'),
+  mine('ZT-K7MA20QP4L', 'Dehiwala', 'CREATED', 1150, 'SMALL', 0.8, '2026-11-26T05:50:00Z'),
+  mine('ZT-PQ81LZ3N0D', 'Negombo', 'CREATED', 1630, 'MEDIUM', 2, '2026-11-25T10:35:00Z'),
+];
 
 async function setTheme(page: Page, theme: 'light' | 'dark') {
   await page.addInitScript((value) => window.localStorage.setItem('swiftdrop-theme', value), theme);
@@ -198,6 +240,85 @@ for (const theme of THEMES) {
           await design.close(); await app.close();
         });
       }
+    });
+  }
+}
+
+/* ---------------- Phase 2: Dashboard, Track, History ---------------- */
+const CARD = ['background-color', 'border-top-left-radius', 'border-top-color', 'box-shadow'];
+const TEXT = ['font-size', 'font-weight', 'letter-spacing', 'color'];
+
+/** Same computed styles for the app selector and the design selector. Size is compared only when `size` is set. */
+async function expectSame(app: Page, appSelector: string, design: Page, designSelector: string, props: string[], size: 'both' | 'width' | 'none' = 'none') {
+  const drop = size === 'both' ? [] : size === 'width' ? ['height'] : ['width', 'height'];
+  expect(omit(await styles(app, appSelector, props), ...drop), `${appSelector} vs ${designSelector}`)
+    .toEqual(omit(await styles(design, designSelector, props), ...drop));
+}
+
+async function pageShots(browser: import('@playwright/test').Browser, viewport: { width: number; height: number }, theme: 'light' | 'dark',
+  hash: string, route: string, ready: (app: Page) => Promise<void>) {
+  const design = await browser.newPage({ viewport });
+  const app = await browser.newPage({ viewport });
+  await openDesign(design, theme, hash);
+  await openApp(app, theme, route);
+  await ready(app);
+  await design.waitForTimeout(450); await app.waitForTimeout(450); // page entry animation
+  return { design, app };
+}
+
+for (const theme of THEMES) {
+  for (const viewport of VIEWPORTS) {
+    test.describe(`pages · ${theme} · ${viewport.name}`, () => {
+      test('dashboard matches the design', async ({ browser }, testInfo) => {
+        const { design, app } = await pageShots(browser, viewport, theme, 'dashboard', '/customer',
+          async (page) => { await expect(page.getByText('Pushpanesan Pavithan')).toBeVisible(); await expect(page.getByText('LKR 1,072')).toBeVisible(); });
+        const d = '#p-dashboard', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-kpi.sw-hero`, design, `${d} .kpi.hero`, [...CARD, 'background-image', 'padding-top', 'padding-left'], 'both');
+        await expectSame(app, `${a} .sw-kpi:not(.sw-hero)`, design, `${d} .kpi:not(.hero)`, CARD, 'both');
+        await expectSame(app, `${a} .sw-kpi-v`, design, `${d} .kpi-v`, TEXT);
+        await expectSame(app, `${a} .sw-c8`, design, `${d} .card.c8`, CARD, 'width');
+        await expectSame(app, `${a} .sw-c4`, design, `${d} .card.c4`, CARD, 'width');
+        await expectSame(app, `${a} .sw-ref h2`, design, `${d} .ref h2`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-steps`, design, `${d} .steps`, ['margin-top'], 'both');
+        await expectSame(app, `${a} .sw-step.cur .sw-node`, design, `${d} .step.cur .node`, ['border-top-color', 'box-shadow', 'background-color'], 'both');
+        await expectSame(app, `${a} .sw-foot`, design, `${d} .foot`, ['background-color', 'padding-top', 'border-top-color'], 'both');
+        await expectSame(app, `${a} .sw-fee-row.total`, design, `${d} .fee-row.total`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-table th`, design, `${d} th`, [...TEXT, 'padding-left', 'text-transform'], 'both');
+        await expectSame(app, `${a} .sw-table th.sw-r`, design, `${d} th.r`, ['text-align']);
+        await attach(testInfo, `dashboard-${theme}-${viewport.name}`,
+          await design.screenshot({ fullPage: true, animations: 'disabled' }), await app.screenshot({ fullPage: true, animations: 'disabled' }));
+        await design.close(); await app.close();
+      });
+
+      test('history matches the design', async ({ browser }, testInfo) => {
+        const { design, app } = await pageShots(browser, viewport, theme, 'history', '/customer/history',
+          async (page) => { await expect(page.getByText('Showing 1–6 of 6 parcels')).toBeVisible(); });
+        const d = '#p-history', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-pills`, design, `${d} .pills`, ['background-color', 'border-top-left-radius', 'padding-top']);
+        await expectSame(app, `${a} .sw-pills [aria-checked="true"]`, design, `${d} .pills .on`, ['background-color', 'color', 'box-shadow', 'font-size']);
+        await expectSame(app, `${a} .sw-table td`, design, `${d} td`, ['padding-top', 'padding-left', 'font-size', 'border-bottom-color']);
+        await expectSame(app, `${a} .sw-tbl-foot`, design, `${d} .tbl-foot`, ['padding-top', 'font-size', 'border-top-color']);
+        expect(await app.locator(`${a} tbody tr`).count()).toBe(6);
+        await attach(testInfo, `history-${theme}-${viewport.name}`,
+          await design.screenshot({ fullPage: true, animations: 'disabled' }), await app.screenshot({ fullPage: true, animations: 'disabled' }));
+        await design.close(); await app.close();
+      });
+
+      test('track matches the design', async ({ browser }, testInfo) => {
+        const { design, app } = await pageShots(browser, viewport, theme, 'track?ref=ZT-HEQ0XFH79H', '/customer/track/ZT-HEQ0XFH79H',
+          async (page) => { await expect(page.getByRole('heading', { name: 'Tracking history' })).toBeVisible(); });
+        const d = '#p-track', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} form[role="search"]`, design, '#trackForm', ['border-top-left-radius', 'padding-top', 'max-width'], 'both');
+        await expectSame(app, `${a} .sw-ref h2`, design, `${d} .ref h2`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-tl li`, design, `${d} .tl li`, ['padding-top', 'column-gap']);
+        expect(await app.locator(`${a} .sw-tl li`).count()).toBe(4);
+        await attach(testInfo, `track-${theme}-${viewport.name}`,
+          await design.screenshot({ fullPage: true, animations: 'disabled' }), await app.screenshot({ fullPage: true, animations: 'disabled' }));
+        await design.close(); await app.close();
+      });
     });
   }
 }

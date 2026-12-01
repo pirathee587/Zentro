@@ -124,17 +124,22 @@ describe('keyboard and semantic accessibility', () => {
     expect(screen.getByLabelText(/Pickup Address/)).toHaveAccessibleDescription();
   });
   it('operates History filter chips by keyboard and retains Route/Date in the scrollable table', async () => {
+    // Customer History: the status filters are a radio group of pills (arrow keys move the selection).
     const user = userEvent.setup();
     const list = vi.spyOn(customerApi, 'listParcels').mockResolvedValue({ parcels: [{ id: 'synthetic', trackingRef: 'SYNTHETIC-1', status: 'Delivered', fee: 100, createdAt: '2026-11-09', sender: { city: 'Synthetic origin' }, recipient: { city: 'Synthetic destination' } }], total: 1 } as never);
     mount(<HistoryPage />);
-    const delivered = screen.getByRole('button', { name: 'Delivered' });
-    await tabTo(user, delivered); await user.keyboard(' ');
-    expect(delivered).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'Delivered' })));
-    const table = await screen.findByRole('table', { name: 'Deliveries table' });
-    expect(table.parentElement).toHaveClass('sd-table-wrap');
+    const filters = screen.getByRole('radiogroup', { name: 'Filter shipments by status' });
+    const all = within(filters).getByRole('radio', { name: /^All/ });
+    await tabTo(user, all);
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+    const delivered = within(filters).getByRole('radio', { name: 'Delivered' });
+    expect(delivered).toHaveAttribute('aria-checked', 'true');
+    expect(delivered).toHaveFocus();
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'DELIVERED' }), expect.anything()));
+    const table = await screen.findByRole('table', { name: /Your shipments/ });
+    expect(table.parentElement).toHaveClass('sw-tbl-wrap');
     expect(within(table).getByRole('columnheader', { name: 'Route' })).toHaveAttribute('scope', 'col');
-    expect(within(table).getByRole('columnheader', { name: 'Date' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Booked' })).toHaveAttribute('scope', 'col');
     expect(table).toHaveTextContent('Synthetic origin');
   });
   it('sends Support chat with Enter and retains native FAQ disclosure semantics', async () => {
