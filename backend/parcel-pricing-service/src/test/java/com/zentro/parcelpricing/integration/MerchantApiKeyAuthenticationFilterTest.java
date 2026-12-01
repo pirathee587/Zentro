@@ -59,16 +59,37 @@ class MerchantApiKeyAuthenticationFilterTest {
   }
 
   @Test
+  void validKeyAuthenticatesOrderDetailByUuid() throws Exception {
+    when(identity.validateMerchantApiKey(KEY)).thenReturn(ValidateMerchantApiKeyResponse.newBuilder()
+        .setKeycloakSubject("merchant-a-subject").setActive(true).setMerchantEligible(true).build());
+    MockHttpServletRequest request = request("GET", "/api/v1/merchant/orders/11111111-1111-1111-1111-111111111111");
+    request.addHeader("X-API-Key", KEY);
+    var observed = new java.util.concurrent.atomic.AtomicReference<org.springframework.security.core.Authentication>();
+
+    filter.doFilter(request, new MockHttpServletResponse(),
+        (req, res) -> observed.set(SecurityContextHolder.getContext().getAuthentication()));
+
+    assertThat(((IdentityMerchantClient.MerchantApiKeyPrincipal) observed.get().getPrincipal()).keycloakSubject())
+        .isEqualTo("merchant-a-subject");
+  }
+
+  @Test
   void apiKeyIsNotAnAuthenticationMechanismForOtherMethodsOrPaths() throws Exception {
-    MockHttpServletRequest detailRequest = request("GET", "/api/v1/merchant/orders/11111111-1111-1111-1111-111111111111");
-    detailRequest.addHeader("X-API-Key", KEY);
-    MockHttpServletResponse response = new MockHttpServletResponse();
-    var called = new java.util.concurrent.atomic.AtomicBoolean();
+    for (String[] route : List.of(
+        new String[] {"GET", "/api/v1/merchant/orders/summary"},
+        new String[] {"GET", "/api/v1/merchant/orders/billing"},
+        new String[] {"DELETE", "/api/v1/merchant/orders/11111111-1111-1111-1111-111111111111"},
+        new String[] {"POST", "/api/v1/merchant/orders/11111111-1111-1111-1111-111111111111"})) {
+      MockHttpServletRequest other = request(route[0], route[1]);
+      other.addHeader("X-API-Key", KEY);
+      MockHttpServletResponse response = new MockHttpServletResponse();
+      var called = new java.util.concurrent.atomic.AtomicBoolean();
 
-    filter.doFilter(detailRequest, response, (req, res) -> called.set(true));
+      filter.doFilter(other, response, (req, res) -> called.set(true));
 
-    assertThat(called.get()).isTrue();
-    assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(called.get()).isTrue();
+      assertThat(response.getStatus()).isEqualTo(200);
+    }
     verifyNoInteractions(identity);
   }
 

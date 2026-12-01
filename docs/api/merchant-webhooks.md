@@ -86,7 +86,9 @@ Content-Type: application/json
       "lastError": "HTTP 503",
       "nextAttemptAt": "2026-11-06T08:01:10Z",
       "createdAt": "2026-11-06T08:00:30Z",
-      "updatedAt": "2026-11-06T08:00:50Z"
+      "updatedAt": "2026-11-06T08:00:50Z",
+      "trackingRef": "ZT-ABCDEFGH12",
+      "parcelStatus": "IN_TRANSIT"
     }
   ],
   "page": 0,
@@ -95,7 +97,7 @@ Content-Type: application/json
 }
 ```
 
-`status` is `PENDING`, `SUCCEEDED`, `RETRY` or `FAILED`. The payload and the response body are never returned or stored.
+`status` is `PENDING`, `SUCCEEDED`, `RETRY` or `FAILED`. `trackingRef` and `parcelStatus` are read from the stored event (`payload.trackingRef`, `payload.status`); the full payload and the receiver's response body are never returned, and response bodies are never stored.
 
 ### Errors
 

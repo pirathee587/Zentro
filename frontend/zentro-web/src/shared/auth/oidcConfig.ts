@@ -4,6 +4,7 @@ import { sanitizeReturnTo } from './authContext';
 import { terminateServerSession } from '@/shared/api/apiClient';
 
 const authority = `${env.VITE_KEYCLOAK_URL}/realms/${env.VITE_KEYCLOAK_REALM}`;
+const isE2eTestBuild = import.meta.env.MODE === 'e2e-test';
 
 /** OIDC user/token data stays in memory. Only short-lived authorization state uses sessionStorage. */
 export const oidcConfig = {
@@ -29,7 +30,8 @@ export const oidcManager = new UserManager(oidcConfig);
 
 const originalGetUser = oidcManager.getUser.bind(oidcManager);
 oidcManager.getUser = async function () {
-  if (typeof window !== 'undefined') {
+  if (isE2eTestBuild && typeof window !== 'undefined'
+      && (window as unknown as { __E2E__?: boolean }).__E2E__) {
     const e2eUser = window.sessionStorage.getItem('zentro.e2e-user');
     if (e2eUser) {
       try {
@@ -52,7 +54,7 @@ oidcManager.removeUser = async function () {
 
 const originalSigninSilent = oidcManager.signinSilent.bind(oidcManager);
 oidcManager.signinSilent = async function (args) {
-  if (typeof window !== 'undefined' && (window as unknown as { __E2E__?: boolean }).__E2E__) {
+  if (isE2eTestBuild && typeof window !== 'undefined' && (window as unknown as { __E2E__?: boolean }).__E2E__) {
     return null;
   }
   return originalSigninSilent(args);

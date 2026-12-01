@@ -136,7 +136,9 @@ class MerchantWebhookApiTest {
     jdbc.update("""
         INSERT INTO notification.webhook_delivery (subscription_id, event_id, event_type, parcel_id, payload,
             payload_sha256, status, attempts, response_status, created_at)
-        VALUES (?, ?, 'parcel.status.updated', ?, '{}', repeat('a', 64), ?, 1, 200, now() - make_interval(mins => ?))
+        VALUES (?, ?, 'parcel.status.updated', ?,
+            '{"payload":{"trackingRef":"ZT-ABCDEFGH12","previousStatus":"PICKED_UP","status":"IN_TRANSIT"}}',
+            repeat('a', 64), ?, 1, 200, now() - make_interval(mins => ?))
         """, subscriptionId, UUID.randomUUID(), UUID.randomUUID(), status, minutesAgo);
   }
 
@@ -338,7 +340,10 @@ class MerchantWebhookApiTest {
     assertThat(bobDeliveries.get("total").asLong()).isZero();
 
     assertThat(json(perform(get(PATH), alice)).get("active").asBoolean()).isTrue();
-    assertThat(json(perform(get(PATH + "/deliveries"), alice)).get("total").asLong()).isEqualTo(1);
+    JsonNode aliceDeliveries = json(perform(get(PATH + "/deliveries"), alice));
+    assertThat(aliceDeliveries.get("total").asLong()).isEqualTo(1);
+    assertThat(aliceDeliveries.at("/items/0/trackingRef").asText()).isEqualTo("ZT-ABCDEFGH12");
+    assertThat(aliceDeliveries.at("/items/0/parcelStatus").asText()).isEqualTo("IN_TRANSIT");
   }
 
   @Test

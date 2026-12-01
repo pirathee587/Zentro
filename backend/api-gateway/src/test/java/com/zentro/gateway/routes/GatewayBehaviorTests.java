@@ -205,7 +205,7 @@ class GatewayBehaviorTests {
   }
 
   @Test
-  void merchantApiKeyAuthenticatesOnlyTheCollectionGetAndPostRoutes() throws Exception {
+  void merchantApiKeyAuthenticatesCollectionGetPostAndOrderDetail() throws Exception {
     var valid = ValidateMerchantApiKeyResponse.newBuilder()
         .setKeycloakSubject("keycloak-merchant-a").setActive(true).setMerchantEligible(true).build();
     when(identity.validateMerchantApiKey(SYNTHETIC_API_KEY)).thenReturn(valid);
@@ -224,7 +224,12 @@ class GatewayBehaviorTests {
     assertThat(post).isNotNull();
     assertThat(post.getHeader("X-API-Key")).isEqualTo(SYNTHETIC_API_KEY);
     assertThat(post.getMethod()).isEqualTo("POST");
-    verify(identity, org.mockito.Mockito.times(2)).validateMerchantApiKey(SYNTHETIC_API_KEY);
+    client.get().uri("/api/v1/merchant/orders/550e8400-e29b-41d4-a716-446655440000")
+        .header("X-API-Key", SYNTHETIC_API_KEY).exchange().expectStatus().isOk().expectBody(String.class).isEqualTo("S2");
+    RecordedRequest detail = upstreams.get("S2").takeRequest(2, TimeUnit.SECONDS);
+    assertThat(detail).isNotNull();
+    assertThat(detail.getPath()).isEqualTo("/api/v1/merchant/orders/550e8400-e29b-41d4-a716-446655440000");
+    verify(identity, org.mockito.Mockito.times(3)).validateMerchantApiKey(SYNTHETIC_API_KEY);
   }
 
   @Test
@@ -247,7 +252,9 @@ class GatewayBehaviorTests {
 
   @Test
   void apiKeyCannotAuthenticateOtherMerchantRoutesOrBeCombinedWithJwt() throws Exception {
-    client.get().uri("/api/v1/merchant/orders/550e8400-e29b-41d4-a716-446655440000")
+    client.get().uri("/api/v1/merchant/orders/summary")
+        .header("X-API-Key", SYNTHETIC_API_KEY).exchange().expectStatus().isUnauthorized();
+    client.delete().uri("/api/v1/merchant/orders/550e8400-e29b-41d4-a716-446655440000")
         .header("X-API-Key", SYNTHETIC_API_KEY).exchange().expectStatus().isUnauthorized();
     client.get().uri("/api/v1/merchants/api-key").header("X-API-Key", SYNTHETIC_API_KEY)
         .exchange().expectStatus().isUnauthorized();

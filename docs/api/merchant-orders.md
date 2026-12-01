@@ -17,15 +17,15 @@ Issue: #23. Related: #17 (Merchant Registration), #27 (Merchant Approval), #62 (
 | Idempotency | Determined by `externalOrderRef` (scoped per merchant) |
 | Order owner | Strictly resolved from the token `sub` claim. Client cannot forge or override `merchantId`. |
 
-The gateway routes `/api/v1/merchant/orders/**` to S2 and restricts `/api/v1/merchant/**` to `ROLE_MERCHANT`. API-key authentication is accepted only on `GET /api/v1/merchant/orders` and `POST /api/v1/merchant/orders`; detail, summary, billing, webhook, key-management, dispatcher, courier and other routes continue to use their existing JWT authorization. S1 validates keys over its service-authenticated Identity gRPC contract. S2 independently validates the key and derives order ownership from the validated Keycloak subject. Client-supplied merchant IDs and role headers are never used.
+The gateway routes `/api/v1/merchant/orders/**` to S2 and restricts `/api/v1/merchant/**` to `ROLE_MERCHANT`. API-key authentication is accepted only on `GET /api/v1/merchant/orders`, `POST /api/v1/merchant/orders` and `GET /api/v1/merchant/orders/{uuid}`; summary, billing, webhook, key-management, dispatcher, courier and other routes continue to use their existing JWT authorization. S1 validates keys over its service-authenticated Identity gRPC contract. S2 independently validates the key and derives order ownership from the validated Keycloak subject. Client-supplied merchant IDs and role headers are never used.
 
 ### 1.2 Get Order by ID
 
 `GET /api/v1/merchant/orders/{id}`
 
-`id` is the order UUID, not the tracking reference or external order reference. No request body is required. Success returns `200 OK` with one `MerchantOrderResponse` object (Section 3.3), using `application/json`. This detail route requires `Authorization: Bearer <Keycloak access token>`; API keys are not accepted here.
+`id` is the order UUID, not the tracking reference or external order reference. No request body is required. Success returns `200 OK` with one `MerchantOrderResponse` object (Section 3.3), using `application/json`. Authenticate with either `Authorization: Bearer <Keycloak access token>` or `X-API-Key: <merchant API key>` (server-to-server reconciliation); send one credential, not both. Only a canonical UUID path segment is eligible for API-key authentication; `/summary` and `/billing` remain JWT-only.
 
-Requests are strictly scoped to the authenticated merchant; an unknown order or another merchant's order ID returns `404 Not Found` with detail `Order not found.` to prevent resource enumeration. The list endpoint accepts either a merchant JWT or API key. Both credentials must resolve to an active, approved merchant, and results are scoped to that identity.
+Requests are strictly scoped to the authenticated merchant; an unknown order or another merchant's order ID returns `404 Not Found` with detail `Order not found.` to prevent resource enumeration. The list and detail endpoints accept either a merchant JWT or API key. Both credentials must resolve to an active, approved merchant, and results are scoped to that identity.
 
 ### 1.3 List Merchant Orders
 

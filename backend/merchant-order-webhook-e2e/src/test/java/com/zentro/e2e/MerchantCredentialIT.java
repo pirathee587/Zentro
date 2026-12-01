@@ -135,8 +135,14 @@ class MerchantCredentialIT extends DisposableGatewayStack {
     HttpResponse<String> readByB = call("GET", "/api/v1/merchant/orders/" + orderAId, merchantBToken, null);
     assertThat(readByB.statusCode()).isEqualTo(404);
 
-    // API keys are limited to collection GET/POST, rotation invalidates the old key, and revocation is immediate.
-    assertThat(callWithApiKey("GET", "/api/v1/merchant/orders/" + apiKeyOrderId, apiKeyA, null).statusCode()).isEqualTo(401);
+    // API keys reach collection GET/POST and owned order detail only; another merchant's key gets 404, other routes 401.
+    HttpResponse<String> detailByKeyA = callWithApiKey("GET", "/api/v1/merchant/orders/" + apiKeyOrderId, apiKeyA, null);
+    assertThat(detailByKeyA.statusCode()).isEqualTo(200);
+    assertThat(JSON.readTree(detailByKeyA.body()).path("id").asText()).isEqualTo(apiKeyOrderId);
+    assertThat(callWithApiKey("GET", "/api/v1/merchant/orders/" + apiKeyOrderId, apiKeyB, null).statusCode()).isEqualTo(404);
+    assertThat(callWithApiKey("GET", "/api/v1/merchant/orders/summary", apiKeyA, null).statusCode()).isEqualTo(401);
+
+    // Rotation invalidates the old key, and revocation is immediate.
     HttpResponse<String> rotatedA = call("POST", "/api/v1/merchants/api-key", merchantAToken, null);
     assertThat(rotatedA.statusCode()).isEqualTo(200);
     String rotatedKeyA = JSON.readTree(rotatedA.body()).path("secret").asText();

@@ -26,13 +26,18 @@ public class UpstreamResponseSanitizingFilter implements GlobalFilter, Ordered {
       @Override
       public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
         if (getStatusCode() == null || !getStatusCode().is5xxServerError()) return super.writeWith(body);
+        // 503 stays 503 so clients can tell "temporarily unavailable, retry later" from a failure; the body is
+        // replaced either way so upstream details never leave the gateway.
+        boolean unavailable = getStatusCode().value() == HttpStatus.SERVICE_UNAVAILABLE.value();
+        HttpStatus status = unavailable ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
         return Flux.from(body).doOnNext(DataBufferUtils::release).then(Mono.defer(() -> {
-          setStatusCode(HttpStatus.BAD_GATEWAY);
+          setStatusCode(status);
           getHeaders().remove(HttpHeaders.CONTENT_LENGTH);
           getHeaders().remove(HttpHeaders.CONTENT_ENCODING);
           getHeaders().setContentType(MediaType.valueOf(GatewayConstants.PROBLEM_JSON_MEDIA_TYPE));
-          return ProblemWriter.write(getDelegate(), HttpStatus.BAD_GATEWAY, "Bad Gateway",
-              "The upstream service returned an error.", exchange.getRequest().getPath().value());
+          return ProblemWriter.write(getDelegate(), status, unavailable ? "Service Unavailable" : "Bad Gateway",
+              unavailable ? "The service is temporarily unavailable. Try again later."
+                  : "The upstream service returned an error.", exchange.getRequest().getPath().value());
         }));
       }
 
