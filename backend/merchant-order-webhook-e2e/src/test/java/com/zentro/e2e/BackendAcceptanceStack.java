@@ -22,6 +22,7 @@ abstract class BackendAcceptanceStack extends DisposableGatewayStack {
         Map.entry("DB_PASSWORD", "dispatch-only"), Map.entry("JWT_ISSUER_URI", issuer),
         Map.entry("JWT_JWKS_URI", jwksUri()), Map.entry("JWT_AUDIENCE", "zentro-api"),
         Map.entry("IDENTITY_GRPC_HOST", "127.0.0.1"), Map.entry("IDENTITY_GRPC_PORT", "9081"),
+        Map.entry("ZENTRO_IDENTITY_BASE_URL", fixtureUrl(18081)),
         Map.entry("PARCEL_GRPC_HOST", "127.0.0.1"), Map.entry("PARCEL_GRPC_PORT", "9082"),
         Map.entry("PARCEL_BASE_URL", fixtureUrl(18082)),
         Map.entry("POD_TOKEN_URI", issuer + "/protocol/openid-connect/token"),
@@ -41,6 +42,7 @@ abstract class BackendAcceptanceStack extends DisposableGatewayStack {
         Map.entry("KAFKA_BOOTSTRAP_SERVERS", KAFKA.getBootstrapServers()), Map.entry("KAFKA_CONSUMER_ENABLED", "true"),
         Map.entry("PARCEL_GRPC_HOST", "127.0.0.1"), Map.entry("PARCEL_GRPC_PORT", "9082"),
         Map.entry("DISPATCH_GRPC_HOST", "127.0.0.1"), Map.entry("DISPATCH_GRPC_PORT", "9083"),
+        Map.entry("ZENTRO_DASHBOARD_DISPATCH_BASE_URL", fixtureUrl(18083)),
         Map.entry("SERVICE_TOKEN_URI", issuer + "/protocol/openid-connect/token"),
         Map.entry("SERVICE_CLIENT_ID", "zentro-tracking-service"), Map.entry("SERVICE_CLIENT_SECRET", TRACKING_SERVICE_SECRET));
     s4 = launch("tracking-reporting-service", 18084, trackingConfiguration);
