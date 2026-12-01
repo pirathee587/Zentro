@@ -104,6 +104,8 @@ old_tag=1111111111111111111111111111111111111111
 NEW_TAG=2222222222222222222222222222222222222222
 export NEW_TAG
 script="$1"
+fixture_dir="$(cd -- "$(dirname -- "$script")" && pwd)"
+cp -- "$fixture_dir/compose.yml" "$PRODUCTION_DIR/compose.yml"
 run_deploy() { bash "$script" "$NEW_TAG" "$PRODUCTION_DIR"; }
 for failure in pull startup https discovery jwks cors sse; do
   printf 'IMAGE_TAG=%s\n' "$old_tag" > images.env
