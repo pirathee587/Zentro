@@ -8,6 +8,7 @@ COPY --from=codecs /codecs/ /opt/kafka/libs/
 RUN test -f /opt/kafka/libs/lz4-java-1.11.2.jar && test -f /opt/kafka/libs/snappy-java-1.1.10.7.jar && \
     rm /opt/kafka/libs/lz4-java-1.11.2.jar /opt/kafka/libs/snappy-java-1.1.10.7.jar && \
     apk upgrade --no-cache && \
+    apk add --no-cache --upgrade 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2' 'openssl>=3.5.9-r2' && \
     for command in kafka-broker-api-versions kafka-topics; do \
       printf '#!/bin/sh\nexec /opt/kafka/bin/%s.sh "$@"\n' "$command" > "/usr/local/bin/$command" && \
       chmod 755 "/usr/local/bin/$command" || exit 1; \
