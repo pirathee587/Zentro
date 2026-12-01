@@ -196,7 +196,7 @@ services:
       PARCEL_GRPC_HOST: parcel-pricing-service
       PARCEL_GRPC_PORT: "9082"
     ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:8085:8085"
+      - "${BIND_ADDRESS:-127.0.0.1}:${NOTIFICATION_INTEGRATION_HOST_PORT:-8085}:8085"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8085/actuator/health/liveness"]
       interval: 30s

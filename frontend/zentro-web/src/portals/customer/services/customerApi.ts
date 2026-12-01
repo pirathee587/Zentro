@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getDashboardData, getCustomerDelivery } from './dashboardGraphql';
 import { graphqlQuery, GraphqlRequestError } from '@/shared/api/graphqlClient';
-import { apiClient, getAccessToken } from '@/shared/api/apiClient';
+import { apiClient, getAccessToken, withBearerToken } from '@/shared/api/apiClient';
 import { customerApiConfig } from './config';
 import { normalizeParcelStatus, formatMoney, formatDate } from './formatters';
 import {
@@ -509,7 +509,8 @@ export async function updateProfile(changes: { name: string; phone: string }): P
 export async function askAssistant(
   question: string,
   history?: AssistantHistoryMessage[],
-  conversationId?: string
+  conversationId?: string,
+  accessToken?: string
 ): Promise<AssistantResponse> {
   const { data } = await apiClient.post<AssistantResponse>(
     '/api/v1/assistant/chat',
@@ -518,7 +519,7 @@ export async function askAssistant(
       ...(conversationId ? { conversationId } : {}),
       ...(history && history.length > 0 ? { history: history.slice(-10) } : {}),
     },
-    { timeout: 90000 }
+    withBearerToken(accessToken, { timeout: 90000 })
   );
   return data;
 }
