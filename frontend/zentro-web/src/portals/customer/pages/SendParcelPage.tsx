@@ -367,10 +367,12 @@ function ParcelStep({ extras, extraErrors, updateExtras, days, now, ...props }: 
       <hr className="sw-sep" />
       <h2 className="sw-sub-h"><Calendar {...iconProps} />Pickup time</h2>
       <div className="sw-row2">
-        <Field id="pickupDay" label="Pickup date" error={extraErrors.pickupDay}>
-          <Select id="pickupDay" value={extras.pickupDay} onChange={(event) => changeDay(event.target.value)}>
-            {days.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
-          </Select>
+        <Field id="pickupDay" label="Pickup date" hint="Choose an available date" error={extraErrors.pickupDay}>
+          <Input id="pickupDay" type="date" value={extras.pickupDay} min={days[0]?.value} max={days.at(-1)?.value}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (days.some((entry) => entry.value === value)) changeDay(value);
+            }} />
         </Field>
         <div className="sw-field">
           <span className="sw-label" aria-hidden="true">Time slot</span>
