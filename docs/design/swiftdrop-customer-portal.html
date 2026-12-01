@@ -10,7 +10,7 @@
 :root{
   --page:#fbf4ec; --page-2:#fdf8f3; --card:#ffffff; --ink:#171717; --muted:#6f6a64; --soft:#f6efe7;
   --line:#ece3d8; --line-2:#e2d6c8;
-  --accent:#ff7a2f; --accent-600:#f2621a; --accent-50:#fff4ec; --accent-100:#ffe6d4;
+  --accent:#ff7a2f; --accent-600:#c2410c; --accent-strong:#c2410c; --accent-strong-hover:#9a3412; --accent-50:#fff4ec; --accent-100:#ffe6d4;
   --ok:#15803d; --ok-bg:#ecfdf3; --info:#1d4ed8; --info-bg:#eef4ff; --warn:#a16207; --warn-bg:#fef9e7; --err:#b42318; --err-bg:#fef3f2;
   --surface:#ffffff; --card:rgba(255,255,255,.92); --nav-bg:#fcf6ef; --inverse:#171717; --on-inverse:#ffffff; --inverse-hover:#2a211b;
   --glow-1:rgba(255,160,100,.22); --glow-2:rgba(255,190,140,.18); --grid:rgba(170,120,70,.05); --path:#ff7a2f;
@@ -24,7 +24,7 @@ body{font-family:"Plus Jakarta Sans",Inter,ui-sans-serif,system-ui,-apple-system
     radial-gradient(ellipse 45% 40% at 0% 100%,var(--glow-2) 0%,transparent 70%),
     linear-gradient(180deg,var(--page-2),var(--page));
   background-attachment:fixed}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
   background-size:56px 56px;mask-image:radial-gradient(ellipse 80% 60% at 70% 20%,#000 30%,transparent 80%)}
 svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
@@ -89,7 +89,7 @@ kbd{font-family:inherit;font-size:11px;border:1px solid var(--line-2);border-rad
 .msep{height:1px;background:var(--line);margin:6px 4px}
 
 /* ---------- Layout ---------- */
-main{max-width:1280px;margin:auto;padding:30px 28px 64px}
+main{position:relative;z-index:1;max-width:1280px;margin:auto;padding:30px 28px 64px}
 .page{display:none}
 .page.on{display:block;animation:up .4s cubic-bezier(.2,.7,.2,1) both}
 @keyframes up{from{opacity:0;transform:translateY(8px)}}
@@ -115,8 +115,8 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.035em;line-height:1.15;margin
 .btn:focus-visible,.input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btn-dark{background:var(--inverse);color:var(--on-inverse)}
 .btn-dark:hover{background:var(--inverse-hover)}
-.btn-accent{background:var(--accent);color:#fff;box-shadow:0 10px 24px -10px rgba(255,122,47,.7)}
-.btn-accent:hover{background:var(--accent-600)}
+.btn-accent{background:var(--accent-strong);color:#fff;box-shadow:0 10px 24px -10px rgba(255,122,47,.7)}
+.btn-accent:hover{background:var(--accent-strong-hover)}
 .btn-outline{background:var(--surface);border-color:var(--line-2)}
 .btn-outline:hover{border-color:#cbbba8}
 .btn-ghost{background:transparent;color:var(--muted)}
@@ -167,8 +167,8 @@ textarea.input{height:auto;padding:12px 14px;resize:vertical;min-height:120px}
 .kpi-v{font-size:34px;font-weight:700;letter-spacing:-.04em;line-height:1}
 .kpi-v small{font-size:15px;color:var(--muted);font-weight:600;margin-right:4px;letter-spacing:0}
 .kpi-f{font-size:12.5px;color:var(--muted);margin-top:auto}
-.kpi.hero{background:linear-gradient(140deg,#ff9b5c 0%,#ff7a2f 45%,#f2621a 100%);color:#fff;border-color:transparent;box-shadow:0 18px 40px -18px rgba(242,98,26,.8)}
-.kpi.hero .kpi-top,.kpi.hero .kpi-f,.kpi.hero .kpi-v small{color:rgba(255,255,255,.88)}
+.kpi.hero{background:linear-gradient(140deg,#c2410c 0%,#b23a0b 50%,#9a3412 100%);color:#fff;border-color:transparent;box-shadow:0 18px 40px -18px rgba(242,98,26,.8)}
+.kpi.hero .kpi-top,.kpi.hero .kpi-f,.kpi.hero .kpi-v small{color:#fff}
 .kpi.hero .kpi-ic{background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.25)}
 .kpi.hero::after{content:"";position:absolute;right:-50px;bottom:-70px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.1)}
 
@@ -382,7 +382,7 @@ html[data-theme="dark"]{
   --page:#1e1e1e; --page-2:#242423; --card:rgba(43,43,42,.9); --surface:#2b2b2a; --ink:#F5F4F3; --muted:#A8A8A5; --soft:#383837;
   --line:rgba(245,244,243,.10); --line-2:rgba(245,244,243,.16);
   --accent-50:rgba(255,122,47,.12); --accent-100:rgba(255,122,47,.28); --accent-600:#ff9a5c;
-  --ok:#4ade80; --ok-bg:rgba(34,197,94,.14); --info:#93c5fd; --info-bg:rgba(59,130,246,.16); --warn:#facc15; --warn-bg:rgba(234,179,8,.14); --err:#f87171; --err-bg:rgba(239,68,68,.15);
+  --ok:#4ade80; --ok-bg:rgba(34,197,94,.14); --info:#93c5fd; --info-bg:rgba(59,130,246,.16); --warn:#facc15; --warn-bg:rgba(234,179,8,.14); --err:#fca5a5; --err-bg:rgba(239,68,68,.15);
   --nav-bg:#1e1e1e; --inverse:#F5F4F3; --on-inverse:#171717; --inverse-hover:#ffffff;
   --glow-1:rgba(255,122,47,.16); --glow-2:rgba(229,183,121,.10); --grid:rgba(245,244,243,.035);
   --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.6); color-scheme:dark}
@@ -401,12 +401,12 @@ html[data-theme="dark"] .theme-btn .moon{display:none}
 body{transition:background-color .3s,color .3s}
 
 /* ---------- 21st.dev "Background Paths" (adapted, no React) ---------- */
-.bg-paths{position:fixed;inset:0;z-index:-1;pointer-events:none;color:var(--path);overflow:hidden}
+.bg-paths{position:fixed;inset:0;z-index:0;opacity:.7;pointer-events:none;color:var(--path);overflow:hidden}
 .bg-paths svg{position:absolute;inset:-4%;width:108%;height:108%;will-change:transform}
 .bg-paths path{fill:none;stroke:currentColor}
 .bg-paths svg{animation:bgdrift 40s ease-in-out infinite alternate}
 @keyframes bgdrift{from{transform:translate3d(0,0,0) scale(1.02)}to{transform:translate3d(-2%,1.5%,0) scale(1.06)}}
-html[data-theme="dark"] .bg-paths{opacity:.75}
+html[data-theme="dark"] .bg-paths{opacity:.45}
 @media (prefers-reduced-motion:reduce){.bg-paths svg{animation:none}}
 </style>
 </head>
