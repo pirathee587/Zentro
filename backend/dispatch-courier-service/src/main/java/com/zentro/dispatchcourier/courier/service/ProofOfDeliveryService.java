@@ -46,7 +46,26 @@ public class ProofOfDeliveryService {
   }
   public List<ProofRepository.DeliverySummary> deliveries(Jwt jwt) {
     var courier = courier(jwt);
-    return proofs.deliveries(courier.id(), courier.userId());
+    var rows = proofs.deliveries(courier.id(), courier.userId());
+    if (rows.isEmpty() || parcelStatusClient == null) return rows;
+    var statuses = parcelStatusClient.getParcelStatuses(rows.stream().map(ProofRepository.DeliverySummary::parcelId).toList());
+    if (statuses.isEmpty()) return rows;
+    return rows.stream().map(row -> {
+      var parcel = statuses.get(row.parcelId());
+      return parcel == null ? row : new ProofRepository.DeliverySummary(
+          row.parcelId(), row.courierId(), row.assignedAt(), row.proofId(), row.completionState(),
+          row.assignmentStatus(), row.respondedAt(), row.rejectionReason(),
+          parcel.getTrackingNumber(), parcel.getStatus());
+    }).toList();
+  }
+  public List<ProofRepository.FormerAssignment> formerAssignments(Jwt jwt, int offset) {
+    if (offset < 0) throw new ProofException(400, "INVALID_HISTORY_OFFSET", "The history offset must be non-negative.");
+    return proofs.formerAssignments(courier(jwt).id(), offset);
+  }
+  public List<ProofRepository.HistoricalProofRevision> historicalProofs(Jwt jwt, int offset) {
+    if (offset < 0) throw new ProofException(400, "INVALID_HISTORY_OFFSET", "The history offset must be non-negative.");
+    var courier = courier(jwt);
+    return proofs.historicalProofs(courier.id(), courier.userId(), jwt.getSubject(), offset);
   }
   public ProofRepository.DeliverySummary delivery(UUID parcelId, Jwt jwt) {
     var assignment = owned(parcelId, courier(jwt));

@@ -57,6 +57,55 @@ public class ProofRepository {
         profileId, userId);
   }
 
+  public record FormerAssignment(UUID auditId, UUID parcelId, String outcome, Instant changedAt) {}
+
+  public List<FormerAssignment> formerAssignments(UUID profileId, int offset) {
+    return jdbc.query("""
+        SELECT audit_id, parcel_id, action, occurred_at
+        FROM dispatch.assignment_audit
+        WHERE old_courier_profile_id = ? AND action IN ('REASSIGNED', 'CANCELLED')
+        ORDER BY occurred_at DESC, audit_id DESC
+        LIMIT 100 OFFSET ?
+        """, (row, index) -> new FormerAssignment(row.getObject("audit_id", UUID.class),
+        row.getObject("parcel_id", UUID.class), row.getString("action"), instant(row, "occurred_at")),
+        profileId, offset);
+  }
+
+  public record HistoricalProofRevision(UUID revisionId, UUID proofId, UUID parcelId, int revisionNo,
+      String recipientName, String notes, String proofReference, Instant submittedAt,
+      String reviewStatus, String rejectionReason, String completionState, Instant completedAt) {}
+
+  public List<HistoricalProofRevision> historicalProofs(UUID profileId, UUID userId, String subject, int offset) {
+    return jdbc.query("""
+        SELECT v.id AS revision_id, p.id AS proof_id, p.parcel_id, v.revision_no,
+               coalesce(v.recipient_name, p.recipient_name) AS recipient_name,
+               CASE WHEN v.recipient_name IS NULL THEN p.notes ELSE v.notes END AS notes,
+               coalesce(v.proof_reference, p.proof_reference) AS proof_reference,
+               v.submitted_at, r.decision, r.rejection_reason,
+               p.completion_state, p.completed_at
+        FROM dispatch.proof_revision v
+        JOIN dispatch.proof_of_delivery p ON p.id = v.proof_id
+        LEFT JOIN dispatch.proof_review r ON r.revision_id = v.id
+        WHERE (v.courier_profile_id = ? AND v.courier_user_id = ?)
+           OR (v.courier_profile_id IS NULL AND v.submitted_by_subject = ?)
+        ORDER BY v.submitted_at DESC, v.revision_no DESC, v.id DESC
+        LIMIT 100 OFFSET ?
+        """, (row, index) -> new HistoricalProofRevision(
+        row.getObject("revision_id", UUID.class),
+        row.getObject("proof_id", UUID.class),
+        row.getObject("parcel_id", UUID.class),
+        row.getInt("revision_no"),
+        row.getString("recipient_name"),
+        row.getString("notes"),
+        row.getString("proof_reference"),
+        instant(row, "submitted_at"),
+        row.getString("decision"),
+        row.getString("rejection_reason"),
+        row.getString("completion_state"),
+        instant(row, "completed_at")),
+        profileId, userId, subject, offset);
+  }
+
   public Optional<ProofOfDelivery> find(UUID parcelId) {
     return jdbc.query("SELECT * FROM dispatch.proof_of_delivery WHERE parcel_id = ?",
         (row, index) -> map(row), parcelId).stream().findFirst();

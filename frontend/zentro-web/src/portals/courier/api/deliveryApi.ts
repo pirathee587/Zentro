@@ -15,11 +15,32 @@ export interface ProofResponse extends SubmitProofRequest {
   completionState: CompletionState; completedAt: string | null;
   reviewStatus?: string | null; rejectionReason?: string | null;
 }
+export interface FormerAssignment {
+  auditId: string; parcelId: string; outcome: 'REASSIGNED' | 'CANCELLED' | string; changedAt: string;
+}
+export interface HistoricalProofRevision {
+  revisionId: string; proofId: string; parcelId: string; revisionNo: number;
+  recipientName: string; notes: string | null; proofReference: string; submittedAt: string;
+  reviewStatus: string | null; rejectionReason: string | null;
+  completionState: CompletionState; completedAt: string | null;
+}
 export const proofLimits = { recipientName: 100, notes: 500, proofReference: 200 } as const;
 const auth = (token: string, signal?: AbortSignal) => withBearerToken(token, signal ? { signal } : {});
 const path = (id: string) => `/api/v1/courier/deliveries/${encodeURIComponent(id)}`;
 export async function listDeliveries(token: string, signal?: AbortSignal): Promise<DeliverySummary[]> {
   return (await apiClient.get<DeliverySummary[]>('/api/v1/courier/deliveries', auth(token, signal))).data;
+}
+export async function listFormerAssignments(token: string, offset = 0, signal?: AbortSignal): Promise<FormerAssignment[]> {
+  return (await apiClient.get<FormerAssignment[]>('/api/v1/courier/deliveries/history/assignments', {
+    ...auth(token, signal),
+    params: { offset },
+  })).data;
+}
+export async function listHistoricalProofs(token: string, offset = 0, signal?: AbortSignal): Promise<HistoricalProofRevision[]> {
+  return (await apiClient.get<HistoricalProofRevision[]>('/api/v1/courier/deliveries/history/proofs', {
+    ...auth(token, signal),
+    params: { offset },
+  })).data;
 }
 export async function getDelivery(id: string, token: string, signal?: AbortSignal): Promise<DeliverySummary> {
   return (await apiClient.get<DeliverySummary>(path(id), auth(token, signal))).data;

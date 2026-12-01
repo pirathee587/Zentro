@@ -192,6 +192,48 @@ describe('Courier history available proof records', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Delivery records unavailable');
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
+  it('shows failed deliveries, reassigned assignments, and immutable proof revisions in the archive', async () => {
+    const failedParcel = '66666666-6666-4666-8666-666666666666';
+    const reassignedParcel = '77777777-7777-4777-8777-777777777777';
+    vi.spyOn(api, 'listDeliveries').mockResolvedValue([{
+      ...row, parcelId: failedParcel, trackingRef: 'ZT-FAILED-1', parcelStatus: 'FAILED',
+    }]);
+    vi.spyOn(api, 'listFormerAssignments').mockResolvedValue([{
+      auditId: '88888888-8888-4888-8888-888888888888',
+      parcelId: reassignedParcel,
+      outcome: 'REASSIGNED',
+      changedAt: row.assignedAt,
+    }]);
+    vi.spyOn(api, 'listHistoricalProofs').mockResolvedValue([{
+      revisionId: '99999999-9999-4999-8999-999999999999',
+      proofId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      parcelId: reassignedParcel,
+      revisionNo: 1,
+      recipientName: 'Old Recipient',
+      notes: null,
+      proofReference: 'REF-OLD',
+      submittedAt: row.assignedAt,
+      reviewStatus: 'REJECTED',
+      rejectionReason: 'Photo blurry',
+      completionState: 'PENDING',
+      completedAt: null,
+    }]);
+    const view = mount(<CourierHistoryPage />);
+    expect(await screen.findByText(/ZT-FAILED-1/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View delivery archive' }));
+    expect(await screen.findByText('ZT-FAILED-1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View delivery' })).toHaveAttribute('href', `/courier/deliveries/${failedParcel}`);
+    expect(await screen.findByText(`Parcel ${reassignedParcel}`)).toBeInTheDocument();
+    expect(screen.getByText(/Rejection reason: Photo blurry/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: new RegExp(reassignedParcel) })).not.toBeInTheDocument();
+
+    vi.spyOn(api, 'listDeliveries').mockResolvedValue([]);
+    vi.spyOn(api, 'listFormerAssignments').mockResolvedValue([]);
+    vi.spyOn(api, 'listHistoricalProofs').mockResolvedValue([]);
+    view.changeAccount({ ...account, id: 'other-courier', accessToken: 'other-token' });
+    expect(await screen.findByText('No proof records available')).toBeInTheDocument();
+    expect(screen.queryByText(/ZT-FAILED-1/)).not.toBeInTheDocument();
+  });
 });
 
 describe('Courier earnings', () => {

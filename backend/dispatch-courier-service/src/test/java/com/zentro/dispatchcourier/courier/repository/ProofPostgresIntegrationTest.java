@@ -7,6 +7,7 @@ import com.zentro.dispatchcourier.exception.ProofException;
 import com.zentro.dispatchcourier.pod.ProofStageRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -484,6 +485,74 @@ class ProofPostgresIntegrationTest {
       var futures = pool.invokeAll(List.of(claim, claim));
       assertThat(List.of(futures.get(0).get(), futures.get(1).get())).containsExactlyInAnyOrder(true, false);
     }
+  }
+  @Test void historicalArchiveIsolatesReassignedAssignmentsImmutableProofsAndFailedStatuses() {
+    UUID otherProfile = UUID.randomUUID(), otherUser = UUID.randomUUID(), cancelledParcel = UUID.randomUUID();
+    var assignments = new com.zentro.dispatchcourier.dispatch.repository.AssignmentRepository(jdbc,
+        context.getBean(PlatformTransactionManager.class));
+    var revisions = new com.zentro.dispatchcourier.pod.ProofRevisionRepository(jdbc);
+    var image = new org.springframework.mock.web.MockMultipartFile("photo", "archive.png", "image/png", new byte[]{1, 2, 3});
+    jdbc.update("UPDATE dispatch.delivery_assignment SET assignment_status='ACCEPTED' WHERE parcel_id=?", parcel);
+    var anchor = transactions.execute(status -> {
+      var saved = proofs.lockPhotoAnchor(parcel, profile, user, "courier-a", evidence);
+      revisions.save(saved.id(), 1, "proofs/courier-a-rev1", "image/png", image, "courier-a", evidence);
+      return saved;
+    });
+    assertThat(jdbc.update("""
+        UPDATE dispatch.proof_review SET decision='REJECTED', rejection_reason='Retake photo',
+               reviewed_by_subject='dispatcher', reviewed_at=now()
+        WHERE revision_id=(SELECT id FROM dispatch.proof_revision WHERE proof_id=? AND revision_no=1)
+        """, anchor.id())).isEqualTo(1);
+    // Reassign parcel to another courier; the second courier's revision must stay invisible to Courier A.
+    var courierA = new com.zentro.dispatchcourier.courier.service.IdentityCourierClient.Courier(profile, user, "Courier A", true, "ACTIVE");
+    var courierB = new com.zentro.dispatchcourier.courier.service.IdentityCourierClient.Courier(otherProfile, otherUser, "Courier B", true, "ACTIVE");
+    assignments.reassign(parcel, courierB, "dispatcher");
+    jdbc.update("UPDATE dispatch.delivery_assignment SET assignment_status='ACCEPTED' WHERE parcel_id=?", parcel);
+    transactions.executeWithoutResult(status -> {
+      var second = proofs.lockPhotoAnchor(parcel, otherProfile, otherUser, "courier-b",
+          new SubmitProofRequest("Other Recipient", null, "REF-OTHER"));
+      revisions.save(second.id(), 2, "proofs/courier-b-rev2", "image/png", image, "courier-b",
+          new SubmitProofRequest("Other Recipient", null, "REF-OTHER"));
+    });
+    assignments.insert(cancelledParcel, courierA, "dispatcher");
+    assignments.cancel(cancelledParcel, "dispatcher");
+
+    assertThat(proofs.formerAssignments(profile, 0))
+        .filteredOn(item -> item.parcelId().equals(parcel) || item.parcelId().equals(cancelledParcel))
+        .extracting(ProofRepository.FormerAssignment::outcome)
+        .containsExactlyInAnyOrder("REASSIGNED", "CANCELLED");
+    assertThat(proofs.formerAssignments(otherProfile, 0))
+        .noneMatch(item -> item.parcelId().equals(parcel) || item.parcelId().equals(cancelledParcel));
+
+    var courierAHistory = proofs.historicalProofs(profile, user, "courier-a", 0);
+    assertThat(courierAHistory).hasSize(1);
+    assertThat(courierAHistory.getFirst().parcelId()).isEqualTo(parcel);
+    assertThat(courierAHistory.getFirst().reviewStatus()).isEqualTo("REJECTED");
+    assertThat(courierAHistory.getFirst().rejectionReason()).isEqualTo("Retake photo");
+
+    var identity = org.mockito.Mockito.mock(com.zentro.dispatchcourier.courier.service.IdentityCourierClient.class);
+    org.mockito.Mockito.when(identity.currentCourier("token-a")).thenReturn(courierA);
+    var parcelStatusClient = org.mockito.Mockito.mock(com.zentro.dispatchcourier.courier.service.ParcelStatusClient.class);
+    UUID failedParcel = UUID.randomUUID();
+    assignments.insert(failedParcel, courierA, "dispatcher");
+    org.mockito.Mockito.when(parcelStatusClient.getParcelStatuses(List.of(failedParcel))).thenReturn(Map.of(
+        failedParcel, com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder()
+            .setParcelId(failedParcel.toString()).setTrackingNumber("ZT-FAILED-HIST").setStatus("FAILED").build()));
+    @SuppressWarnings("unchecked")
+    org.springframework.beans.factory.ObjectProvider<com.zentro.dispatchcourier.courier.service.ParcelStatusClient> provider =
+        org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+    org.mockito.Mockito.when(provider.getIfAvailable()).thenReturn(parcelStatusClient);
+    var service = new com.zentro.dispatchcourier.courier.service.ProofOfDeliveryService(identity, assignments, proofs, provider);
+    var jwtA = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("token-a").header("alg", "test").subject("courier-a").build();
+    assertThat(service.deliveries(jwtA)).singleElement().satisfies(summary -> {
+      assertThat(summary.parcelId()).isEqualTo(failedParcel);
+      assertThat(summary.trackingRef()).isEqualTo("ZT-FAILED-HIST");
+      assertThat(summary.parcelStatus()).isEqualTo("FAILED");
+    });
+    assertThatThrownBy(() -> service.delivery(parcel, jwtA)).isInstanceOfSatisfying(ProofException.class,
+        error -> assertThat(error.status()).isEqualTo(403));
+    assertThatThrownBy(() -> service.proof(parcel, jwtA)).isInstanceOfSatisfying(ProofException.class,
+        error -> assertThat(error.status()).isEqualTo(403));
   }
 }
 

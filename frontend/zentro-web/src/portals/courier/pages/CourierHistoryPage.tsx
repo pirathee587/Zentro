@@ -7,8 +7,11 @@ import { principalCacheScope } from '@/shared/api/queryKeys';
 import { Button, Input, Select } from '@/shared/ui';
 import { useAuth } from '@/shared/auth/useAuth';
 import { useCourierAssignments } from '../hooks/useCourierAssignments';
+import { listFormerAssignments, listHistoricalProofs } from '../api/deliveryApi';
 import { CourierPage, ReadState, ProofBadge } from './CourierPageParts';
 import { assignedDate, assignedDay, completionLabels } from './courierPageUtils';
+
+type HistoryMode = 'proofs' | 'confirmed' | 'archive';
 
 export function CourierHistoryPage() {
   const { user } = useAuth();
@@ -16,12 +19,33 @@ export function CourierHistoryPage() {
 }
 
 function HistoryView({ user }: { user: ReturnType<typeof useAuth>['user'] }) {
-  const [completed, setCompleted] = useState(false);
-  const switchView = user?.accessToken && <Button type="button" variant="secondary" onClick={() => setCompleted(!completed)}>
-    {completed ? 'View current proof records' : 'View confirmed deliveries'}
-  </Button>;
-  return completed && user?.id && user.accessToken ? <CompletedHistory user={user} action={switchView} />
-    : <HistoryRecords switchView={switchView} />;
+  const [mode, setMode] = useState<HistoryMode>('proofs');
+  const switchView = user?.accessToken && (
+    <div className="cs-actions">
+      {mode !== 'proofs' && (
+        <Button type="button" variant="secondary" onClick={() => setMode('proofs')}>
+          View current proof records
+        </Button>
+      )}
+      {mode !== 'confirmed' && (
+        <Button type="button" variant="secondary" onClick={() => setMode('confirmed')}>
+          View confirmed deliveries
+        </Button>
+      )}
+      {mode !== 'archive' && (
+        <Button type="button" variant="secondary" onClick={() => setMode('archive')}>
+          View delivery archive
+        </Button>
+      )}
+    </div>
+  );
+  if (mode === 'confirmed' && user?.id && user.accessToken) {
+    return <CompletedHistory user={user} action={switchView} />;
+  }
+  if (mode === 'archive' && user?.id && user.accessToken) {
+    return <ArchiveHistory user={user} action={switchView} />;
+  }
+  return <HistoryRecords switchView={switchView} />;
 }
 
 type CompletedDelivery = { parcelId: string; trackingReference: string; completedAt: string };
@@ -66,6 +90,91 @@ function CompletedHistory({ user, action }: { user: NonNullable<ReturnType<typeo
     </section>
   </CourierPage>;
 }
+const reviewStatusLabels: Record<string, string> = {
+  PENDING_REVIEW: 'Pending dispatcher review',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  COMPLETION_PENDING: 'Approved, awaiting confirmation',
+  COMPLETION_PROCESSING: 'Completion in progress',
+  COMPLETED: 'Completed',
+  COMPLETION_FAILED: 'Completion failed',
+  BLOCKED: 'Blocked',
+};
+
+function ArchiveHistory({ user, action }: { user: NonNullable<ReturnType<typeof useAuth>['user']>; action: React.ReactNode }) {
+  const [assignmentPage, setAssignmentPage] = useState(0);
+  const [proofPage, setProofPage] = useState(0);
+  const assignmentsQuery = useCourierAssignments();
+  const formerQuery = useQuery({
+    queryKey: ['courier-former-assignments', principalCacheScope(user.id), assignmentPage],
+    gcTime: 0,
+    queryFn: ({ signal }) => listFormerAssignments(user.accessToken, assignmentPage * historyPageSize, signal),
+  });
+  const proofsQuery = useQuery({
+    queryKey: ['courier-historical-proofs', principalCacheScope(user.id), proofPage],
+    gcTime: 0,
+    queryFn: ({ signal }) => listHistoricalProofs(user.accessToken, proofPage * historyPageSize, signal),
+  });
+  const failedDeliveries = (assignmentsQuery.data ?? []).filter(row => row.parcelStatus === 'FAILED');
+
+  return <CourierPage title="Delivery & proof archive" description="Failed deliveries, reassigned or cancelled assignments, and your immutable proof submissions." action={action}>
+    <section className="cs-card" aria-labelledby="archive-failed-heading">
+      <h2 id="archive-failed-heading">Failed deliveries</h2>
+      {assignmentsQuery.isPending ? <ReadState loading retry={() => void assignmentsQuery.refetch()} />
+        : assignmentsQuery.isError ? <ReadState error={assignmentsQuery.error} retry={() => void assignmentsQuery.refetch()} />
+          : failedDeliveries.length === 0 ? <p>No failed deliveries on your current assignments.</p>
+            : <ul className="cs-list">{failedDeliveries.map(row => <li key={row.parcelId}>
+              <div>
+                <h3>{row.trackingRef || `Parcel ${row.parcelId}`}</h3>
+                <p className="cs-muted">Assigned {assignedDate(row.assignedAt)} · Failed</p>
+              </div>
+              <Link to={`/courier/deliveries/${row.parcelId}`}>View delivery</Link>
+            </li>)}</ul>}
+    </section>
+    <section className="cs-card" aria-labelledby="archive-reassigned-heading">
+      <h2 id="archive-reassigned-heading">Reassigned and cancelled assignments</h2>
+      {formerQuery.isPending ? <ReadState loading retry={() => void formerQuery.refetch()} />
+        : formerQuery.isError ? <ReadState error={formerQuery.error} retry={() => void formerQuery.refetch()} />
+          : <>
+            {formerQuery.data.length === 0 ? <p>No reassigned or cancelled assignments.</p>
+              : <ul className="cs-list">{formerQuery.data.map(item => <li key={item.auditId}>
+                <div>
+                  <h3>Parcel {item.parcelId}</h3>
+                  <p className="cs-muted">{item.outcome === 'REASSIGNED' ? 'Reassigned' : 'Cancelled'} · <time dateTime={item.changedAt}>{assignedDate(item.changedAt)}</time></p>
+                </div>
+                <span className="cs-badge">{item.outcome === 'REASSIGNED' ? 'Reassigned' : 'Cancelled'}</span>
+              </li>)}</ul>}
+            {(assignmentPage > 0 || formerQuery.data.length === historyPageSize) && <nav className="cs-pagination" aria-label="Former assignment pages">
+              <Button variant="secondary" disabled={assignmentPage === 0} onClick={() => setAssignmentPage(assignmentPage - 1)}>Previous</Button>
+              <span>Page {assignmentPage + 1}</span>
+              <Button variant="secondary" disabled={formerQuery.data.length < historyPageSize} onClick={() => setAssignmentPage(assignmentPage + 1)}>Next</Button>
+            </nav>}
+          </>}
+    </section>
+    <section className="cs-card" aria-labelledby="archive-proofs-heading">
+      <h2 id="archive-proofs-heading">Immutable proof revision history</h2>
+      {proofsQuery.isPending ? <ReadState loading retry={() => void proofsQuery.refetch()} />
+        : proofsQuery.isError ? <ReadState error={proofsQuery.error} retry={() => void proofsQuery.refetch()} />
+          : <>
+            {proofsQuery.data.length === 0 ? <p>No historical proof revisions recorded.</p>
+              : <ul className="cs-list">{proofsQuery.data.map(rev => <li key={rev.revisionId}>
+                <div>
+                  <h3>Parcel {rev.parcelId} · Revision {rev.revisionNo}</h3>
+                  <p className="cs-muted">Recipient: {rev.recipientName} · Ref: {rev.proofReference} · Submitted {assignedDate(rev.submittedAt)}</p>
+                  {rev.rejectionReason && <p role="note">Rejection reason: {rev.rejectionReason}</p>}
+                </div>
+                <span className="cs-badge">{reviewStatusLabels[rev.reviewStatus ?? ''] ?? completionLabels[rev.completionState] ?? rev.completionState}</span>
+              </li>)}</ul>}
+            {(proofPage > 0 || proofsQuery.data.length === historyPageSize) && <nav className="cs-pagination" aria-label="Proof revision pages">
+              <Button variant="secondary" disabled={proofPage === 0} onClick={() => setProofPage(proofPage - 1)}>Previous</Button>
+              <span>Page {proofPage + 1}</span>
+              <Button variant="secondary" disabled={proofsQuery.data.length < historyPageSize} onClick={() => setProofPage(proofPage + 1)}>Next</Button>
+            </nav>}
+          </>}
+    </section>
+  </CourierPage>;
+}
+
 function HistoryRecords({ switchView }: { switchView: React.ReactNode }) {
   const { user } = useAuth();
   const query = useCourierAssignments();
@@ -75,12 +184,14 @@ function HistoryRecords({ switchView }: { switchView: React.ReactNode }) {
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
   const invalidRange = Boolean(from && to && from > to);
-  const records = (query.data ?? []).filter((row) => row.proofId !== null);
+  const records = (query.data ?? []).filter(
+    (row) => row.proofId !== null || row.parcelStatus === 'FAILED' || row.assignmentStatus === 'REJECTED',
+  );
   const matches = records
     .filter(
       (row) =>
         !invalidRange &&
-        row.parcelId.toLowerCase().includes(search.trim().toLowerCase()) &&
+        `${row.parcelId} ${row.trackingRef ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()) &&
         (state === 'ALL' || state === row.completionState) &&
         (!from || assignedDay(row.assignedAt) >= from) &&
         (!to || assignedDay(row.assignedAt) <= to),
@@ -192,9 +303,13 @@ function HistoryRecords({ switchView }: { switchView: React.ReactNode }) {
               {visible.map((row) => (
                 <li key={row.parcelId}>
                   <div>
-                    <h3>Parcel {row.parcelId}</h3>
-                    <p className="cs-muted">Assigned {assignedDate(row.assignedAt)}</p>
-                    <ProofBadge state={row.completionState} />
+                    <h3>{row.trackingRef ? `${row.trackingRef} · Parcel ${row.parcelId}` : `Parcel ${row.parcelId}`}</h3>
+                    <p className="cs-muted">
+                      Assigned {assignedDate(row.assignedAt)}
+                      {row.parcelStatus ? ` · ${row.parcelStatus.replaceAll('_', ' ')}` : ''}
+                    </p>
+                    {row.proofId ? <ProofBadge state={row.completionState} />
+                      : <span className="cs-badge">{row.parcelStatus === 'FAILED' ? 'Delivery failed' : 'Assignment rejected'}</span>}
                   </div>
                   <Link to={`/courier/deliveries/${row.parcelId}`}>View delivery and proof</Link>
                 </li>

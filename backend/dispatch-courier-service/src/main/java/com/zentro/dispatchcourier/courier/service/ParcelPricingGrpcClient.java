@@ -2,6 +2,7 @@ package com.zentro.dispatchcourier.courier.service;
 
 import com.zentro.contracts.parcel.v1.CompleteParcelDeliveryRequest;
 import com.zentro.contracts.parcel.v1.GetParcelRequest;
+import com.zentro.contracts.parcel.v1.GetParcelStatusesRequest;
 import com.zentro.contracts.parcel.v1.ParcelResponse;
 import com.zentro.contracts.parcel.v1.ParcelPricingServiceGrpc;
 import com.zentro.contracts.parcel.v1.ParcelStatusUpdateResponse;
@@ -12,6 +13,8 @@ import io.grpc.ManagedChannelBuilder;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import jakarta.annotation.PreDestroy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -77,6 +80,24 @@ public class ParcelPricingGrpcClient {
       if (error.getStatus().getCode() == Status.Code.UNAUTHENTICATED) tokens.invalidate();
       throw error;
     }
+  }
+
+  public List<ParcelResponse> getParcelStatuses(List<UUID> parcelIds) {
+    var results = new ArrayList<ParcelResponse>();
+    for (int from = 0; from < parcelIds.size(); from += 100) {
+      var batch = parcelIds.subList(from, Math.min(from + 100, parcelIds.size()));
+      try {
+        results.addAll(stub.withDeadlineAfter(5, TimeUnit.SECONDS).getParcelStatuses(
+            GetParcelStatusesRequest.newBuilder()
+                .addAllParcelIds(batch.stream().map(UUID::toString).toList())
+                .build())
+            .getParcelsList());
+      } catch (StatusRuntimeException failure) {
+        if (failure.getStatus().getCode() == Status.Code.UNAUTHENTICATED) tokens.invalidate();
+        break;
+      }
+    }
+    return results;
   }
 
   public Map<?, ?> updateCourierStatus(UUID parcelId, String targetStatus, String reason, String note, String courierSubject) {
