@@ -300,17 +300,21 @@ class WebhookDeliveryIntegrationTest {
 
     send(STATUS_TOPIC, parcelId, statusEvent(eventId, parcelId, "PICKED_UP", merchant[0]));
 
-    Map<String, Object> retry = awaitDelivery(eventId, "RETRY");
-    assertThat(retry).containsEntry("attempts", 1).containsEntry("response_status", 500)
-        .containsEntry("last_error", "HTTP 500");
     Map<String, Object> done = awaitDelivery(eventId, "SUCCEEDED");
     assertThat(done).containsEntry("attempts", 2).containsEntry("response_status", 200);
     assertThat(done.get("last_error")).isNull();
     assertThat(receivedAt(merchant[1])).hasSize(2);
-    var history = jdbc.queryForList("SELECT http_status, response_class, outcome FROM notification.delivery_attempt_history WHERE event_id = ? ORDER BY attempt_number", eventId);
+    // A fast scheduler can replace the live RETRY row before the assertion thread runs.
+    var history = jdbc.queryForList("""
+        SELECT attempt_number, http_status, response_class, outcome, terminal, next_retry_at
+        FROM notification.delivery_attempt_history WHERE event_id = ? ORDER BY attempt_number
+        """, eventId);
+    assertThat(history).extracting(r -> r.get("attempt_number")).containsExactly(1, 2);
     assertThat(history).extracting(r -> r.get("http_status")).containsExactly(500, 200);
     assertThat(history).extracting(r -> r.get("response_class")).containsExactly("5xx", "2xx");
     assertThat(history).extracting(r -> r.get("outcome")).containsExactly("RETRY", "SUCCEEDED");
+    assertThat(history).extracting(r -> r.get("terminal")).containsExactly(false, true);
+    assertThat(history.getFirst().get("next_retry_at")).isNotNull();
   }
 
   @Test void rateLimitedAttemptIsPreservedBeforeSuccess() throws Exception {
