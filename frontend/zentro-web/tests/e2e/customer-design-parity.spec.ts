@@ -322,3 +322,103 @@ for (const theme of THEMES) {
     });
   }
 }
+
+/* ---------------- Phase 3: Send parcel ---------------- */
+/** S2 booking response for the parity run (test fixture only). */
+const BOOKED = { trackingRef: 'ZT-NEWPARCEL1', status: 'CREATED', fee: 1072, currency: 'LKR', estimatedDays: 2, createdAt: '2026-12-01T05:00:00Z',
+  sender: { name: SENDER.name, phone: '077 123 4567', address: '42 Galle Road, Colombo 04' },
+  recipient: { name: 'Kasun Perera', phone: '071 987 6543', address: '15 Peradeniya Road, Kandy' }, parcel: { weightKg: 2, category: 'Documents', size: 'MEDIUM' } };
+
+async function openSend(browser: import('@playwright/test').Browser, viewport: { width: number; height: number }, theme: 'light' | 'dark') {
+  const { design, app } = await pageShots(browser, viewport, theme, 'send', '/customer/send', async (page) => {
+    await page.route('**/api/v1/parcels/estimate', (route) => route.fulfill({ json: FEE }));
+    await page.route(/\/api\/v1\/parcels$/, (route) => route.fulfill({ status: 201, json: BOOKED }));
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('doorstep pickup');
+  });
+  // The design opens with demo pickup values; enter the same ones in the app (the contact name comes from the account).
+  await app.getByLabel('Pickup address').fill('42 Galle Road, Colombo 04');
+  await app.getByLabel('Contact phone').fill('077 123 4567');
+  return { design, app };
+}
+
+/** Full-page shot from the top (moving focus between steps can scroll the window). */
+async function shot(page: Page) {
+  await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); });
+  return page.screenshot({ fullPage: true, animations: 'disabled' });
+}
+
+for (const theme of THEMES) {
+  for (const viewport of VIEWPORTS) {
+    test.describe(`send · ${theme} · ${viewport.name}`, () => {
+      test('wizard steps match the design', async ({ browser }, testInfo) => {
+        const { design, app } = await openSend(browser, viewport, theme);
+        const d = '#p-send', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-wstep.on`, design, '#wsteps .on', ['background-color', 'border-top-color', 'color', 'padding-left', 'border-top-left-radius'], 'both');
+        await expectSame(app, `${a} .sw-wstep.on i`, design, '#wsteps .on i', ['background-color', 'color'], 'both');
+        await expectSame(app, `${a} .sw-sub-h`, design, `${d} .sub-h`, [...TEXT, 'text-transform', 'margin-bottom'], 'both');
+        await expectSame(app, `${a} .sw-c8 .sw-card`, design, `${d} .c8 .card`, CARD, 'width');
+        await expectSame(app, `${a} .sw-c4 .sw-card`, design, `${d} .c4 .card`, [...CARD, 'position', 'top'], 'width');
+        await expectSame(app, `${a} .sw-btn-accent`, design, '#wNext', ['background-color', 'color', 'border-top-left-radius', 'font-size'], 'none');
+        await attach(testInfo, `send-addresses-${theme}-${viewport.name}`, await shot(design), await shot(app));
+
+        // Step 2: Parcel details (weight 2 kg as in the design).
+        await app.getByRole('button', { name: /Step 2: Parcel details/ }).click();
+        await app.getByLabel('Weight (kg)').fill('2');
+        await design.locator('#wsteps [data-step="2"]').click();
+        await expect(app.getByText('LKR 1,072')).toBeVisible();
+        await app.waitForTimeout(350); await design.waitForTimeout(350);
+        await expectSame(app, `${a} .sw-chipset label:has(input:checked)`, design, '#sType label:has(input:checked)', ['background-color', 'border-top-color', 'color', 'padding-left', 'font-size'], 'both');
+        await expectSame(app, `${a} .sw-chipset label:not(:has(input:checked))`, design, '#sType label:not(:has(input:checked))', ['background-color', 'border-top-color', 'color'], 'both');
+        await expectSame(app, `${a} .sw-seg`, design, `${d} .seg`, ['background-color', 'border-top-left-radius', 'padding-top']);
+        await expectSame(app, `${a} .sw-money > span`, design, `${d} .money span`, TEXT);
+        await expectSame(app, `${a} .sw-label small`, design, `${d} .label small`, TEXT);
+        // Step 1 still lacks the drop-off details, so both mark it with the red "!".
+        await expectSame(app, `${a} .sw-wstep.warn i`, design, '#wsteps .warn i', ['background-color', 'color'], 'both');
+        await attach(testInfo, `send-parcel-${theme}-${viewport.name}`, await shot(design), await shot(app));
+
+        // Step 3: Review straight from the chips, so the empty drop-off shows "Not filled" on both sides.
+        await app.getByRole('button', { name: /Step 3: Review/ }).click();
+        await design.locator('#wsteps [data-step="3"]').click();
+        await app.waitForTimeout(350); await design.waitForTimeout(350);
+        await expectSame(app, `${a} .sw-rv`, design, `${d} .rv`, ['background-color', 'border-top-color', 'border-top-left-radius', 'padding-top', 'padding-left'], 'width');
+        await expectSame(app, `${a} .sw-rv-h h3`, design, `${d} .rv-h b`, ['font-size', 'font-weight', 'color']);
+        await expectSame(app, `${a} .sw-kv > div`, design, '#rvParcel div', ['background-color', 'border-top-left-radius', 'padding-top', 'font-size', 'color'], 'width');
+        await expectSame(app, `${a} .sw-kv dd`, design, '#rvParcel b', ['font-size', 'font-weight', 'color']);
+        await expectSame(app, `${a} .sw-pay label:has(input:checked)`, design, `${d} .pay label:has(input:checked)`, ['background-color', 'border-top-color', 'box-shadow', 'padding-top'], 'both');
+        await expectSame(app, `${a} .sw-missing`, design, `${d} .missing`, [...TEXT, 'font-style']);
+        await expectSame(app, `${a} .sw-agree`, design, `${d} .agree`, ['background-color', 'border-top-left-radius', 'padding-top', 'font-size', 'color']);
+        await expectSame(app, `${a} .sw-wstep.warn`, design, '#wsteps .warn', ['color', 'border-top-color'], 'both');
+        expect(await app.locator(`${a} .sw-missing`).count()).toBe(await design.locator(`${d} .missing`).count());
+        await attach(testInfo, `send-review-${theme}-${viewport.name}`, await shot(design), await shot(app));
+        await design.close(); await app.close();
+      });
+
+      test('booked state matches the design', async ({ browser }, testInfo) => {
+        const { design, app } = await openSend(browser, viewport, theme);
+        for (const [label, value] of [['Drop-off address', '15 Peradeniya Road, Kandy'], ['Recipient name', 'Kasun Perera'], ['Recipient phone', '071 987 6543']]) {
+          await app.getByLabel(label).fill(value);
+        }
+        await app.getByRole('button', { name: /Continue to parcel details/ }).click();
+        await app.getByLabel('Weight (kg)').fill('2');
+        await expect(app.getByText('LKR 1,072')).toBeVisible();
+        await app.getByRole('button', { name: /Review booking/ }).click();
+        await app.getByLabel(/no prohibited items/).check();
+        await app.getByRole('button', { name: /Confirm & book pickup/ }).click();
+        await expect(app.getByRole('heading', { name: 'Pickup booked!' })).toBeFocused();
+
+        await design.locator('#sDA').fill('15 Peradeniya Road, Kandy'); await design.locator('#sRN').fill('Kasun Perera'); await design.locator('#sRP').fill('071 987 6543');
+        await design.locator('#wsteps [data-step="3"]').click();
+        await design.locator('#sAgree').check();
+        await design.locator('#wNext').click();
+        await expect(design.locator('#newRef')).not.toHaveText('ZT-…');
+        await app.waitForTimeout(350); await design.waitForTimeout(350);
+        await expectSame(app, `.sw-success .big`, design, '.success .big', ['background-color', 'color'], 'both');
+        await expectSame(app, `.sw-refbox`, design, '.refbox', ['background-color', 'border-top-style', 'border-top-color', 'font-size', 'padding-left'], 'none');
+        await expectSame(app, `.sw-success h2`, design, '.success .card-t', TEXT, 'none');
+        await attach(testInfo, `send-booked-${theme}-${viewport.name}`, await shot(design), await shot(app));
+        await design.close(); await app.close();
+      });
+    });
+  }
+}

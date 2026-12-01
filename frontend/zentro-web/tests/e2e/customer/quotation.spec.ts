@@ -1,94 +1,51 @@
 import { test, expect } from '../fixtures/auth.fixture';
 import { BookingPage } from '../pages/BookingPage';
+import { mockSendBackend } from './sendMocks';
 
 test.describe('Customer Quotation & Pricing E2E', () => {
-  test('Calculates base rate and updates fee dynamically as weight changes', async ({
-    authenticatedPage,
-  }) => {
-    const bookingPage = new BookingPage(authenticatedPage);
-    await bookingPage.goto();
-
-    // Fill minimum required fields
-    await bookingPage.fillForm({
-      pickupAddress: '123 Galle Road, Colombo',
-      pickupPhone: '077 111 2222',
-      destinationType: 'SAME_CITY',
-      dropoffAddress: '456 Kandy Road, Colombo',
-      recipientName: 'Nimal',
-      recipientPhone: '071 222 3333',
-      weightKg: '1.0',
-    });
-
-    // Wait for initial estimate
-    await bookingPage.waitForFeeEstimate();
-    const initialText = await bookingPage.feeCard.textContent();
-    expect(initialText).toContain('550'); // Base fee
-
-    // Increase weight to 4.0 kg
-    await bookingPage.weightKgInput.fill('4.0');
-    // Debounce wait
-    await authenticatedPage.waitForTimeout(500);
-    await bookingPage.waitForFeeEstimate();
-
-    const updatedText = await bookingPage.feeCard.textContent();
-    expect(updatedText).toContain('Weight charge');
-    expect(updatedText).not.toEqual(initialText);
+  test('The S2 fee updates as the weight changes', async ({ authenticatedPage: page }) => {
+    const backend = await mockSendBackend(page);
+    const booking = new BookingPage(page);
+    await booking.goto();
+    await booking.step(/Step 2: Parcel details/).click();
+    await expect(booking.feeSummary).toContainText('—');
+    await booking.weightInput.fill('1');
+    await expect(booking.feeSummary).toContainText('LKR 840');
+    await expect(booking.feeSummary).toContainText('Base fee');
+    await booking.weightInput.fill('4');
+    await expect(booking.feeSummary).toContainText('LKR 1,050');
+    await expect(booking.feeSummary).toContainText('Weight charge');
+    // Typing is debounced: no request per keystroke.
+    expect(backend.estimates.map((body) => body.weightKg)).toEqual([1, 4]);
   });
 
-  test('Applies destination surcharge when other district is selected', async ({
-    authenticatedPage,
-  }) => {
-    const bookingPage = new BookingPage(authenticatedPage);
-    await bookingPage.goto();
-
-    await bookingPage.fillForm({
-      pickupAddress: '123 Galle Road, Colombo',
-      pickupPhone: '077 111 2222',
-      destinationType: 'SAME_CITY',
-      dropoffAddress: 'Peradeniya Road, Kandy',
-      recipientName: 'Anura',
-      recipientPhone: '071 333 4444',
-      weightKg: '2.0',
-    });
-
-    await bookingPage.waitForFeeEstimate();
-    const initialFeeText = await bookingPage.feeCard.textContent();
-    expect(initialFeeText).toContain('Distance surcharge');
-
-    // Switch to OTHER_DISTRICT
-    await bookingPage.destinationSelect.selectOption('OTHER_DISTRICT');
-    await authenticatedPage.waitForTimeout(500);
-    await bookingPage.waitForFeeEstimate();
-
-    // Surcharge should now reflect 402 LKR
-    await expect(bookingPage.feeCard).toContainText('402');
+  test('Same city drops the distance surcharge; another district adds it', async ({ authenticatedPage: page }) => {
+    const backend = await mockSendBackend(page);
+    const booking = new BookingPage(page);
+    await booking.goto();
+    await booking.step(/Step 2: Parcel details/).click();
+    await booking.weightInput.fill('2');
+    await expect(booking.feeSummary).toContainText('LKR 260');
+    await expect(booking.feeSummary).toContainText('2 days');
+    await booking.destinationSelect.selectOption('SAME_CITY');
+    await expect(booking.feeSummary).toContainText('LKR 650');
+    await expect(booking.feeSummary).toContainText('1 day');
+    expect(backend.estimates.at(-1)).toMatchObject({ destinationType: 'SAME_CITY', weightKg: 2, parcelSize: 'MEDIUM' });
   });
 
-  test('Review button is disabled until valid quotation is computed', async ({
-    authenticatedPage,
-  }) => {
-    const bookingPage = new BookingPage(authenticatedPage);
-    await bookingPage.goto();
-
-    // Review button should be disabled initially
-    await expect(bookingPage.reviewButton).toBeDisabled();
-
-    // Fill valid weight
-    await bookingPage.fillForm({
-      pickupAddress: 'Colombo',
-      pickupPhone: '077 111 2222',
-      dropoffAddress: 'Galle',
-      recipientName: 'Sunil',
-      recipientPhone: '071 222 3333',
-      weightKg: '1.5',
-    });
-
-    await bookingPage.waitForFeeEstimate();
-    await expect(bookingPage.reviewButton).toBeEnabled();
-
-    // Clear weight
-    await bookingPage.weightKgInput.fill('');
-    await authenticatedPage.waitForTimeout(400);
-    await expect(bookingPage.reviewButton).toBeDisabled();
+  test('Booking waits for a valid weight and quote', async ({ authenticatedPage: page }) => {
+    const backend = await mockSendBackend(page);
+    const booking = new BookingPage(page);
+    await booking.goto('?size=SMALL&weight=1.5&destination=SAME_CITY');
+    await booking.step(/Step 2: Parcel details/).click();
+    await expect(page.getByRole('radio', { name: /Small/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(booking.weightInput).toHaveValue('1.5');
+    await expect(booking.feeSummary).toContainText('LKR 625');
+    await booking.weightInput.fill('');
+    await expect(booking.feeSummary).not.toContainText('LKR 625');
+    await booking.reviewButton.click();
+    await expect(page.getByText('Weight must be between 0.1 and 20 kg.')).toBeVisible();
+    await expect(booking.weightInput).toBeFocused();
+    expect(backend.bookings).toHaveLength(0);
   });
 });

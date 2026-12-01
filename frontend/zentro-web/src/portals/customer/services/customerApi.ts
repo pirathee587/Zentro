@@ -38,10 +38,11 @@ export async function getDashboard(signal?: AbortSignal): Promise<DashboardData>
   return getDashboardData(signal);
 }
 
-export async function estimateFee(payload: FeeEstimateRequest): Promise<FeeEstimateResponse> {
+export async function estimateFee(payload: FeeEstimateRequest, signal?: AbortSignal): Promise<FeeEstimateResponse> {
   const { data } = await apiClient.post<FeeEstimateResponse>(
     `${customerApiConfig.parcelsPath}/estimate`,
-    payload
+    payload,
+    signal ? { signal } : undefined
   );
   return data;
 }

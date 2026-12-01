@@ -81,6 +81,9 @@ export function statusBadge(parcel: Pick<Parcel, 'rawStatus' | 'status'>): { lab
   return { label: 'Created', tone: 'muted', pulse: false };
 }
 
+/** S2 estimatedDays → "2 days". */
+export const deliveryDays = (days?: number) => (typeof days === 'number' ? `${days} ${days === 1 ? 'day' : 'days'}` : '—');
+
 /** SMALL → "Small". */
 export function sizeLabel(size?: string | null): string {
   if (!size) return '';

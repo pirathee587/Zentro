@@ -13,3 +13,4 @@ export * from './stepper';
 export * from './skeleton';
 export * from './empty-state';
 export * from './background-paths';
+export * from './choice';
