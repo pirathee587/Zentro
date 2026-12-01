@@ -46,7 +46,10 @@ test.describe('Customer Receipts E2E', () => {
     await expect(paper(page)).toContainText('SwiftDrop Parcel Delivery');
     await expect(paper(page)).toContainText('Base fee (Medium)');
     await expect(paper(page)).toContainText('Colombo 04');
-    await expect(paper(page)).toContainText('Payment not recorded');
+    // No payment recorded by S2: no badge, and the amount is "Total", never "Total paid".
+    await expect(paper(page)).not.toContainText('Payment not recorded');
+    await expect(paper(page)).not.toContainText('Total paid');
+    await expect(paper(page)).toContainText('TotalLKR 1,030');
   });
 
   test('Selecting another receipt updates the paper and the URL', async ({ authenticatedPage: page }) => {

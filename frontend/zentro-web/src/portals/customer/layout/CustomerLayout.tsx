@@ -4,7 +4,7 @@ import { ZentroChatbot } from '@/components/ui/ZentroChatbot';
 import { ToastProvider } from '../components/Toast';
 import { BackgroundPaths } from '../ui';
 import { Header } from './Header';
-// Legacy page styles stay loaded until every page is rebuilt (removed in the clean-up phase).
+// Legacy sd-* styles still used by the Toast component and the public /track view.
 import './customer.css';
 import '../styles/swiftdrop.css';
 
