@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SwiftDrop — Customer Portal</title>
+<link rel="icon" href="data:image/png;base64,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" />
+<script>try{var t=localStorage.getItem("swiftdrop-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
+<style>
+:root{
+  --page:#fbf4ec; --page-2:#fdf8f3; --card:#ffffff; --ink:#171717; --muted:#6f6a64; --soft:#f6efe7;
+  --line:#ece3d8; --line-2:#e2d6c8;
+  --accent:#ff7a2f; --accent-600:#f2621a; --accent-50:#fff4ec; --accent-100:#ffe6d4;
+  --ok:#15803d; --ok-bg:#ecfdf3; --info:#1d4ed8; --info-bg:#eef4ff; --warn:#a16207; --warn-bg:#fef9e7; --err:#b42318; --err-bg:#fef3f2;
+  --surface:#ffffff; --card:rgba(255,255,255,.92); --nav-bg:#fcf6ef; --inverse:#171717; --on-inverse:#ffffff; --inverse-hover:#2a211b;
+  --glow-1:rgba(255,160,100,.22); --glow-2:rgba(255,190,140,.18); --grid:rgba(170,120,70,.05); --path:#ff7a2f;
+  --r:20px; --shadow:0 1px 2px rgba(48,38,31,.04),0 8px 24px -12px rgba(48,38,31,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;background:var(--page)}
+body{font-family:"Plus Jakarta Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh;
+  background:
+    radial-gradient(ellipse 55% 45% at 100% 0%,var(--glow-1) 0%,transparent 70%),
+    radial-gradient(ellipse 45% 40% at 0% 100%,var(--glow-2) 0%,transparent 70%),
+    linear-gradient(180deg,var(--page-2),var(--page));
+  background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:56px 56px;mask-image:radial-gradient(ellipse 80% 60% at 70% 20%,#000 30%,transparent 80%)}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+em.serif{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:400;color:var(--accent)}
+
+/* ---------- Nav ---------- */
+.nav{position:sticky;top:0;z-index:40;background:var(--nav-bg);border-bottom:1px solid var(--line)}
+.nav-in{max-width:1280px;margin:auto;height:60px;padding:0 24px;display:flex;align-items:center;gap:24px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px;letter-spacing:-.02em}
+.brand img{height:24px;width:auto}
+.links{display:flex;gap:2px}
+.links a{padding:6px 12px;border-radius:8px;color:var(--muted);font-weight:500;transition:.15s}
+.links a:hover{color:var(--ink);background:var(--soft)}
+.links a.active{color:var(--on-inverse);background:var(--inverse);box-shadow:0 4px 12px -4px rgba(0,0,0,.35)}
+.links a.active:hover{color:var(--on-inverse);background:var(--inverse)}
+.nav-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.cmd{display:flex;align-items:center;gap:8px;height:36px;width:240px;padding:0 10px;border:1px solid var(--line-2);border-radius:9px;color:var(--muted);background:var(--surface);cursor:text}
+.cmd input{border:0;outline:0;background:transparent;flex:1;min-width:0;color:var(--ink)}
+kbd{font-family:inherit;font-size:11px;border:1px solid var(--line-2);border-radius:5px;padding:0 5px;background:var(--soft);color:var(--muted)}
+.icon-btn{position:relative;width:36px;height:36px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);display:grid;place-items:center;cursor:pointer;transition:.15s}
+.icon-btn:hover,.icon-btn[aria-expanded=true]{background:var(--soft)}
+.count{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface);font-size:0}
+.avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#fb923c,#ea580c);color:#fff;display:grid;place-items:center;font-weight:600;font-size:12px;border:0;cursor:pointer}
+.menu-btn{display:none}
+
+/* ---------- Dropdowns ---------- */
+.pop{position:absolute;top:calc(100% + 10px);right:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -12px rgba(48,38,31,.22);opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none;transition:.16s;transform-origin:top right;z-index:50}
+.pop.open{opacity:1;transform:none;pointer-events:auto}
+.wrap{position:relative}
+.notif-pop{width:380px}
+.pop-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.pop-h b{font-size:14.5px}
+.pop-tabs{display:flex;gap:4px;padding:8px 12px 0}
+.pop-tabs button{border:0;background:none;padding:6px 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.pop-tabs button.on{background:var(--soft);color:var(--ink)}
+.n-list{list-style:none;max-height:360px;overflow:auto;padding:6px}
+.n-list li{display:grid;grid-template-columns:36px 1fr auto;gap:10px;padding:10px;border-radius:12px;cursor:pointer;transition:.12s}
+.n-list li:hover{background:var(--page-2)}
+.n-list li.unread{background:var(--accent-50)}
+.n-ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--muted)}
+.n-ic.hot{background:var(--accent-100);color:var(--accent-600)}
+.n-ic.ok{background:var(--ok-bg);color:var(--ok)}
+.n-ic.err{background:var(--err-bg);color:var(--err)}
+.n-t{font-weight:600;font-size:13px}
+.n-d{font-size:12.5px;color:var(--muted)}
+.n-time{font-size:11px;color:var(--muted);white-space:nowrap}
+.n-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);margin-top:6px}
+.pop-f{padding:10px;border-top:1px solid var(--line);text-align:center}
+.prof-pop{width:280px;padding:6px}
+.prof-h{display:flex;gap:12px;align-items:center;padding:12px 10px 14px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.prof-h .avatar{box-shadow:none;cursor:default}
+.prof-h b{display:block;font-size:14px}
+.prof-h span{font-size:12px;color:var(--muted)}
+.mi{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;background:none;border-radius:10px;cursor:pointer;font-size:13.5px;font-weight:500;text-align:left}
+.mi:hover{background:var(--page-2)}
+.mi svg{color:var(--muted)}
+.mi kbd{margin-left:auto}
+.mi.danger{color:var(--err)}
+.mi.danger svg{color:var(--err)}
+.msep{height:1px;background:var(--line);margin:6px 4px}
+
+/* ---------- Layout ---------- */
+main{max-width:1280px;margin:auto;padding:30px 28px 64px}
+.page{display:none}
+.page.on{display:block;animation:up .4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.crumb{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-600);display:flex;align-items:center;gap:8px}
+.crumb::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-100)}
+h1{font-size:34px;font-weight:700;letter-spacing:-.035em;line-height:1.15;margin-top:6px}
+.sub{color:var(--muted);margin-top:4px;font-size:14.5px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.mb{margin-bottom:18px}
+
+/* ---------- Primitives ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card-h{padding:20px 22px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.card-t{font-size:16px;font-weight:700;letter-spacing:-.015em}
+.card-d{font-size:13px;color:var(--muted)}
+.card-b{padding:18px 22px 22px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;font-weight:600;font-size:13.5px;border:1px solid transparent;cursor:pointer;transition:transform .15s,background .15s,border-color .15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:none}
+.btn:focus-visible,.input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-dark{background:var(--inverse);color:var(--on-inverse)}
+.btn-dark:hover{background:var(--inverse-hover)}
+.btn-accent{background:var(--accent);color:#fff;box-shadow:0 10px 24px -10px rgba(255,122,47,.7)}
+.btn-accent:hover{background:var(--accent-600)}
+.btn-outline{background:var(--surface);border-color:var(--line-2)}
+.btn-outline:hover{border-color:#cbbba8}
+.btn-ghost{background:transparent;color:var(--muted)}
+.btn-ghost:hover{background:var(--soft);color:var(--ink);transform:none}
+.btn-sm{height:32px;padding:0 12px;font-size:12.5px}
+.btn-block{width:100%;height:46px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.b-accent{background:var(--accent-50);color:var(--accent-600);border:1px solid var(--accent-100)}
+.b-ok{background:var(--ok-bg);color:var(--ok)}
+.b-info{background:var(--info-bg);color:var(--info)}
+.b-warn{background:var(--warn-bg);color:var(--warn)}
+.b-err{background:var(--err-bg);color:var(--err)}
+.b-muted{background:var(--soft);color:var(--muted)}
+.pulse{width:6px;height:6px;border-radius:50%;background:currentColor;position:relative}
+.pulse::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:currentColor;opacity:.35;animation:ping 1.6s ease-out infinite}
+@keyframes ping{to{transform:scale(2.3);opacity:0}}
+.label{font-size:12.5px;font-weight:600;margin-bottom:6px;display:block}
+.label small{font-weight:500;color:var(--muted)}
+.input{width:100%;height:44px;padding:0 14px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);outline:0;transition:.15s}
+textarea.input{height:auto;padding:12px 14px;resize:vertical;min-height:120px}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,122,47,.14)}
+.input.bad{border-color:var(--err)}
+.err-t{font-size:12px;color:var(--err);margin-top:5px;display:none}
+.err-t.show{display:block}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.field{margin-bottom:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sep{height:1px;background:var(--line);margin:16px 0}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;letter-spacing:.01em}
+.dim{color:var(--muted)}
+.r{text-align:right}
+.seg{display:grid;gap:4px;padding:4px;background:var(--soft);border-radius:14px}
+.seg button{border:0;background:transparent;border-radius:10px;padding:8px 4px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;line-height:1.25;transition:.15s}
+.seg button small{display:block;font-size:11px;font-weight:500}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(48,38,31,.12)}
+.pills{display:inline-flex;gap:4px;padding:4px;background:var(--soft);border-radius:999px;flex-wrap:wrap}
+.pills button{border:0;background:none;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.pills button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(48,38,31,.12)}
+.search{position:relative}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search .input{padding-left:40px;border-radius:999px}
+
+/* ---------- KPI ---------- */
+.kpi{padding:20px 22px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden;min-height:150px}
+.kpi-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13.5px;font-weight:600}
+.kpi-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--accent-50);color:var(--accent-600);border:1px solid var(--accent-100)}
+.kpi-v{font-size:34px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.kpi-v small{font-size:15px;color:var(--muted);font-weight:600;margin-right:4px;letter-spacing:0}
+.kpi-f{font-size:12.5px;color:var(--muted);margin-top:auto}
+.kpi.hero{background:linear-gradient(140deg,#ff9b5c 0%,#ff7a2f 45%,#f2621a 100%);color:#fff;border-color:transparent;box-shadow:0 18px 40px -18px rgba(242,98,26,.8)}
+.kpi.hero .kpi-top,.kpi.hero .kpi-f,.kpi.hero .kpi-v small{color:rgba(255,255,255,.88)}
+.kpi.hero .kpi-ic{background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.25)}
+.kpi.hero::after{content:"";position:absolute;right:-50px;bottom:-70px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.1)}
+
+/* ---------- Tracking ---------- */
+.ref{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ref h2{font-size:24px;font-weight:700;letter-spacing:-.01em}
+.route{display:flex;align-items:center;gap:10px;margin-top:6px;color:var(--muted);font-size:13.5px}
+.route b{color:var(--ink);font-weight:600}
+.route .ln{flex:0 0 44px;border-top:1.5px dashed var(--line-2)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);margin:28px 0 6px;position:relative}
+.track{position:absolute;top:15px;left:10%;right:10%;height:3px;border-radius:3px;background:var(--soft)}
+.track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),#ffb07c);transition:width .6s}
+.step{display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;text-align:center}
+.node{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:2px solid var(--line-2);color:var(--muted)}
+.node svg{width:15px;height:15px}
+.step.done .node{background:var(--accent);border-color:var(--accent);color:#fff}
+.step.cur .node{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px rgba(255,122,47,.16)}
+.step span{font-size:12.5px;font-weight:600}
+.step em{font-style:normal;font-size:11.5px;color:var(--muted);margin-top:-6px}
+.step.todo span{color:var(--muted)}
+.facts{display:flex;gap:32px;margin-top:22px;flex-wrap:wrap}
+.facts div{font-size:12.5px;color:var(--muted)}
+.facts b{display:block;color:var(--ink);font-size:16px;font-weight:700;letter-spacing:-.01em}
+.foot{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 22px;border-top:1px solid var(--line);background:var(--page-2);border-radius:0 0 var(--r) var(--r);flex-wrap:wrap}
+.person{display:flex;align-items:center;gap:12px}
+.p-av{width:42px;height:42px;border-radius:50%;background:var(--accent-50);color:var(--accent-600);display:grid;place-items:center;font-weight:700;border:1px solid var(--accent-100)}
+.p-n{font-weight:700}
+.p-m{font-size:12.5px;color:var(--muted)}
+.fee-row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:4px 0}
+.fee-row.total{color:var(--ink);font-weight:700;font-size:14px;padding-top:12px;margin-top:6px;border-top:1px dashed var(--line-2);align-items:baseline}
+.fee-big{font-size:28px;letter-spacing:-.04em}
+
+/* ---------- Table ---------- */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--muted);padding:11px 22px;border-bottom:1px solid var(--line);font-size:12px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+td{padding:14px 22px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:.12s;cursor:pointer}
+tbody tr:hover{background:var(--page-2)}
+.tbl-foot{display:flex;justify-content:space-between;align-items:center;padding:12px 22px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);gap:10px;flex-wrap:wrap}
+.empty{padding:40px 22px;text-align:center;color:var(--muted)}
+.empty .n-ic{margin:0 auto 10px;width:48px;height:48px}
+
+/* ---------- Timeline (vertical) ---------- */
+.tl{list-style:none;padding:4px 22px 18px}
+.tl li{display:grid;grid-template-columns:34px 1fr auto;gap:12px;padding:12px 0;position:relative}
+.tl li:not(:last-child)::before{content:"";position:absolute;left:16.5px;top:48px;bottom:-4px;width:2px;background:var(--line)}
+.tl li.done:not(:last-child)::before{background:var(--accent-100)}
+.tl .n-ic{width:34px;height:34px}
+.tl .t{font-weight:600}
+.tl .d{font-size:12.5px;color:var(--muted)}
+
+/* ---------- Wizard ---------- */
+.wsteps{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.wsteps button{cursor:pointer;font:inherit;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted)}
+.wsteps i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-size:12px}
+.wsteps .on{color:var(--ink);border-color:var(--accent-100);background:var(--accent-50)}
+.wsteps .on i{background:var(--accent);color:#fff}
+.wsteps .warn{color:var(--err);border-color:var(--err-bg)}
+.wsteps .warn i{background:var(--err-bg);color:var(--err)}
+.wsteps .ok i{background:var(--inverse);color:var(--on-inverse)}
+.wpane{display:none}
+.wpane.on{display:block;animation:up .3s both}
+.review dl{display:grid;grid-template-columns:140px 1fr;gap:10px 16px;font-size:13.5px}
+.review dt{color:var(--muted)}
+.review dd{font-weight:600}
+.success{text-align:center;padding:36px 22px}
+.success .big{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--ok-bg);color:var(--ok)}
+.success .big svg{width:28px;height:28px}
+.refbox{display:inline-flex;align-items:center;gap:10px;margin:14px 0 18px;padding:10px 16px;border:1px dashed var(--accent);border-radius:14px;background:var(--accent-50);font-size:18px}
+
+/* ---------- Receipts ---------- */
+.rc-list{list-style:none;padding:6px 10px 12px}
+.rc-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border-radius:14px;cursor:pointer;border:1px solid transparent}
+.rc-list li:hover{background:var(--page-2)}
+.rc-list li.on{background:var(--accent-50);border-color:var(--accent-100)}
+.receipt{padding:28px;position:relative}
+.rc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:18px;border-bottom:1px dashed var(--line-2)}
+.rc-head img{height:30px}
+.rc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px 0;border-bottom:1px dashed var(--line-2);font-size:13px}
+.rc-grid span{display:block;color:var(--muted);font-size:12px}
+
+/* ---------- Support & Report ---------- */
+.chat{height:330px;overflow:auto;padding:16px 22px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:80%;padding:10px 14px;border-radius:16px;font-size:13.5px}
+.msg.bot{background:var(--soft);border-bottom-left-radius:4px}
+.msg.me{background:var(--inverse);color:var(--on-inverse);margin-left:auto;border-bottom-right-radius:4px}
+.chat-in{display:flex;gap:8px;padding:14px 22px;border-top:1px solid var(--line)}
+.chat-in .input{border-radius:999px}
+.qs{display:flex;gap:6px;flex-wrap:wrap;padding:0 22px 12px}
+.qs button{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:12.5px;cursor:pointer}
+.qs button:hover{border-color:var(--accent);color:var(--accent-600)}
+.cat{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.cat label{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line-2);border-radius:14px;cursor:pointer;background:var(--surface);transition:.15s}
+.cat label:hover{border-color:#cbbba8}
+.cat input{display:none}
+.cat label:has(input:checked){border-color:var(--accent);background:var(--accent-50);box-shadow:0 0 0 3px rgba(255,122,47,.12)}
+.cat .n-ic{width:36px;height:36px;flex-shrink:0}
+.cat b{display:block;font-size:13.5px}
+.cat span{font-size:12px;color:var(--muted)}
+.drop{display:block;border:1.5px dashed var(--line-2);border-radius:14px;padding:18px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;background:var(--page-2)}
+.drop:hover{border-color:var(--accent);color:var(--accent-600)}
+.flow{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.flow span{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-weight:600;color:var(--ink)}
+.faq details{border-bottom:1px solid var(--line);padding:13px 0}
+.faq details:last-child{border-bottom:0}
+.faq summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+.faq summary::after{content:"+";color:var(--muted);font-weight:500}
+.faq details[open] summary::after{content:"–"}
+.faq p{color:var(--muted);font-size:13px;margin-top:6px}
+
+/* ---------- Send: details & review ---------- */
+.chipset{display:flex;flex-wrap:wrap;gap:8px}
+.chipset label{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--line-2);border-radius:999px;background:var(--surface);cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);transition:.15s}
+.chipset label:hover{border-color:#cbbba8;color:var(--ink)}
+.chipset input{display:none}
+.chipset label:has(input:checked){border-color:var(--accent);background:var(--accent-50);color:var(--accent-600)}
+.sub-h{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:6px 0 12px;display:flex;align-items:center;gap:8px}
+.money{position:relative}
+.money span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:600;font-size:13px}
+.money .input{padding-left:48px}
+.rv{border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:12px;background:var(--surface)}
+.rv-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.rv-h b{display:flex;align-items:center;gap:8px;font-size:14px}
+.rv-h b svg{color:var(--accent-600)}
+.rv-route{display:grid;grid-template-columns:22px 1fr;gap:4px 12px}
+.rv-route .dotc{width:12px;height:12px;border-radius:50%;border:3px solid var(--accent);background:var(--surface);margin:4px auto 0}
+.rv-route .dotc.end{background:var(--accent)}
+.rv-route .vl{width:2px;background:repeating-linear-gradient(var(--line-2) 0 4px,transparent 4px 8px);margin:0 auto;min-height:26px}
+.rv-route small{display:block;color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.rv-route p{font-weight:600;font-size:13.5px}
+.rv-route p span{display:block;font-weight:500;color:var(--muted);font-size:12.5px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.kv div{background:var(--page-2);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--muted)}
+.kv b{display:block;color:var(--ink);font-size:13.5px;margin-top:2px}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pay label{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid var(--line-2);border-radius:14px;cursor:pointer;background:var(--surface)}
+.pay input{display:none}
+.pay label:has(input:checked){border-color:var(--accent);background:var(--accent-50);box-shadow:0 0 0 3px rgba(255,122,47,.12)}
+.pay b{display:block;font-size:13.5px}
+.pay span.d{font-size:12px;color:var(--muted)}
+.missing,.rv-route p .missing{display:inline;color:var(--err);font-weight:600;font-style:italic;font-size:12.5px}
+.agree{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);padding:14px;border-radius:14px;background:var(--page-2)}
+.agree input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px}
+
+/* ---------- SwiftDrop Assistant (same as landing-page chatbot) ---------- */
+.zcb-root{position:fixed;right:24px;bottom:24px;z-index:9990}
+.zcb-launcher-row{display:flex;align-items:center;justify-content:flex-end;gap:14px}
+.zcb-tooltip{pointer-events:none;background:var(--surface);border:1px solid rgba(255,122,47,.25);border-radius:16px;padding:10px 16px;box-shadow:0 14px 34px -8px rgba(15,23,42,.16),0 4px 12px -2px rgba(255,122,47,.14);white-space:nowrap;opacity:0;transform:translateX(14px) scale(.95);transition:.22s cubic-bezier(.2,.8,.2,1)}
+.zcb-launcher-row:hover .zcb-tooltip{opacity:1;transform:none}
+.zcb-root.open .zcb-tooltip{display:none}
+.zcb-tooltip b{font-size:13px;display:flex;align-items:center;gap:6px}
+.zcb-tooltip b svg{color:#FF7A2F;width:14px;height:14px}
+.zcb-tooltip p{font-size:11.5px;color:#64748b;font-weight:500;margin-top:2px}
+.zcb-ping{position:relative;width:8px;height:8px;border-radius:50%;background:#FF7A2F}
+.zcb-ping::after{content:"";position:absolute;inset:0;border-radius:50%;background:#FF7A2F;animation:ping 1.4s ease-out infinite}
+.zcb-launcher{width:64px;height:64px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#FF8C42 0%,#FF7A2F 55%,#E86218 100%);box-shadow:0 14px 32px -6px rgba(255,122,47,.55),0 4px 12px -2px rgba(15,23,42,.18),inset 0 1px 1px rgba(255,255,255,.35);transition:transform .2s}
+.zcb-launcher:hover{transform:scale(1.08)}
+.zcb-launcher:active{transform:scale(.93)}
+.zcb-launcher svg{width:28px;height:28px}
+.zcb-launcher-row:hover .zcb-launcher svg{animation:bob 1.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-2.5px)}}
+.zcb-panel{position:absolute;right:0;bottom:80px;width:390px;height:550px;max-height:calc(100dvh - 120px);background:var(--surface);border-radius:20px;border:1.5px solid rgba(255,122,47,.24);box-shadow:0 24px 60px -15px rgba(15,23,42,.28),0 8px 24px -6px rgba(255,122,47,.14);display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translateY(18px) scale(.96);pointer-events:none;transition:.32s cubic-bezier(.22,1,.36,1);transform-origin:bottom right}
+.zcb-root.open .zcb-panel{opacity:1;transform:none;pointer-events:auto}
+.zcb-inline{position:static;width:auto;height:600px;max-height:none;opacity:1;transform:none;pointer-events:auto;box-shadow:var(--shadow);border:1px solid var(--line)}
+.zcb-header{background:var(--surface);border-bottom:1px solid #E6E2DA;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.zcb-header h2{font-size:15px;font-weight:700;line-height:1.2}
+.zcb-header p{font-size:11.5px;color:#737373;margin-top:2px}
+.zcb-avatar{width:38px;height:38px;border-radius:12px;background:rgba(255,122,47,.12);display:grid;place-items:center;color:#FF7A2F;flex-shrink:0}
+.zcb-avatar svg{width:20px;height:20px}
+.zcb-close{width:32px;height:32px;border-radius:50%;border:1px solid #E6E2DA;background:#F8F7F3;color:#686868;display:grid;place-items:center;cursor:pointer;transition:.2s}
+.zcb-close:hover{background:var(--surface);color:#FF7A2F;border-color:#FF7A2F;transform:scale(1.05)}
+.zcb-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;background:#FAFAFA}
+.zcb-bubble-assistant{align-self:flex-start;max-width:85%;background:#F3F4F6;color:#171717;border:1px solid #E5E7EB;border-radius:16px 16px 16px 4px;padding:11px 14px;font-size:13px;line-height:1.55;animation:up .24s both}
+.zcb-bubble-user{align-self:flex-end;max-width:82%;background:#FF7A2F;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 14px;font-size:13px;line-height:1.5;box-shadow:0 4px 12px -2px rgba(255,122,47,.35);animation:up .24s both}
+.zcb-chips{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}
+.zcb-chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface);color:#171717;border:1px solid rgba(255,122,47,.32);border-radius:999px;padding:7px 12px;font-size:12px;font-weight:500;cursor:pointer;transition:.2s}
+.zcb-chip svg{width:14px;height:14px;color:#FF7A2F}
+.zcb-chip:hover:not(:disabled){border-color:#FF7A2F;background:#FFF7ED;transform:translateY(-1px);box-shadow:0 4px 10px -2px rgba(255,122,47,.18)}
+.zcb-chip:disabled{opacity:.55;cursor:not-allowed}
+.zcb-action-btn{margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:var(--surface);color:#FF7A2F;border:1px solid rgba(255,122,47,.4);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;transition:.2s}
+.zcb-action-btn svg{width:12px;height:12px}
+.zcb-action-btn:hover{background:#FFF7ED;transform:translateX(2px)}
+.zcb-footer{padding:12px 14px;background:var(--surface);border-top:1px solid #F1F5F9}
+.zcb-input-row{display:flex;align-items:center;gap:8px;background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:16px;padding:5px 6px 5px 14px;transition:.2s}
+.zcb-input-row:focus-within{border-color:#FF7A2F;box-shadow:0 0 0 3px rgba(255,122,47,.14)}
+.zcb-input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:13px;padding:6px 0}
+.zcb-send{width:34px;height:34px;border-radius:12px;border:0;background:#FF7A2F;color:#fff;display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:.2s}
+.zcb-send:hover:not(:disabled){background:#E86218;transform:scale(1.05)}
+.zcb-send:disabled{opacity:.45;cursor:not-allowed}
+.zcb-dots{display:inline-flex;gap:6px;padding:14px 16px}
+.zcb-dots i{width:8px;height:8px;border-radius:50%;background:#FF7A2F;animation:zdot 1.2s infinite ease-in-out}
+.zcb-dots i:nth-child(2){animation-delay:.18s}.zcb-dots i:nth-child(3){animation-delay:.36s}
+@keyframes zdot{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+body.on-support .zcb-root{display:none}
+@media (max-width:640px){.zcb-root{right:12px;bottom:16px}.zcb-panel{width:calc(100vw - 24px);height:min(530px,calc(100dvh - 105px));bottom:74px}.zcb-tooltip{display:none}.kv,.pay{grid-template-columns:1fr}}
+
+/* ---------- Toast ---------- */
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);background:var(--inverse);color:var(--on-inverse);padding:12px 18px;border-radius:999px;font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:center;opacity:0;pointer-events:none;transition:.25s;z-index:80;box-shadow:0 16px 36px -12px rgba(0,0,0,.4)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast svg{color:#7ee2a8}
+
+@media (max-width:1100px){.c3{grid-column:span 6}.c4,.c5,.c6,.c7,.c8{grid-column:span 12}.links{display:none}.menu-btn{display:grid}
+  .links.mobile{display:flex;position:absolute;top:58px;left:12px;right:12px;flex-direction:column;border-radius:18px;padding:8px;background:var(--surface);box-shadow:0 18px 40px -12px rgba(48,38,31,.22)}}
+@media (max-width:640px){.cmd{display:none}.c3{grid-column:span 12}main{padding:22px 16px 48px}.nav-in{padding:0 16px}h1{font-size:27px}.row2,.cat,.rc-grid{grid-template-columns:1fr}.step span{font-size:11px}.step em{display:none}.notif-pop{width:calc(100vw - 32px);right:-56px}}
+
+/* ---------- Night mode (same tokens as repo: html[data-theme="dark"] in customer.css) ---------- */
+html[data-theme="dark"]{
+  --page:#1e1e1e; --page-2:#242423; --card:rgba(43,43,42,.9); --surface:#2b2b2a; --ink:#F5F4F3; --muted:#A8A8A5; --soft:#383837;
+  --line:rgba(245,244,243,.10); --line-2:rgba(245,244,243,.16);
+  --accent-50:rgba(255,122,47,.12); --accent-100:rgba(255,122,47,.28); --accent-600:#ff9a5c;
+  --ok:#4ade80; --ok-bg:rgba(34,197,94,.14); --info:#93c5fd; --info-bg:rgba(59,130,246,.16); --warn:#facc15; --warn-bg:rgba(234,179,8,.14); --err:#f87171; --err-bg:rgba(239,68,68,.15);
+  --nav-bg:#1e1e1e; --inverse:#F5F4F3; --on-inverse:#171717; --inverse-hover:#ffffff;
+  --glow-1:rgba(255,122,47,.16); --glow-2:rgba(229,183,121,.10); --grid:rgba(245,244,243,.035);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.6); color-scheme:dark}
+html[data-theme="dark"] .zcb-panel,html[data-theme="dark"] .zcb-header,html[data-theme="dark"] .zcb-footer,html[data-theme="dark"] .zcb-tooltip,html[data-theme="dark"] .zcb-chip,html[data-theme="dark"] .zcb-action-btn{background:#2b2b2a;color:#F5F4F3;border-color:rgba(245,244,243,.12)}
+html[data-theme="dark"] .zcb-messages{background:#232322}
+html[data-theme="dark"] .zcb-bubble-assistant{background:#383837;color:#F5F4F3;border-color:rgba(245,244,243,.08)}
+html[data-theme="dark"] .zcb-input-row{background:#1e1e1e;border-color:rgba(245,244,243,.14)}
+html[data-theme="dark"] .zcb-close{background:#383837;border-color:rgba(245,244,243,.12);color:#A8A8A5}
+html[data-theme="dark"] .zcb-header p,html[data-theme="dark"] .zcb-tooltip p{color:#A8A8A5}
+html[data-theme="dark"] .zcb-chip:hover:not(:disabled),html[data-theme="dark"] .zcb-action-btn:hover{background:rgba(255,122,47,.14)}
+html[data-theme="dark"] .kpi.hero{box-shadow:0 18px 40px -18px rgba(242,98,26,.5)}
+html[data-theme="dark"] select.input option{background:#2b2b2a}
+.theme-btn .sun{display:none}
+html[data-theme="dark"] .theme-btn .sun{display:block}
+html[data-theme="dark"] .theme-btn .moon{display:none}
+body{transition:background-color .3s,color .3s}
+
+/* ---------- 21st.dev "Background Paths" (adapted, no React) ---------- */
+.bg-paths{position:fixed;inset:0;z-index:-1;pointer-events:none;color:var(--path);overflow:hidden}
+.bg-paths svg{position:absolute;inset:-4%;width:108%;height:108%;will-change:transform}
+.bg-paths path{fill:none;stroke:currentColor}
+.bg-paths svg{animation:bgdrift 40s ease-in-out infinite alternate}
+@keyframes bgdrift{from{transform:translate3d(0,0,0) scale(1.02)}to{transform:translate3d(-2%,1.5%,0) scale(1.06)}}
+html[data-theme="dark"] .bg-paths{opacity:.75}
+@media (prefers-reduced-motion:reduce){.bg-paths svg{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- Lucide icon sprite -->
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+<symbol id="wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></symbol>
+<symbol id="headset" viewBox="0 0 24 24"><path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M21 16v2a4 4 0 0 1-4 4h-5"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/></symbol>
+<symbol id="print" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+<symbol id="bot" viewBox="0 0 24 24"><path d="M12 6V2H8"/><path d="m8 18-4 4V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2Z"/><path d="M2 12h2"/><path d="M9 11v2"/><path d="M15 11v2"/><path d="M20 12h2"/></symbol>
+<symbol id="calc" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8"/><path d="M16 14v4"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol>
+<symbol id="building" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></symbol>
+<symbol id="sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol>
+<symbol id="cash" viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+</svg>
+
+<div class="bg-paths" aria-hidden="true"><svg viewBox="0 0 696 316" preserveAspectRatio="xMidYMid slice" id="bgPaths"></svg></div>
+
+<header class="nav">
+  <div class="nav-in">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu"><svg class="i"><use href="#menu"/></svg></button>
+    <a href="#dashboard" class="brand"><img src="data:image/png;base64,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" alt="" />SwiftDrop</a>
+    <nav class="links" id="links" aria-label="Customer navigation">
+      <a href="#dashboard" data-nav="dashboard">Dashboard</a>
+      <a href="#send" data-nav="send">Send parcel</a>
+      <a href="#history" data-nav="history track">History</a>
+      <a href="#receipts" data-nav="receipts">Receipts</a>
+      <a href="#support" data-nav="support report">Support</a>
+    </nav>
+    <div class="nav-r">
+      <form class="cmd" id="navTrack" role="search"><svg class="i"><use href="#search"/></svg><input id="navTrackIn" placeholder="Track a parcel…" aria-label="Track a parcel" /><kbd>⌘K</kbd></form>
+      <button class="icon-btn theme-btn" id="themeBtn" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="i moon"><use href="#moon"/></svg><svg class="i sun"><use href="#sun"/></svg></button>
+      <div class="wrap">
+        <button class="icon-btn" id="bellBtn" aria-haspopup="true" aria-expanded="false" aria-label="Notifications"><svg class="i"><use href="#bell"/></svg><span class="count" id="bellCount">3</span></button>
+        <div class="pop notif-pop" id="notifPop" role="menu">
+          <div class="pop-h"><b>Notifications</b><button class="btn btn-ghost btn-sm" id="markAll">Mark all as read</button></div>
+          <div class="pop-tabs"><button class="on" data-nf="all">All</button><button data-nf="unread">Unread</button><button data-nf="support">Support</button></div>
+          <ul class="n-list" id="notifList"></ul>
+          <div class="pop-f"><a href="#notifications" class="btn btn-ghost btn-sm">View all notifications <svg class="i"><use href="#arrow"/></svg></a></div>
+        </div>
+      </div>
+      <div class="wrap">
+        <button class="avatar" id="profBtn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">PJ</button>
+        <div class="pop prof-pop" id="profPop" role="menu">
+          <div class="prof-h"><span class="avatar">PJ</span><div><b>Piratheepan Jeyakumaran</b><span>piratheepan@gmail.com</span></div></div>
+          <a class="mi" href="#profile"><svg class="i"><use href="#user"/></svg>My profile</a>
+          <a class="mi" href="#profile"><svg class="i"><use href="#pin"/></svg>Saved addresses</a>
+          <a class="mi" href="#receipts"><svg class="i"><use href="#receipt"/></svg>Receipts & payments</a>
+          <a class="mi" href="#profile"><svg class="i"><use href="#settings"/></svg>Notification settings</a>
+          <div class="msep"></div>
+          <a class="mi" href="#report"><svg class="i"><use href="#flag"/></svg>Report an issue</a>
+          <button class="mi" onclick="closePops();setBot(true)"><svg class="i"><use href="#bot"/></svg>Ask SwiftDrop AI</button>
+          <a class="mi" href="#support"><svg class="i"><use href="#help"/></svg>Help centre</a>
+          <div class="msep"></div>
+          <button class="mi danger" data-toast="You have been signed out (demo)"><svg class="i"><use href="#logout"/></svg>Sign out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ================= DASHBOARD ================= -->
+<section class="page" id="p-dashboard">
+  <div class="head">
+    <div>
+      <p class="crumb">Customer dashboard</p>
+      <h1>Welcome back, <em class="serif">Piratheepan</em></h1>
+      <p class="sub">You have 6 active parcels. One is out for delivery today.</p>
+    </div>
+    <div class="actions">
+      <a href="#track" class="btn btn-outline"><svg class="i"><use href="#search"/></svg>Track parcel</a>
+      <a href="#send" class="btn btn-accent"><svg class="i"><use href="#plus"/></svg>Send a parcel</a>
+    </div>
+  </div>
+
+  <div class="grid mb">
+    <article class="card kpi hero c3"><div class="kpi-top">This month's spend<span class="kpi-ic"><svg class="i"><use href="#wallet"/></svg></span></div><div class="kpi-v"><small>LKR</small>8,700</div><div class="kpi-f">Across 6 bookings in November</div></article>
+    <article class="card kpi c3"><div class="kpi-top">Active parcels<span class="kpi-ic"><svg class="i"><use href="#box"/></svg></span></div><div class="kpi-v">6</div><div class="kpi-f">2 moving · 4 awaiting pickup</div></article>
+    <article class="card kpi c3"><div class="kpi-top">Delivered<span class="kpi-ic"><svg class="i"><use href="#checkc"/></svg></span></div><div class="kpi-v">0</div><div class="kpi-f">First delivery expected 1 Dec</div></article>
+    <article class="card kpi c3"><div class="kpi-top">Open reports<span class="kpi-ic"><svg class="i"><use href="#flag"/></svg></span></div><div class="kpi-v" id="kpiReports">1</div><div class="kpi-f"><a href="#report" style="color:var(--accent-600);font-weight:600">Report an issue →</a></div></article>
+  </div>
+
+  <div class="grid mb">
+    <article class="card c8" style="display:flex;flex-direction:column">
+      <div class="card-h">
+        <div><div class="card-t">Live tracking</div><div class="card-d" id="liveUpd">Updated just now</div></div>
+        <div class="actions">
+          <button class="btn btn-ghost btn-sm" id="refreshBtn"><svg class="i"><use href="#refresh"/></svg>Refresh</button>
+          <a class="btn btn-outline btn-sm" href="#receipts"><svg class="i"><use href="#download"/></svg>Receipt</a>
+        </div>
+      </div>
+      <div class="card-b" style="flex:1">
+        <div class="ref">
+          <h2 class="mono">ZT-HEQ0XFH79H</h2>
+          <button class="btn btn-ghost btn-sm" data-copy="ZT-HEQ0XFH79H" aria-label="Copy tracking number" style="padding:0 8px"><svg class="i"><use href="#copy"/></svg></button>
+          <span class="badge b-accent"><span class="pulse"></span>Out for delivery</span>
+        </div>
+        <div class="route"><svg class="i"><use href="#pin"/></svg><b>Colombo 04</b><span class="ln"></span><b>Kandy</b></div>
+        <div class="chips"><span class="badge b-muted">5 kg</span><span class="badge b-muted">Medium</span><span class="badge b-muted">Another district</span></div>
+        <div class="steps" id="dashSteps"></div>
+        <div class="facts">
+          <div>Estimated arrival<b>1 Dec 2026</b></div>
+          <div>Fee paid<b>LKR 1,030</b></div>
+          <div>Booked<b>29 Nov, 13:09</b></div>
+        </div>
+      </div>
+      <div class="foot">
+        <div class="person"><span class="p-av">PP</span><div><div class="p-n">Pushpanesan Pavithan</div><div class="p-m">Motorcycle · Colombo Central</div></div></div>
+        <div class="actions">
+          <a class="btn btn-outline btn-sm" href="#report?ref=ZT-HEQ0XFH79H"><svg class="i"><use href="#flag"/></svg>Report problem</a>
+          <a class="btn btn-dark btn-sm" href="tel:+94770000000"><svg class="i"><use href="#phone"/></svg>Call courier</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="card c4">
+      <div class="card-h"><div><div class="card-t">Quick fee estimate</div><div class="card-d">Know the price before you book</div></div></div>
+      <div class="card-b">
+        <span class="label">Parcel size</span>
+        <div class="seg" style="grid-template-columns:repeat(3,1fr)" data-quote="size">
+          <button data-v="SMALL">Small<small>≤ 1 kg</small></button>
+          <button data-v="MEDIUM" class="on">Medium<small>1–5 kg</small></button>
+          <button data-v="LARGE">Large<small>5–20 kg</small></button>
+        </div>
+        <div class="row2" style="margin-top:14px">
+          <div><label class="label" for="qW">Weight (kg)</label><input class="input" id="qW" type="number" min="0.1" max="20" step="0.5" value="2"></div>
+          <div><label class="label" for="qD">Destination</label><select class="input" id="qD"><option value="OTHER_DISTRICT">Another district</option><option value="SAME_CITY">Same city</option></select></div>
+        </div>
+        <div class="sep"></div>
+        <div class="fee-row"><span>Base fee</span><span id="qBase"></span></div>
+        <div class="fee-row"><span>Weight charge</span><span id="qWc"></span></div>
+        <div class="fee-row"><span>Distance surcharge</span><span id="qSur"></span></div>
+        <div class="fee-row total"><span>Estimated fee</span><span class="fee-big" id="qTot"></span></div>
+        <button class="btn btn-accent btn-block" id="qGo" style="margin-top:16px">Continue to send <svg class="i"><use href="#arrow"/></svg></button>
+      </div>
+    </article>
+  </div>
+
+  <div class="grid">
+    <article class="card c8">
+      <div class="card-h" style="padding-bottom:14px">
+        <div><div class="card-t">Recent shipments</div><div class="card-d">Click a row to see its tracking</div></div>
+        <a href="#history" class="btn btn-outline btn-sm">View all <svg class="i"><use href="#arrow"/></svg></a>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>Tracking no.</th><th>Route</th><th>Status</th><th class="r">Fee</th></tr></thead><tbody id="dashRows"></tbody></table></div>
+    </article>
+    <article class="card c4">
+      <div class="card-h"><div><div class="card-t">Recent activity</div><div class="card-d">Latest updates on your parcels</div></div></div>
+      <ul class="tl" id="dashFeed"></ul>
+    </article>
+  </div>
+</section>
+
+<!-- ================= SEND ================= -->
+<section class="page" id="p-send">
+  <div class="head"><div><p class="crumb">Send parcel</p><h1>Book a <em class="serif">doorstep pickup</em></h1><p class="sub">Island-wide pickup and delivery. You see the fee before you confirm.</p></div></div>
+  <div class="grid">
+    <div class="c8">
+      <div class="wsteps" id="wsteps" role="tablist" aria-label="Booking steps"><button type="button" class="on" data-step="1"><i>1</i>Addresses</button><button type="button" data-step="2"><i>2</i>Parcel details</button><button type="button" data-step="3"><i>3</i>Review & confirm</button></div>
+      <article class="card">
+        <form class="card-b" id="sendForm" novalidate>
+          <!-- STEP 1: Addresses -->
+          <div class="wpane on" data-w="1">
+            <div class="sub-h"><svg class="i"><use href="#pin"/></svg>Pickup</div>
+            <div class="field"><label class="label" for="sPA">Pickup address</label><input class="input" id="sPA" required placeholder="Street address, building, floor…" value="42 Galle Road, Colombo 04"><div class="err-t">Enter the pickup address.</div></div>
+            <div class="row2">
+              <div class="field"><label class="label" for="sPN">Contact name</label><input class="input" id="sPN" required value="Piratheepan Jeyakumaran"><div class="err-t">Enter a contact name.</div></div>
+              <div class="field"><label class="label" for="sPP">Contact phone</label><input class="input" id="sPP" required placeholder="077 123 4567" value="077 123 4567" pattern="^0\d{2}\s?\d{3}\s?\d{4}$"><div class="err-t">Enter a valid Sri Lankan phone (e.g. 077 123 4567).</div></div>
+            </div>
+            <div class="sep"></div>
+            <div class="sub-h"><svg class="i"><use href="#home"/></svg>Drop-off</div>
+            <div class="field"><label class="label" for="sDA">Drop-off address</label><input class="input" id="sDA" required placeholder="Recipient street address, city…"><div class="err-t">Enter the drop-off address.</div></div>
+            <div class="row2">
+              <div class="field"><label class="label" for="sRN">Recipient name</label><input class="input" id="sRN" required placeholder="Full name"><div class="err-t">Enter the recipient's name.</div></div>
+              <div class="field"><label class="label" for="sRP">Recipient phone</label><input class="input" id="sRP" required placeholder="071 987 6543" pattern="^0\d{2}\s?\d{3}\s?\d{4}$"><div class="err-t">Enter a valid Sri Lankan phone.</div></div>
+            </div>
+          </div>
+
+          <!-- STEP 2: Parcel details -->
+          <div class="wpane" data-w="2">
+            <div class="sub-h"><svg class="i"><use href="#box"/></svg>Size & weight</div>
+            <div class="seg" style="grid-template-columns:repeat(3,1fr)" data-quote="sSize">
+              <button type="button" data-v="SMALL">Small<small>up to 1 kg</small></button>
+              <button type="button" data-v="MEDIUM" class="on">Medium<small>1–5 kg</small></button>
+              <button type="button" data-v="LARGE">Large<small>5–20 kg</small></button>
+            </div>
+            <div class="row2" style="margin-top:14px">
+              <div class="field"><label class="label" for="sW">Weight (kg)</label><input class="input" id="sW" type="number" min="0.1" max="20" step="0.1" value="2" required><div class="err-t">Weight must be between 0.1 and 20 kg.</div></div>
+              <div class="field"><label class="label" for="sDest">Destination</label><select class="input" id="sDest"><option value="OTHER_DISTRICT">Another district</option><option value="SAME_CITY">Same city</option></select></div>
+            </div>
+            <div class="sep"></div>
+            <div class="sub-h"><svg class="i"><use href="#receipt"/></svg>What are you sending?</div>
+            <div class="chipset field" id="sType">
+              <label><input type="radio" name="ptype" value="Documents" checked>Documents</label>
+              <label><input type="radio" name="ptype" value="Clothing">Clothing</label>
+              <label><input type="radio" name="ptype" value="Electronics">Electronics</label>
+              <label><input type="radio" name="ptype" value="Books">Books</label>
+              <label><input type="radio" name="ptype" value="Food items">Food items</label>
+              <label><input type="radio" name="ptype" value="Other">Other</label>
+            </div>
+            <div class="row2">
+              <div class="field"><label class="label" for="sVal">Declared value <small>(optional)</small></label><div class="money"><span>LKR</span><input class="input" id="sVal" type="number" min="0" step="100" placeholder="0"></div><div class="hint">Used if a claim is needed.</div></div>
+              <div class="field"><span class="label">Handling</span>
+                <div class="chipset" id="sHandle"><label><input type="checkbox" value="Fragile">Fragile</label><label><input type="checkbox" value="Keep upright">Keep upright</label><label><input type="checkbox" value="Keep dry">Keep dry</label></div></div>
+            </div>
+            <div class="sep"></div>
+            <div class="sub-h"><svg class="i"><use href="#cal"/></svg>Pickup time</div>
+            <div class="row2">
+              <div class="field"><label class="label" for="sDate">Pickup date</label><select class="input" id="sDate"><option>Today, 30 Nov</option><option selected>Tomorrow, 1 Dec</option><option>Wed, 2 Dec</option><option>Thu, 3 Dec</option></select></div>
+              <div class="field"><span class="label">Time slot</span><div class="seg" style="grid-template-columns:repeat(3,1fr)" id="sSlot"><button type="button" data-v="Morning (9–12)" class="on">Morning<small>9–12</small></button><button type="button" data-v="Afternoon (12–4)">Afternoon<small>12–4</small></button><button type="button" data-v="Evening (4–7)">Evening<small>4–7</small></button></div></div>
+            </div>
+            <div class="field"><label class="label" for="sNote">Note for the courier <small>(optional)</small></label><textarea class="input" id="sNote" style="min-height:80px" placeholder="Gate code, landmark, best time to call…"></textarea></div>
+          </div>
+
+          <!-- STEP 3: Review & confirm -->
+          <div class="wpane" data-w="3">
+            <div class="card-t">Review & confirm</div>
+            <p class="card-d" style="margin-bottom:16px">Check the details below. You can edit any section before booking.</p>
+            <div class="rv">
+              <div class="rv-h"><b><svg class="i"><use href="#pin"/></svg>Route</b><button type="button" class="btn btn-ghost btn-sm" data-goto="1"><svg class="i"><use href="#edit"/></svg>Edit</button></div>
+              <div class="rv-route" id="rvRoute"></div>
+            </div>
+            <div class="rv">
+              <div class="rv-h"><b><svg class="i"><use href="#box"/></svg>Parcel</b><button type="button" class="btn btn-ghost btn-sm" data-goto="2"><svg class="i"><use href="#edit"/></svg>Edit</button></div>
+              <div class="kv" id="rvParcel"></div>
+            </div>
+            <div class="rv">
+              <div class="rv-h"><b><svg class="i"><use href="#cal"/></svg>Pickup schedule</b><button type="button" class="btn btn-ghost btn-sm" data-goto="2"><svg class="i"><use href="#edit"/></svg>Edit</button></div>
+              <div class="kv" id="rvTime"></div>
+            </div>
+            <div class="rv">
+              <div class="rv-h"><b><svg class="i"><use href="#wallet"/></svg>Payment method</b></div>
+              <div class="pay">
+                <label><input type="radio" name="pay" value="Cash on pickup" checked><span class="n-ic hot"><svg class="i"><use href="#cash"/></svg></span><div><b>Cash on pickup</b><span class="d">Pay the courier at collection</span></div></label>
+                <label><input type="radio" name="pay" value="Card on pickup"><span class="n-ic"><svg class="i"><use href="#card"/></svg></span><div><b>Card on pickup</b><span class="d">Courier brings a card machine</span></div></label>
+              </div>
+            </div>
+            <div class="rv">
+              <div class="rv-h"><b><svg class="i"><use href="#receipt"/></svg>Price</b><span class="badge b-ok">Fixed price</span></div>
+              <div id="rvPrice"></div>
+            </div>
+            <label class="agree"><input type="checkbox" id="sAgree"><span>I confirm the parcel has <b style="color:var(--ink)">no prohibited items</b> (cash, weapons, flammables, live animals) and the details above are correct.</span></label>
+          </div>
+
+          <!-- STEP 4: Booked -->
+          <div class="wpane" data-w="4">
+            <div class="success">
+              <div class="big"><svg class="i"><use href="#check"/></svg></div>
+              <div class="card-t" style="font-size:20px">Pickup booked!</div>
+              <p class="dim" id="doneTxt">A courier will collect your parcel.</p>
+              <div class="refbox"><span class="mono" id="newRef">ZT-…</span><button type="button" class="btn btn-ghost btn-sm" id="copyNew" aria-label="Copy"><svg class="i"><use href="#copy"/></svg></button></div>
+              <div class="actions" style="justify-content:center"><a href="#track" class="btn btn-dark" id="trackNew">Track this parcel</a><a href="#receipts" class="btn btn-outline" id="rcNew">View receipt</a><button type="button" class="btn btn-ghost" id="sendAnother">Send another</button></div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:18px" id="wNav">
+            <button type="button" class="btn btn-ghost" id="wBack"><svg class="i"><use href="#back"/></svg>Back</button>
+            <button type="button" class="btn btn-accent" id="wNext">Continue <svg class="i"><use href="#arrow"/></svg></button>
+          </div>
+        </form>
+      </article>
+    </div>
+    <aside class="c4">
+      <article class="card" style="position:sticky;top:80px">
+        <div class="card-h"><div><div class="card-t">Fee summary</div><div class="card-d">Updates as you type</div></div></div>
+        <div class="card-b">
+          <div class="fee-row"><span>Base fee</span><span id="sBase"></span></div>
+          <div class="fee-row"><span>Weight charge</span><span id="sWc"></span></div>
+          <div class="fee-row"><span>Distance surcharge</span><span id="sSur"></span></div>
+          <div class="fee-row total"><span>Total</span><span class="fee-big" id="sTot"></span></div>
+          <div class="sep"></div>
+          <div class="flow"><svg class="i"><use href="#clock"/></svg>Usually delivered in <b style="color:var(--ink)" id="sDays">2 days</b></div>
+          <div class="flow" style="margin-top:8px"><svg class="i"><use href="#shield"/></svg>Insured up to the declared value</div>
+          <div class="flow" style="margin-top:8px"><svg class="i"><use href="#cash"/></svg>Pay by cash or card on pickup</div>
+        </div>
+      </article>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= TRACK ================= -->
+<section class="page" id="p-track">
+  <div class="head"><div><p class="crumb">Track</p><h1>Where's my <em class="serif">parcel?</em></h1><p class="sub">Enter a tracking number to see every update.</p></div></div>
+  <form class="card mb" id="trackForm" style="padding:8px;border-radius:999px;display:flex;gap:8px;max-width:720px">
+    <div class="search" style="flex:1"><svg class="i"><use href="#box"/></svg><input class="input" id="trackIn" placeholder="Enter your tracking number, e.g. ZT-HEQ0XFH79H" style="border:0;box-shadow:none;height:46px"></div>
+    <button class="btn btn-dark" style="height:46px">Track parcel <svg class="i"><use href="#arrow"/></svg></button>
+  </form>
+  <div class="dim" style="font-size:12.5px;margin:-8px 0 20px 8px">Try: <a href="#track?ref=ZT-HEQ0XFH79H" class="mono" style="color:var(--accent-600)">ZT-HEQ0XFH79H</a> · <a href="#track?ref=ZT-TSS9BHJ6AX" class="mono" style="color:var(--accent-600)">ZT-TSS9BHJ6AX</a></div>
+  <div id="trackOut"></div>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section class="page" id="p-history">
+  <div class="head"><div><p class="crumb">History</p><h1>All your <em class="serif">shipments</em></h1><p class="sub">Search, filter and open any parcel you've sent.</p></div><button class="btn btn-outline" data-toast="CSV export started (demo)"><svg class="i"><use href="#download"/></svg>Export CSV</button></div>
+  <article class="card">
+    <div class="card-h" style="padding-bottom:16px">
+      <div class="pills" id="hFilter"><button class="on" data-f="all">All <span class="dim" id="cAll"></span></button><button data-f="moving">In progress</button><button data-f="created">Created</button><button data-f="delivered">Delivered</button><button data-f="failed">Failed</button></div>
+      <div class="search" style="width:300px;max-width:100%"><svg class="i"><use href="#search"/></svg><input class="input" id="hSearch" placeholder="Search tracking no. or place…" style="height:38px"></div>
+    </div>
+    <div class="tbl-wrap"><table><thead><tr><th>Tracking no.</th><th>Route</th><th>Booked</th><th>Size</th><th>Status</th><th class="r">Fee</th><th></th></tr></thead><tbody id="hRows"></tbody></table></div>
+    <div class="tbl-foot"><span id="hCount"></span><div class="actions"><button class="btn btn-outline btn-sm" disabled>Previous</button><button class="btn btn-outline btn-sm" disabled>Next</button></div></div>
+  </article>
+</section>
+
+<!-- ================= RECEIPTS ================= -->
+<section class="page" id="p-receipts">
+  <div class="head"><div><p class="crumb">Receipts</p><h1>Receipts & <em class="serif">payments</em></h1><p class="sub">Download a receipt for any booking.</p></div></div>
+  <div class="grid">
+    <article class="card c4">
+      <div class="card-h"><div><div class="card-t">November 2026</div><div class="card-d">Total LKR 8,700 · 6 receipts</div></div></div>
+      <ul class="rc-list" id="rcList"></ul>
+    </article>
+    <article class="card c8 receipt" id="rcView"></article>
+  </div>
+</section>
+
+<!-- ================= SUPPORT ================= -->
+<section class="page" id="p-support">
+  <div class="head"><div><p class="crumb">Support</p><h1>How can we <em class="serif">help?</em></h1><p class="sub">Ask the SwiftDrop Assistant — the same one on our home page — or report a problem to the dispatch team.</p></div>
+    <a href="#report" class="btn btn-accent"><svg class="i"><use href="#flag"/></svg>Report an issue</a></div>
+  <div class="grid">
+    <div class="c7"><section class="zcb-panel zcb-inline" aria-label="SwiftDrop Assistant">
+      <header class="zcb-header"><div style="display:flex;align-items:center;gap:12px"><div class="zcb-avatar"><svg class="i"><use href="#box"/></svg></div><div><h2>SwiftDrop Assistant</h2><p>Your parcel delivery assistant</p></div></div><span class="badge b-ok"><span class="pulse"></span>Online</span></header>
+      <div class="zcb-messages" data-zcb-log aria-live="polite"></div>
+      <footer class="zcb-footer"><form class="zcb-input-row" data-zcb-form><label class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Ask SwiftDrop Assistant</label><input class="zcb-input" placeholder="Ask me anything about your delivery..." autocomplete="off"><button class="zcb-send" aria-label="Send message" disabled><svg class="i" style="width:14px;height:14px"><use href="#send"/></svg></button></form></footer>
+    </section></div>
+    <div class="c5" style="display:flex;flex-direction:column;gap:18px">
+      <article class="card" style="background:linear-gradient(140deg,var(--accent-50),var(--card))">
+        <div class="card-b">
+          <div class="person"><span class="p-av"><svg class="i"><use href="#flag"/></svg></span><div><div class="p-n">Something went wrong?</div><div class="p-m">Damaged, late, lost or wrong charge</div></div></div>
+          <p class="dim" style="font-size:13px;margin:12px 0">Your report goes straight to the dispatcher on duty. You'll get a ticket number and updates by notification.</p>
+          <div class="flow" style="margin-bottom:14px"><span>You</span><svg class="i"><use href="#arrow"/></svg><span>Dispatcher</span><svg class="i"><use href="#arrow"/></svg><span>Resolved</span></div>
+          <a href="#report" class="btn btn-dark btn-block">Report an issue <svg class="i"><use href="#arrow"/></svg></a>
+        </div>
+      </article>
+      <article class="card faq"><div class="card-b">
+        <div class="card-t" style="margin-bottom:4px">Common questions</div>
+        <details><summary>How is the fee calculated?</summary><p>Base fee by size, plus a per-kg charge, plus a surcharge when the parcel goes to another district.</p></details>
+        <details><summary>Can I change the drop-off address?</summary><p>Yes, until the parcel is picked up. After that, report an issue and the dispatcher will help.</p></details>
+        <details><summary>What if nobody is home?</summary><p>The courier calls the recipient and tries again the next working day.</p></details>
+      </div></article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REPORT ISSUE ================= -->
+<section class="page" id="p-report">
+  <div class="head"><div><p class="crumb">Support · Report an issue</p><h1>Report a <em class="serif">problem</em></h1><p class="sub">Tell us what happened. Your report is sent to the dispatch team right away.</p></div>
+    <a href="#support" class="btn btn-ghost"><svg class="i"><use href="#back"/></svg>Back to support</a></div>
+  <div class="grid">
+    <article class="card c7">
+      <form class="card-b" id="repForm" novalidate>
+        <span class="label">What is the issue about?</span>
+        <div class="cat field" id="repCat">
+          <label><input type="radio" name="cat" value="delivery" checked><span class="n-ic hot"><svg class="i"><use href="#truck"/></svg></span><div><b>Delivery</b><span>Late, lost, damaged or wrong address</span></div></label>
+          <label><input type="radio" name="cat" value="billing"><span class="n-ic"><svg class="i"><use href="#receipt"/></svg></span><div><b>Billing</b><span>Wrong charge or receipt problem</span></div></label>
+          <label><input type="radio" name="cat" value="account"><span class="n-ic"><svg class="i"><use href="#user"/></svg></span><div><b>Account</b><span>Login, profile or business account</span></div></label>
+          <label><input type="radio" name="cat" value="general"><span class="n-ic"><svg class="i"><use href="#msg"/></svg></span><div><b>General</b><span>Feedback or anything else</span></div></label>
+        </div>
+        <div class="row2">
+          <div class="field"><label class="label" for="rRef">Tracking number <small>(optional)</small></label>
+            <select class="input" id="rRef"><option value="">Not about a parcel</option></select></div>
+          <div class="field"><label class="label" for="rType">Problem type</label>
+            <select class="input" id="rType"><option>Parcel is late</option><option>Parcel is damaged</option><option>Parcel is lost</option><option>Courier didn't arrive</option><option>Wrong delivery address</option><option>Other</option></select></div>
+        </div>
+        <div class="field"><label class="label" for="rSub">Subject</label><input class="input" id="rSub" maxlength="200" required placeholder="Short summary, e.g. Parcel not delivered on time"><div class="err-t">Add a short subject.</div></div>
+        <div class="field"><label class="label" for="rMsg">Describe what happened</label><textarea class="input" id="rMsg" maxlength="4000" required placeholder="What happened, when, and what you'd like us to do…"></textarea>
+          <div style="display:flex;justify-content:space-between"><div class="err-t" id="rMsgErr">Please write at least 10 characters.</div><span class="hint" id="rCount" style="margin-left:auto">0 / 4000</span></div></div>
+        <div class="field"><span class="label">Photos <small>(optional — helps for damaged parcels)</small></span>
+          <label class="drop" for="rFile"><svg class="i" style="width:20px;height:20px;margin-bottom:4px"><use href="#upload"/></svg><br><span id="rFileTxt">Click to upload images (PNG, JPG · up to 5 MB)</span></label>
+          <input type="file" id="rFile" accept="image/*" multiple hidden></div>
+        <div class="row2">
+          <div class="field"><span class="label">How urgent?</span>
+            <div class="seg" style="grid-template-columns:repeat(3,1fr)" id="rPri"><button type="button" data-v="Low">Low</button><button type="button" data-v="Normal" class="on">Normal</button><button type="button" data-v="Urgent">Urgent</button></div></div>
+          <div class="field"><span class="label">Contact me by</span>
+            <div class="seg" style="grid-template-columns:repeat(2,1fr)" id="rCh"><button type="button" data-v="Notification" class="on">In-app</button><button type="button" data-v="Phone">Phone call</button></div></div>
+        </div>
+        <div class="sep"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div class="flow"><svg class="i"><use href="#headset"/></svg>Sent to <b style="color:var(--ink)">Dispatcher on duty</b> · avg. reply 2 h</div>
+          <button class="btn btn-accent"><svg class="i"><use href="#send"/></svg>Send to dispatcher</button>
+        </div>
+      </form>
+    </article>
+    <aside class="c5" style="display:flex;flex-direction:column;gap:18px">
+      <article class="card" id="repDone" style="display:none"></article>
+      <article class="card">
+        <div class="card-h"><div><div class="card-t">My reports</div><div class="card-d">Track replies from the dispatcher</div></div></div>
+        <ul class="rc-list" id="repList"></ul>
+      </article>
+      <article class="card"><div class="card-b">
+        <div class="card-t" style="margin-bottom:10px">What happens next</div>
+        <ul class="tl" style="padding:0">
+          <li class="done"><span class="n-ic hot"><svg class="i"><use href="#send"/></svg></span><div><div class="t">You send the report</div><div class="d">You get a ticket number right away</div></div><span></span></li>
+          <li><span class="n-ic"><svg class="i"><use href="#headset"/></svg></span><div><div class="t">Dispatcher reviews it</div><div class="d">They check the parcel, courier and route</div></div><span></span></li>
+          <li><span class="n-ic"><svg class="i"><use href="#checkc"/></svg></span><div><div class="t">Resolved</div><div class="d">You're notified with the outcome</div></div><span></span></li>
+        </ul>
+      </div></article>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= NOTIFICATIONS ================= -->
+<section class="page" id="p-notifications">
+  <div class="head"><div><p class="crumb">Notifications</p><h1>All <em class="serif">updates</em></h1></div><button class="btn btn-outline" id="markAll2">Mark all as read</button></div>
+  <article class="card" style="max-width:820px"><ul class="n-list" id="notifAll" style="max-height:none;padding:10px"></ul></article>
+</section>
+
+<!-- ================= PROFILE ================= -->
+<section class="page" id="p-profile">
+  <div class="head"><div><p class="crumb">Account</p><h1>My <em class="serif">profile</em></h1></div></div>
+  <div class="grid">
+    <article class="card c7"><form class="card-b" onsubmit="event.preventDefault();toast('Profile saved')">
+      <div class="person" style="margin-bottom:18px"><span class="avatar" style="width:56px;height:56px;font-size:18px;cursor:default">PJ</span><div><div class="p-n">Piratheepan Jeyakumaran</div><div class="p-m">Customer since Nov 2026</div></div></div>
+      <div class="row2"><div class="field"><label class="label" for="pfN">Full name</label><input class="input" id="pfN" value="Piratheepan Jeyakumaran"></div><div class="field"><label class="label" for="pfP">Phone</label><input class="input" id="pfP" value="077 123 4567"></div></div>
+      <div class="field"><label class="label" for="pfE">Email</label><input class="input" id="pfE" value="piratheepan@gmail.com" disabled><div class="hint">Email is managed by your sign-in account.</div></div>
+      <div class="field"><label class="label" for="pfA">Default pickup address</label><input class="input" id="pfA" value="42 Galle Road, Colombo 04"></div>
+      <button class="btn btn-dark">Save changes</button>
+    </form></article>
+    <article class="card c5"><div class="card-b">
+      <div class="card-t" style="margin-bottom:12px">Notify me about</div>
+      <label class="mi"><input type="checkbox" checked style="accent-color:var(--accent)"> Parcel picked up</label>
+      <label class="mi"><input type="checkbox" checked style="accent-color:var(--accent)"> Out for delivery</label>
+      <label class="mi"><input type="checkbox" checked style="accent-color:var(--accent)"> Delivered / failed</label>
+      <label class="mi"><input type="checkbox" checked style="accent-color:var(--accent)"> Replies to my reports</label>
+      <label class="mi"><input type="checkbox" style="accent-color:var(--accent)"> Offers & news</label>
+    </div></article>
+  </div>
+</section>
+
+</main>
+
+<!-- SwiftDrop Assistant floating launcher (same as landing page) -->
+<div class="zcb-root" id="zcb" aria-label="SwiftDrop Assistant Chat">
+  <section class="zcb-panel" role="dialog" aria-label="SwiftDrop Assistant chat window">
+    <header class="zcb-header"><div style="display:flex;align-items:center;gap:12px"><div class="zcb-avatar"><svg class="i"><use href="#box"/></svg></div><div><h2>SwiftDrop Assistant</h2><p>Your parcel delivery assistant</p></div></div><button type="button" class="zcb-close" id="zcbClose" aria-label="Close SwiftDrop Assistant"><svg class="i"><use href="#x"/></svg></button></header>
+    <div class="zcb-messages" data-zcb-log aria-live="polite"></div>
+    <footer class="zcb-footer"><form class="zcb-input-row" data-zcb-form><input class="zcb-input" placeholder="Ask me anything about your delivery..." autocomplete="off" aria-label="Ask SwiftDrop Assistant"><button class="zcb-send" aria-label="Send message" disabled><svg class="i" style="width:14px;height:14px"><use href="#send"/></svg></button></form></footer>
+  </section>
+  <div class="zcb-launcher-row">
+    <div class="zcb-tooltip" aria-hidden="true"><b><span class="zcb-ping"></span>Ask SwiftDrop AI<svg class="i"><use href="#sparkles"/></svg></b><p>Need help with your parcel?</p></div>
+    <button type="button" class="zcb-launcher" id="zcbBtn" aria-expanded="false" aria-label="Open SwiftDrop Assistant"><svg class="i"><use href="#bot"/></svg></button>
+  </div>
+</div>
+
+<div class="toast" id="toast"><svg class="i"><use href="#checkc"/></svg><span></span></div>
+
+<script>
+/* ---------- Demo data ---------- */
+const STEPS=['Created','Picked up','In transit','Out for delivery','Delivered'];
+const parcels=[
+ {ref:'ZT-HEQ0XFH79H',from:'Colombo 04',to:'Kandy',size:'Medium',kg:5,step:3,fee:1030,date:'29 Nov',eta:'1 Dec 2026',courier:'Pushpanesan Pavithan',times:['29 Nov, 13:09','29 Nov, 13:18','30 Nov, 08:40','30 Nov, 13:19']},
+ {ref:'ZT-TSS9BHJ6AX',from:'Colombo 04',to:'Jaffna',size:'Large',kg:8,step:2,fee:1630,date:'28 Nov',eta:'2 Dec 2026',courier:'Kiruthiyan S.',times:['28 Nov, 10:02','28 Nov, 15:40','29 Nov, 07:15']},
+ {ref:'ZT-CDVTPGEH1K',from:'Colombo 04',to:'Galle',size:'Large',kg:6,step:0,fee:1630,date:'28 Nov',eta:'3 Dec 2026',times:['28 Nov, 09:30']},
+ {ref:'ZT-WF62C63W96',from:'Colombo 04',to:'Matara',size:'Large',kg:7,step:0,fee:1630,date:'27 Nov',eta:'3 Dec 2026',times:['27 Nov, 17:45']},
+ {ref:'ZT-K7MA20QP4L',from:'Colombo 04',to:'Dehiwala',size:'Small',kg:0.8,step:0,fee:1150,date:'26 Nov',eta:'1 Dec 2026',times:['26 Nov, 11:20']},
+ {ref:'ZT-PQ81LZ3N0D',from:'Colombo 04',to:'Negombo',size:'Medium',kg:2,step:0,fee:1630,date:'25 Nov',eta:'2 Dec 2026',times:['25 Nov, 16:05']}
+];
+let notifs=[
+ {id:1,ic:'truck',k:'hot',t:'Parcel out for delivery',d:'ZT-HEQ0XFH79H is on its way to Kandy',time:'13:19',unread:true,go:'#track?ref=ZT-HEQ0XFH79H'},
+ {id:2,ic:'box',k:'hot',t:'Parcel picked up',d:'ZT-HEQ0XFH79H collected by Pushpanesan P.',time:'13:18',unread:true,go:'#track?ref=ZT-HEQ0XFH79H'},
+ {id:3,ic:'headset',k:'ok',t:'Dispatcher replied to ZT-SUP-1042',d:'"We have re-assigned a courier for tomorrow morning."',time:'Yesterday',unread:true,go:'#report',sup:true},
+ {id:4,ic:'checkc',k:'',t:'Booking confirmed',d:'ZT-HEQ0XFH79H · receipt ready',time:'29 Nov',unread:false,go:'#receipts'},
+ {id:5,ic:'truck',k:'',t:'Parcel in transit',d:'ZT-TSS9BHJ6AX left Colombo hub',time:'29 Nov',unread:false,go:'#track?ref=ZT-TSS9BHJ6AX'}
+];
+let reports=[{no:'ZT-SUP-1042',sub:'Courier didn\'t arrive for pickup',ref:'ZT-CDVTPGEH1K',status:'Dispatcher replied',cls:'b-info',when:'28 Nov'},
+             {no:'ZT-SUP-0987',sub:'Receipt shows wrong weight',ref:'ZT-K7MA20QP4L',status:'Resolved',cls:'b-ok',when:'26 Nov'}];
+
+/* ---------- Helpers ---------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const ic=(n,c='i')=>`<svg class="${c}"><use href="#${n}"/></svg>`;
+const lkr=n=>'LKR '+Math.round(n).toLocaleString('en-US');
+const statusOf=p=>p.step===4?['Delivered','b-ok','delivered']:p.step===3?['Out for delivery','b-accent','moving']:p.step>=1?[STEPS[p.step],'b-info','moving']:['Created','b-muted','created'];
+const badge=p=>{const[s,c]=statusOf(p);return `<span class="badge ${c}">${c==='b-accent'?'<span class="pulse"></span>':''}${s}</span>`};
+function toast(m){const t=$('#toast');t.querySelector('span').textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
+function stepsHTML(p){return `<div class="track"><i style="width:${p.step/4*80}%"></i></div>`+STEPS.map((s,i)=>{const cls=i<p.step||p.step===4?'done':i===p.step?'cur':'todo';const icon=cls==='done'?ic('check'):cls==='cur'?ic(i===3?'truck':'box'):'';return `<div class="step ${cls}" role="listitem" ${cls==='cur'?'aria-current="step"':''}><div class="node">${icon}</div><span>${s}</span><em>${p.times[i]||(i===4?'Expected':'—')}</em></div>`}).join('')}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-copy]');if(c){navigator.clipboard?.writeText(c.dataset.copy);toast('Tracking number copied')}const t=e.target.closest('[data-toast]');if(t)toast(t.dataset.toast)});
+
+/* ---------- Pricing (demo: mirrors size + weight + district rule) ---------- */
+const BASE={SMALL:450,MEDIUM:650,LARGE:950};
+function price(size,kg,dest){kg=Math.max(0,+kg||0);const base=BASE[size],wc=kg*58,sur=dest==='OTHER_DISTRICT'?(base+wc)*.4:0;return{base,wc,sur,tot:base+wc+sur,days:dest==='OTHER_DISTRICT'?'2 days':'same / next day'}}
+function segVal(el){return el.querySelector('.on').dataset.v}
+$$('.seg').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');s.dispatchEvent(new Event('change'))}));
+function quick(){const q=price(segVal($('[data-quote=size]')),$('#qW').value,$('#qD').value);$('#qBase').textContent=lkr(q.base);$('#qWc').textContent=lkr(q.wc);$('#qSur').textContent=q.sur?lkr(q.sur):'—';$('#qTot').textContent=lkr(q.tot)}
+['#qW','#qD','[data-quote=size]'].forEach(s=>{$(s).addEventListener('input',quick);$(s).addEventListener('change',quick)});
+$('#qGo').onclick=()=>{const s=segVal($('[data-quote=size]'));$('[data-quote=sSize]').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===s));$('#sW').value=$('#qW').value;$('#sDest').value=$('#qD').value;sendFee();location.hash='send'};
+
+/* ---------- Dashboard ---------- */
+function renderDash(){
+  $('#dashSteps').innerHTML=stepsHTML(parcels.find(p=>p.ref==='ZT-HEQ0XFH79H'));
+  $('#dashRows').innerHTML=parcels.slice(0,4).map(p=>`<tr data-go="#track?ref=${p.ref}"><td class="mono">${p.ref}</td><td>${p.from} → ${p.to}</td><td>${badge(p)}</td><td class="r">${lkr(p.fee)}</td></tr>`).join('');
+  $('#dashFeed').innerHTML=notifs.slice(0,4).map(n=>`<li class="${n.unread?'done':''}"><span class="n-ic ${n.k}">${ic(n.ic)}</span><div><div class="t">${n.t}</div><div class="d">${n.d}</div></div><span class="n-time">${n.time}</span></li>`).join('');
+}
+document.addEventListener('click',e=>{const r=e.target.closest('tr[data-go]');if(r)location.hash=r.dataset.go});
+$('#refreshBtn').onclick=()=>{const b=$('#refreshBtn');b.disabled=true;b.querySelector('svg').style.animation='spin .8s linear infinite';setTimeout(()=>{b.disabled=false;b.querySelector('svg').style.animation='';$('#liveUpd').textContent='Updated just now';toast('Tracking refreshed')},800)};
+document.head.insertAdjacentHTML('beforeend','<style>@keyframes spin{to{transform:rotate(360deg)}}</style>');
+
+/* ---------- Notifications dropdown ---------- */
+let nFilter='all';
+function notifItem(n){return `<li class="${n.unread?'unread':''}" data-n="${n.id}" role="menuitem"><span class="n-ic ${n.k}">${ic(n.ic)}</span><div><div class="n-t">${n.t}</div><div class="n-d">${n.d}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="n-time">${n.time}</span>${n.unread?'<span class="n-dot"></span>':''}</div></li>`}
+function renderNotifs(){
+  const list=notifs.filter(n=>nFilter==='all'||(nFilter==='unread'&&n.unread)||(nFilter==='support'&&n.sup));
+  $('#notifList').innerHTML=list.length?list.map(notifItem).join(''):`<li style="display:block" class="empty"><div class="n-ic">${ic('bell')}</div>You're all caught up</li>`;
+  $('#notifAll').innerHTML=notifs.map(notifItem).join('');
+  const u=notifs.filter(n=>n.unread).length;$('#bellCount').textContent=u;$('#bellCount').style.display=u?'block':'none';$('#bellBtn').setAttribute('aria-label',`Notifications (${u} unread)`);
+  renderDash();
+}
+document.addEventListener('click',e=>{const li=e.target.closest('[data-n]');if(!li)return;const n=notifs.find(x=>x.id==li.dataset.n);n.unread=false;renderNotifs();closePops();location.hash=n.go});
+$$('.pop-tabs button').forEach(b=>b.onclick=e=>{e.stopPropagation();$$('.pop-tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');nFilter=b.dataset.nf;renderNotifs()});
+const markAll=()=>{notifs.forEach(n=>n.unread=false);renderNotifs();toast('All notifications marked as read')};
+$('#markAll').onclick=markAll;$('#markAll2').onclick=markAll;
+
+/* ---------- Popovers ---------- */
+function closePops(){$$('.pop').forEach(p=>p.classList.remove('open'));$$('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'))}
+function togglePop(btn,pop){const open=!pop.classList.contains('open');closePops();if(open){pop.classList.add('open');btn.setAttribute('aria-expanded','true')}}
+$('#bellBtn').onclick=e=>{e.stopPropagation();togglePop($('#bellBtn'),$('#notifPop'))};
+$('#profBtn').onclick=e=>{e.stopPropagation();togglePop($('#profBtn'),$('#profPop'))};
+$$('.pop').forEach(p=>p.addEventListener('click',e=>e.stopPropagation()));
+$$('.pop a').forEach(a=>a.addEventListener('click',closePops));
+document.addEventListener('click',()=>{closePops();$('#links').classList.remove('mobile')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops()});
+$('#navTrack').onsubmit=e=>{e.preventDefault();const v=$('#navTrackIn').value.trim();if(v){location.hash='track?ref='+encodeURIComponent(v);$('#navTrackIn').value=''}};
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#navTrackIn').focus()}});
+$('#menuBtn').onclick=e=>{e.stopPropagation();$('#links').classList.toggle('mobile')};
+
+/* ---------- Send wizard ---------- */
+let w=1;
+const cap=v=>v[0]+v.slice(1).toLowerCase();
+function sendFee(){const q=price(segVal($('[data-quote=sSize]')),$('#sW').value,$('#sDest').value);$('#sBase').textContent=lkr(q.base);$('#sWc').textContent=lkr(q.wc);$('#sSur').textContent=q.sur?lkr(q.sur):'—';$('#sTot').textContent=lkr(q.tot);$('#sDays').textContent=q.days;return q}
+['#sW','#sDest','[data-quote=sSize]'].forEach(s=>{$(s).addEventListener('input',sendFee);$(s).addEventListener('change',sendFee)});
+function paneOk(n){return $$(`.wpane[data-w="${n}"] [required]`).every(i=>i.id==='sW'?(+i.value>=.1&&+i.value<=20):(i.checkValidity()&&i.value.trim()))}
+function validPane(n){let ok=true;$$(`.wpane[data-w="${n}"] [required]`).forEach(i=>{let v=i.checkValidity()&&i.value.trim();if(i.id==='sW')v=+i.value>=.1&&+i.value<=20;i.classList.toggle('bad',!v);i.closest('.field')?.querySelector('.err-t')?.classList.toggle('show',!v);if(!v&&ok){i.focus();ok=false}});return ok}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fv=id=>{const v=$('#'+id).value.trim();return v?esc(v):'<b class="missing">Not filled</b>'};
+function details(){const handle=$$('#sHandle input:checked').map(i=>i.value);return{type:document.querySelector('[name=ptype]:checked').value,val:+$('#sVal').value||0,handle:handle.length?handle.join(', '):'Standard',date:$('#sDate').value,slot:segVal($('#sSlot')),pay:document.querySelector('[name=pay]:checked')?.value||'Cash on pickup'}}
+function renderReview(){const q=sendFee(),d=details();
+  $('#rvRoute').innerHTML=`<span class="dotc"></span><p><small>Pickup</small>${fv('sPA')}<span>${fv('sPN')} · ${fv('sPP')}</span></p><span class="vl"></span><span></span><span class="dotc end"></span><p><small>Drop-off · ${$('#sDest').selectedOptions[0].text}</small>${fv('sDA')}<span>${fv('sRN')} · ${fv('sRP')}</span></p>`;
+  $('#rvParcel').innerHTML=`<div>Size<b>${cap(segVal($('[data-quote=sSize]')))}</b></div><div>Weight<b>${$('#sW').value} kg</b></div><div>Contents<b>${d.type}</b></div><div>Declared value<b>${d.val?lkr(d.val):'Not declared'}</b></div><div>Handling<b>${d.handle}</b></div><div>Courier note<b>${$('#sNote').value.trim()?esc($('#sNote').value.trim()):'—'}</b></div>`;
+  $('#rvTime').innerHTML=`<div>Pickup date<b>${d.date}</b></div><div>Time slot<b>${d.slot}</b></div><div>Est. delivery<b>${q.days}</b></div>`;
+  $('#rvPrice').innerHTML=`<div class="fee-row"><span>Base fee (${cap(segVal($('[data-quote=sSize]')))})</span><span>${lkr(q.base)}</span></div><div class="fee-row"><span>Weight charge (${$('#sW').value} kg)</span><span>${lkr(q.wc)}</span></div><div class="fee-row"><span>Distance surcharge</span><span>${q.sur?lkr(q.sur):'—'}</span></div><div class="fee-row total"><span>Total to pay</span><span class="fee-big">${lkr(q.tot)}</span></div>`}
+function showW(n){w=n;$$('.wpane').forEach(p=>p.classList.toggle('on',+p.dataset.w===n));$$('#wsteps button').forEach((d,i)=>{d.disabled=n===4;d.setAttribute('aria-current',i+1===n?'step':'false');const done=i+1<n&&paneOk(i+1),todo=i+1<n&&!done;d.className=i+1===n?'on':done?'ok':todo?'warn':'';d.querySelector('i').innerHTML=done?'✓':todo?'!':i+1});
+  $('#wNav').style.display=n===4?'none':'flex';$('#wBack').style.visibility=n===1?'hidden':'visible';$('#wNext').innerHTML=n===3?'Confirm & book pickup '+ic('check'):n===2?'Review booking '+ic('arrow'):'Continue to parcel details '+ic('arrow');
+  if(n===3)renderReview();if(n>1){const y=$('#wsteps').getBoundingClientRect().top+window.scrollY-80;if(window.scrollY>y)window.scrollTo({top:y,behavior:'smooth'})}}
+$$('[data-goto]').forEach(b=>b.onclick=()=>showW(+b.dataset.goto));
+$$('#wsteps button').forEach(b=>b.onclick=()=>{const t=+b.dataset.step;if(t!==w)showW(t)});
+$('#wNext').onclick=()=>{if(w<3){if(validPane(w))showW(w+1);return}for(const k of [1,2]){if(!validPane(k)){showW(k);validPane(k);toast(k===1?'Some address details are missing':'Some parcel details are missing');return}}if(!$('#sAgree').checked){$('.agree').style.outline='2px solid var(--err)';toast('Please confirm there are no prohibited items');return}
+  const ref='ZT-'+Math.random().toString(36).slice(2,12).toUpperCase().padEnd(10,'X');const q=sendFee(),d=details();
+  parcels.unshift({ref,from:'Colombo 04',to:$('#sDA').value.split(',').pop().trim()||'—',size:cap(segVal($('[data-quote=sSize]'))),kg:+$('#sW').value,step:0,fee:q.tot,date:'30 Nov',eta:'2 Dec 2026',times:['30 Nov, now']});
+  notifs.unshift({id:Date.now(),ic:'checkc',k:'ok',t:'Booking confirmed',d:ref+' · pickup '+d.date.toLowerCase(),time:'Now',unread:true,go:'#track?ref='+ref});
+  $('#doneTxt').textContent=`A courier will collect it ${d.date.split(',')[0].toLowerCase()} · ${d.slot}. Pay ${lkr(q.tot)} by ${d.pay.toLowerCase()}.`;
+  $('#newRef').textContent=ref;$('#copyNew').dataset.copy=ref;$('#trackNew').href='#track?ref='+ref;$('#rcNew').href='#receipts?ref='+ref;renderAll();showW(4)};
+$('#sAgree').onchange=()=>$('.agree').style.outline='';
+$('#wBack').onclick=()=>showW(w-1);
+$('#sendAnother').onclick=()=>{$('#sendForm').reset();$('#sAgree').checked=false;showW(1);sendFee()};
+$$('#sendForm .input').forEach(i=>i.addEventListener('input',()=>{i.classList.remove('bad');i.closest('.field')?.querySelector('.err-t')?.classList.remove('show')}));
+
+/* ---------- Track ---------- */
+function renderTrack(ref){
+  const out=$('#trackOut');if(!ref){out.innerHTML='';return}
+  const p=parcels.find(x=>x.ref.toLowerCase()===ref.trim().toLowerCase());
+  if(!p){out.innerHTML=`<article class="card"><div class="empty"><div class="n-ic err">${ic('alert')}</div><b style="color:var(--ink)">No parcel found for "${ref.replace(/[<>&"]/g,'')}"</b><p>Check the tracking number and try again.</p></div></article>`;return}
+  const ev=p.times.map((t,i)=>({t:STEPS[i],time:t})).reverse();
+  out.innerHTML=`<div class="grid"><article class="card c8" style="display:flex;flex-direction:column"><div class="card-b" style="flex:1">
+   <div class="ref"><h2 class="mono">${p.ref}</h2><button class="btn btn-ghost btn-sm" data-copy="${p.ref}" aria-label="Copy" style="padding:0 8px">${ic('copy')}</button>${badge(p)}</div>
+   <div class="route">${ic('pin')}<b>${p.from}</b><span class="ln"></span><b>${p.to}</b></div>
+   <div class="chips"><span class="badge b-muted">${p.kg} kg</span><span class="badge b-muted">${p.size}</span></div>
+   <div class="steps" role="list">${stepsHTML(p)}</div>
+   <div class="facts"><div>Estimated arrival<b>${p.eta}</b></div><div>Fee<b>${lkr(p.fee)}</b></div><div>Booked<b>${p.date}</b></div></div></div>
+   <div class="foot"><div class="person"><span class="p-av">${p.courier?p.courier.split(' ').map(x=>x[0]).join('').slice(0,2):ic('clock')}</span><div><div class="p-n">${p.courier||'Courier not assigned yet'}</div><div class="p-m">${p.courier?'Your courier':'Assigned before pickup'}</div></div></div>
+   <div class="actions"><a class="btn btn-outline btn-sm" href="#report?ref=${p.ref}">${ic('flag')}Report problem</a><a class="btn btn-outline btn-sm" href="#receipts?ref=${p.ref}">${ic('download')}Receipt</a></div></div></article>
+   <article class="card c4"><div class="card-h"><div><div class="card-t">Tracking history</div><div class="card-d">Newest first</div></div></div>
+   <ul class="tl">${ev.map((e,i)=>`<li class="done"><span class="n-ic ${i===0?'hot':''}">${ic(i===0?'truck':'check')}</span><div><div class="t">${e.t}</div><div class="d">${e.time}</div></div><span></span></li>`).join('')}</ul></article></div>`;
+}
+$('#trackForm').onsubmit=e=>{e.preventDefault();const v=$('#trackIn').value.trim();if(!v){$('#trackIn').focus();toast('Enter a tracking number');return}location.hash='track?ref='+encodeURIComponent(v)};
+
+/* ---------- History ---------- */
+let hF='all';
+function renderHistory(){
+  const q=$('#hSearch').value.trim().toLowerCase();
+  const list=parcels.filter(p=>(hF==='all'||statusOf(p)[2]===hF)&&(!q||(p.ref+p.from+p.to).toLowerCase().includes(q)));
+  $('#cAll').textContent=parcels.length;
+  $('#hRows').innerHTML=list.length?list.map(p=>`<tr data-go="#track?ref=${p.ref}"><td class="mono">${p.ref}</td><td>${p.from} → ${p.to}</td><td class="dim">${p.date}</td><td>${p.size} · ${p.kg} kg</td><td>${badge(p)}</td><td class="r">${lkr(p.fee)}</td><td class="r"><a class="btn btn-ghost btn-sm" href="#receipts?ref=${p.ref}" onclick="event.stopPropagation()" aria-label="Receipt">${ic('receipt')}</a></td></tr>`).join(''):`<tr><td colspan="7"><div class="empty"><div class="n-ic">${ic('search')}</div>No parcels match your filters.</div></td></tr>`;
+  $('#hCount').textContent=`Showing ${list.length} of ${parcels.length} parcels`;
+}
+$$('#hFilter button').forEach(b=>b.onclick=()=>{$$('#hFilter button').forEach(x=>x.classList.remove('on'));b.classList.add('on');hF=b.dataset.f;renderHistory()});
+$('#hSearch').oninput=renderHistory;
+
+/* ---------- Receipts ---------- */
+let rcSel=parcels[0].ref;
+function renderReceipts(ref){if(ref)rcSel=ref;
+  $('#rcList').innerHTML=parcels.map(p=>`<li class="${p.ref===rcSel?'on':''}" data-rc="${p.ref}"><div><div class="mono" style="font-size:13px">${p.ref}</div><div class="dim" style="font-size:12px">${p.date} · ${p.from} → ${p.to}</div></div><b>${lkr(p.fee)}</b></li>`).join('');
+  const p=parcels.find(x=>x.ref===rcSel)||parcels[0];const q=price(p.size.toUpperCase(),p.kg,p.to==='Dehiwala'?'SAME_CITY':'OTHER_DISTRICT');const k=p.fee/q.tot;q.base*=k;q.wc*=k;q.sur*=k;
+  $('#rcView').innerHTML=`<div class="rc-head"><div><img src="${document.querySelector('.brand img').src}" alt="SwiftDrop"><div class="dim" style="font-size:12px;margin-top:6px">SwiftDrop Parcel Delivery · Colombo, Sri Lanka</div></div><div class="r"><span class="badge b-ok">Paid</span><div class="mono" style="margin-top:8px">RC-${p.ref.slice(3,9)}</div><div class="dim" style="font-size:12px">${p.date} 2026</div></div></div>
+   <div class="rc-grid"><div><span>Billed to</span>Piratheepan Jeyakumaran<br>077 123 4567</div><div><span>Parcel</span><b class="mono">${p.ref}</b><br>${p.size} · ${p.kg} kg</div><div><span>From</span>${p.from}</div><div><span>To</span>${p.to}</div></div>
+   <div style="padding:16px 0"><div class="fee-row"><span>Base fee (${p.size})</span><span>${lkr(q.base)}</span></div><div class="fee-row"><span>Weight charge</span><span>${lkr(q.wc)}</span></div><div class="fee-row"><span>Distance surcharge</span><span>${q.sur?lkr(q.sur):'—'}</span></div><div class="fee-row total"><span>Total paid</span><span class="fee-big">${lkr(p.fee)}</span></div></div>
+   <div class="actions"><button class="btn btn-dark" data-toast="Receipt PDF downloaded (demo)">${ic('download')}Download PDF</button><button class="btn btn-outline" onclick="window.print()">${ic('print')}Print</button><a class="btn btn-ghost" href="#report?ref=${p.ref}&cat=billing">${ic('flag')}Report a billing issue</a></div>`;
+}
+$('#rcList').onclick=e=>{const li=e.target.closest('[data-rc]');if(li)renderReceipts(li.dataset.rc)};
+
+/* ---------- SwiftDrop Assistant (same flow as landing-page chatbot) ---------- */
+const QUICK=[['track','box','Track my parcel'],['fee','calc','Estimate delivery fee'],['send','truck','How do I send a parcel?'],['merchant','building','How can I register as a merchant?']];
+const chat={msgs:[{id:'welcome',who:'assistant',text:"Hi! I'm SwiftDrop Assistant. How can I help with your parcel delivery today?"}],typing:false};
+function faq(q){q=q.toLowerCase().trim();
+  if(q==='track my parcel'||/\b(how.*track|track.*parcel|where.*parcel|tracking)\b/.test(q))return{text:'Paste your tracking number (e.g. ZT-HEQ0XFH79H) here and I\'ll check it, or open your shipment history to see every parcel.',label:'Open my shipments',path:'#history'};
+  if(q==='estimate delivery fee'||/\b(estimate|fee|price|cost|rate|lkr|how much|charge)\b/.test(q))return{text:'The fee is a base fee by parcel size, plus a charge per kg, plus a surcharge for deliveries outside your district. The quick estimator on your dashboard shows the exact LKR amount before you book.',label:'Open fee estimator',path:'#dashboard'};
+  if(q==='how do i send a parcel?'||/\b(send a parcel|book.*delivery|ship|how.*send|create.*delivery|pickup)\b/.test(q))return{text:'To send a parcel: 1) enter pickup and drop-off addresses, 2) add parcel details and choose a pickup time, 3) review the fixed price and confirm. A courier collects it from your door.',label:'Send a parcel',path:'#send'};
+  if(q==='how can i register as a merchant?'||/\b(merchant|business|api|webhook|bulk|partner|store)\b/.test(q))return{text:'Businesses can apply for a SwiftDrop Merchant account for bulk dispatch, REST API keys and signed delivery webhooks. Submit your business details and a dispatcher reviews the application.',label:'Contact support',path:'#support'};
+  if(/\b(receipt|pdf|invoice|tax)\b/.test(q))return{text:'Every booking has a downloadable receipt in the Receipts section.',label:'Open receipts',path:'#receipts'};
+  if(/\b(problem|issue|complain|damaged|lost|late|report|refund)\b/.test(q))return{text:'Sorry about that. Send a report and it goes straight to the dispatcher on duty — you\'ll get a ticket number right away.',label:'Report an issue',path:'#report'};
+  if(/\b(district|coverage|where.*deliver|sri lanka|islandwide|colombo|kandy|galle)\b/.test(q))return{text:'SwiftDrop delivers islandwide across all 25 districts in Sri Lanka, through our Colombo hubs and regional sorting centres.'};
+  if(/\b(fail|missed|not home|redeliver|attempt)\b/.test(q))return{text:'If the recipient is unreachable, the courier makes up to 3 contact attempts before the parcel goes back to the regional hub for redelivery or return.'};
+  return null}
+function renderChat(){
+  const html=chat.msgs.map((m,k)=>`<div class="${m.who==='user'?'zcb-bubble-user':'zcb-bubble-assistant'}"><p>${m.who==='user'?esc(m.text):m.text}</p>${m.label?`<button type="button" class="zcb-action-btn" data-path="${m.path}">${m.label}${ic('arrow')}</button>`:''}</div>${k===0?`<div class="zcb-chips" role="group" aria-label="Suggested delivery questions">${QUICK.map(([,icn,l])=>`<button type="button" class="zcb-chip" data-q="${l}" ${chat.typing?'disabled':''}>${ic(icn)}<span>${l}</span></button>`).join('')}</div>`:''}`).join('')+(chat.typing?'<div class="zcb-bubble-assistant zcb-dots" aria-label="SwiftDrop Assistant is typing"><i></i><i></i><i></i></div>':'');
+  $$('[data-zcb-log]').forEach(l=>{l.innerHTML=html;l.scrollTop=l.scrollHeight});
+  $$('[data-zcb-form] input').forEach(i=>i.disabled=chat.typing);
+}
+function ask(text){const q=text.trim();if(!q||chat.typing)return;chat.msgs.push({who:'user',text:q});chat.typing=true;renderChat();
+  setTimeout(()=>{chat.typing=false;
+    const m=q.match(/\bZTR?-[A-Z0-9]{6,12}\b/i);let r;
+    if(m){const p=parcels.find(x=>x.ref.toLowerCase()===m[0].toLowerCase());
+      r=p?{text:`Tracking reference ${p.ref} was found (Current status: ${statusOf(p)[0]}). Estimated arrival ${p.eta}. You can view the full live milestone timeline on the tracking page.`,label:`View ${p.ref} timeline`,path:'#track?ref='+p.ref}
+         :{text:`I recognised the format ${esc(m[0].toUpperCase())}, but it isn't one of your parcels. Open tracking to check it.`,label:`Track ${esc(m[0].toUpperCase())}`,path:'#track?ref='+encodeURIComponent(m[0])}}
+    else r=faq(q)||{text:'I can help with tracking, LKR fee estimates, booking a parcel or merchant registration. For a problem with a delivery, send a report to the dispatcher.',label:'Report an issue',path:'#report'};
+    chat.msgs.push({who:'assistant',...r});renderChat()},650)}
+document.addEventListener('click',e=>{const c=e.target.closest('.zcb-chip');if(c){ask(c.dataset.q);return}const a=e.target.closest('.zcb-action-btn');if(a){location.hash=a.dataset.path;if(!document.body.classList.contains('on-support'))return;}});
+$$('[data-zcb-form]').forEach(f=>{const i=f.querySelector('input'),b=f.querySelector('button');i.oninput=()=>b.disabled=!i.value.trim();f.onsubmit=e=>{e.preventDefault();ask(i.value);i.value='';b.disabled=true}});
+function setBot(open){$('#zcb').classList.toggle('open',open);$('#zcbBtn').setAttribute('aria-expanded',open);$('#zcbBtn').setAttribute('aria-label',open?'Minimize SwiftDrop Assistant':'Open SwiftDrop Assistant');if(open)setTimeout(()=>$('#zcb .zcb-input').focus(),120)}
+$('#zcbBtn').onclick=e=>{e.stopPropagation();setBot(!$('#zcb').classList.contains('open'))};
+$('#zcbClose').onclick=()=>setBot(false);
+$('#zcb').addEventListener('click',e=>e.stopPropagation());
+window.addEventListener('swiftdrop:open-chatbot',()=>setBot(true));
+renderChat();
+
+/* ---------- Report issue ---------- */
+function renderReports(){
+  $('#rRef').innerHTML='<option value="">Not about a parcel</option>'+parcels.map(p=>`<option>${p.ref}</option>`).join('');
+  $('#repList').innerHTML=reports.map(r=>`<li><div><div style="font-weight:600;font-size:13px">${r.sub}</div><div class="dim" style="font-size:12px"><span class="mono">${r.no}</span> · ${r.ref||'General'} · ${r.when}</div></div><span class="badge ${r.cls}">${r.status}</span></li>`).join('');
+  $('#kpiReports').textContent=reports.filter(r=>r.status!=='Resolved').length;
+}
+$('#rMsg').oninput=()=>{$('#rCount').textContent=$('#rMsg').value.length+' / 4000';$('#rMsg').classList.remove('bad');$('#rMsgErr').classList.remove('show')};
+$('#rSub').oninput=()=>{$('#rSub').classList.remove('bad');$('#rSub').nextElementSibling.classList.remove('show')};
+$('#rFile').onchange=e=>{const n=e.target.files.length;$('#rFileTxt').textContent=n?`${n} image${n>1?'s':''} attached`:'Click to upload images (PNG, JPG · up to 5 MB)'};
+$('#repForm').onsubmit=e=>{e.preventDefault();
+  const sub=$('#rSub'),msg=$('#rMsg');let ok=true;
+  if(!sub.value.trim()){sub.classList.add('bad');sub.nextElementSibling.classList.add('show');ok=false}
+  if(msg.value.trim().length<10){msg.classList.add('bad');$('#rMsgErr').classList.add('show');ok=false}
+  if(!ok)return;
+  const no='ZT-SUP-'+(1043+reports.length);const cat=document.querySelector('[name=cat]:checked').value;const pri=segVal($('#rPri'));
+  reports.unshift({no,sub:sub.value.trim(),ref:$('#rRef').value,status:'Sent to dispatcher',cls:'b-warn',when:'Just now'});
+  notifs.unshift({id:Date.now(),ic:'headset',k:'hot',t:`Report ${no} received`,d:'The dispatcher on duty will review it shortly',time:'Now',unread:true,go:'#report',sup:true});
+  $('#repDone').style.display='block';
+  $('#repDone').innerHTML=`<div class="card-b"><div class="person"><span class="p-av" style="background:var(--ok-bg);color:var(--ok);border-color:transparent">${ic('check')}</span><div><div class="p-n">Report sent to dispatcher</div><div class="p-m">Ticket <span class="mono" style="color:var(--ink)">${no}</span> · ${cat} · ${pri} priority</div></div></div>
+    <div class="flow" style="margin-top:14px"><span style="background:var(--accent-50);border-color:var(--accent-100);color:var(--accent-600)">${ic('check')}Sent</span>${ic('arrow')}<span>Dispatcher reviewing</span>${ic('arrow')}<span style="color:var(--muted)">Resolved</span></div>
+    <p class="dim" style="font-size:12.5px;margin-top:12px">We'll notify you ${segVal($('#rCh'))==='Phone'?'by phone call':'in the app'} when the dispatcher replies.</p></div>`;
+  $('#repForm').reset();$('#rCount').textContent='0 / 4000';$('#rFileTxt').textContent='Click to upload images (PNG, JPG · up to 5 MB)';
+  renderAll();toast('Report sent to dispatcher · '+no);window.scrollTo({top:0,behavior:'smooth'});
+};
+
+/* ---------- Theme (mirrors repo useTheme: data-theme on <html>, saved in localStorage) ---------- */
+const THEME_KEY='swiftdrop-theme';
+function applyTheme(t){document.documentElement.setAttribute('data-theme',t);const n=t==='dark'?'light':'dark';$('#themeBtn').setAttribute('aria-label','Switch to '+n+' mode');$('#themeBtn').title='Switch to '+n+' mode'}
+$('#themeBtn').onclick=()=>{const next=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';try{localStorage.setItem(THEME_KEY,next)}catch(e){}applyTheme(next)};
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>{if(!localStorage.getItem(THEME_KEY))applyTheme(e.matches?'dark':'light')})}catch(e){}
+applyTheme(document.documentElement.getAttribute('data-theme')||'light');
+
+/* ---------- Background Paths (21st.dev pattern) ---------- */
+(function(){const svg=$('#bgPaths');let out='';
+  [1,-1].forEach(pos=>{for(let i=0;i<36;i+=2){
+    const d=`M-${380-i*5*pos} -${189+i*6}C-${380-i*5*pos} -${189+i*6} -${312-i*5*pos} ${216-i*6} ${152-i*5*pos} ${343-i*6}C${616-i*5*pos} ${470-i*6} ${684-i*5*pos} ${875-i*6} ${684-i*5*pos} ${875-i*6}`;
+    out+=`<path d="${d}" stroke-width="${(0.5+i*0.03).toFixed(2)}" stroke-opacity="${(0.08+i*0.012).toFixed(3)}"/>`}});
+  svg.innerHTML=out})();
+
+/* ---------- Router ---------- */
+function renderAll(){renderNotifs();renderHistory();renderReports();renderReceipts()}
+function route(){
+  const [page,qs]=(location.hash.slice(1)||'dashboard').split('?');const params=new URLSearchParams(qs||'');
+  const id=$('#p-'+page)?page:'dashboard';
+  $$('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+id));
+  $$('.links a').forEach(a=>a.classList.toggle('active',a.dataset.nav.split(' ').includes(id)));
+  if(id==='track'){$('#trackIn').value=params.get('ref')||'';renderTrack(params.get('ref'))}
+  if(id==='receipts')renderReceipts(params.get('ref'));
+  if(id==='report'){if(params.get('ref'))$('#rRef').value=params.get('ref');if(params.get('cat'))document.querySelector(`[name=cat][value=${params.get('cat')}]`).checked=true}
+  document.body.classList.toggle('on-support',id==='support');if(id==='support')setBot(false);
+  closePops();$('#links').classList.remove('mobile');window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+renderAll();quick();sendFee();showW(1);route();
+</script>
+</body>
+</html>

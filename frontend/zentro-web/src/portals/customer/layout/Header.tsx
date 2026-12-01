@@ -1,147 +1,64 @@
-import { NotificationBell } from '@/shared/domain/notifications/NotificationBell';
-import React, { useState, useRef, useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
-import { Button, LogoPill, SunIcon, MoonIcon, UserIcon, useTheme } from '@/shared/ui';
-import { useAuth } from '@/shared/auth/useAuth';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Menu, Moon, Sun } from 'lucide-react';
+import { useTheme } from '@/shared/ui';
+import logo from '@/assets/zentro-logo.png';
+import { PlainButton, cn, iconProps } from '../ui';
+import { NotificationsMenu } from './NotificationsMenu';
+import { AccountMenu } from './AccountMenu';
+import { TrackSearch } from './TrackSearch';
+import { NAV_ITEMS } from './navItems';
 
-interface NavItem {
-  to: string;
-  label: string;
-  exact?: boolean;
-}
 
-const NAV_ITEMS: NavItem[] = [
-  { to: '/customer', label: 'Dashboard', exact: true },
-  { to: '/customer/send', label: 'Send parcel' },
-  { to: '/customer/track', label: 'Track' },
-  { to: '/customer/history', label: 'History' },
-  { to: '/customer/receipts', label: 'Receipts' },
-  { to: '/customer/support', label: 'Support' },
-];
-
-export const Header: React.FC = () => {
-  const { user, logout } = useAuth();
+export function Header() {
   const { theme, toggleTheme } = useTheme();
-  const [profileOpen, setProfileOpen] = useState(false);
-  const profileRef = useRef<HTMLDivElement>(null);
-  const profileButtonRef = useRef<HTMLButtonElement>(null);
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const next = theme === 'dark' ? 'light' : 'dark';
 
-  // Close profile dropdown when clicking outside
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
-        setProfileOpen(false);
-      }
+    if (!menuOpen) return;
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!nav.current?.contains(target) && !menuButton.current?.contains(target)) setMenuOpen(false);
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const displayName = user?.name || 'Customer';
-  const displayRole = user?.roles?.join(', ') || 'CUSTOMER';
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); } };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onPointer); document.removeEventListener('keydown', onKey); };
+  }, [menuOpen]);
 
   return (
-    <header className="sd-header-wrap" role="banner">
-      <div className="sd-header">
-        {/* Logo pill "SwiftDrop Customer" */}
-        <LogoPill to="/customer" role="Customer" ariaLabel="SwiftDrop Customer Home" />
-
-        {/* Center pill nav */}
-        <div className="sd-nav-scroll-wrap" role="region" aria-label="Main Navigation Scroll">
-          <nav className="sd-nav-pill" aria-label="Customer Navigation">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.exact}
-                className={({ isActive }) => `sd-nav-link ${isActive ? 'active is-active' : ''}`}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
-
-        {/* Right side actions */}
-        <div className="sd-header-actions">
-          {/* Theme toggle */}
-          <Button
-            type="button"
-            onClick={toggleTheme}
-            className="sd-icon-btn"
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-          >
-            {theme === 'dark' ? (
-              <SunIcon size={20} strokeWidth={2} />
-            ) : (
-              <MoonIcon size={20} strokeWidth={2} />
-            )}
-          </Button>
-
-          {/* Notifications button */}
-          <NotificationBell portal="CUSTOMER" />
-
-          {/* User profile dropdown button */}
-          <div
-            className="sd-profile-menu-wrap"
-            ref={profileRef}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && profileOpen) {
-                event.preventDefault();
-                setProfileOpen(false);
-                profileButtonRef.current?.focus();
-              }
-            }}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setProfileOpen(false);
-            }}
-          >
-            <Button
-              ref={profileButtonRef}
-              type="button"
-              onClick={() => setProfileOpen((prev) => !prev)}
-              className="sd-icon-btn"
-              aria-label="User profile options"
-              aria-expanded={profileOpen}
-              aria-controls="customer-profile-panel"
-              title="Account"
-            >
-              <UserIcon size={20} strokeWidth={2} />
-            </Button>
-
-            {profileOpen && (
-              <div className="sd-profile-dropdown" id="customer-profile-panel">
-                <div className="sd-profile-user-info">
-                  <div className="sd-profile-avatar-row">
-                    <div className="sd-profile-avatar-icon" aria-hidden="true">
-                      <UserIcon size={18} strokeWidth={1.75} />
-                    </div>
-                    <div className="sd-profile-text-col">
-                      <strong className="sd-profile-name">{displayName}</strong>
-                      {user?.email && <span className="sd-profile-email">{user.email}</span>}
-                      <small className="sd-profile-role">{displayRole}</small>
-                    </div>
-                  </div>
-                </div>
-                <hr className="sd-dropdown-divider" />
-                <Button
-                  type="button"
-                  className="sd-dropdown-logout-btn"
-                  onClick={() => {
-                    setProfileOpen(false);
-                    void logout();
-                  }}
-                >
-                  Sign out
-                </Button>
-              </div>
-            )}
-          </div>
+    <header className="sw-nav">
+      <div className="sw-nav-in">
+        <PlainButton ref={menuButton} className="sw-icon-btn sw-menu-btn" aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen} aria-controls="customer-nav" onClick={() => setMenuOpen((open) => !open)}>
+          <Menu {...iconProps} />
+        </PlainButton>
+        <Link to="/customer" className="sw-brand" aria-label="SwiftDrop home"><img src={logo} alt="" />SwiftDrop</Link>
+        <nav ref={nav} id="customer-nav" className={cn('sw-links', menuOpen && 'mobile')} aria-label="Customer Navigation">
+          {NAV_ITEMS.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end}
+              className={({ isActive }) => (isActive || item.alsoActive?.test(pathname) ? 'active' : undefined)}
+              aria-current={item.alsoActive?.test(pathname) ? 'page' : undefined}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="sw-nav-r">
+          <TrackSearch />
+          <PlainButton className="sw-icon-btn sw-theme-btn" onClick={toggleTheme} aria-label={`Switch to ${next} mode`} title={`Switch to ${next} mode`}>
+            <Moon {...iconProps} className="sw-ic sw-moon" /><Sun {...iconProps} className="sw-ic sw-sun" />
+          </PlainButton>
+          <NotificationsMenu />
+          <AccountMenu />
         </div>
       </div>
     </header>
   );
-};
+}
 
 export default Header;
