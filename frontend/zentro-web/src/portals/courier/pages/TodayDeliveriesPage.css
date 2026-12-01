@@ -3,7 +3,7 @@
   --today-ink: var(--ink);
   --today-muted: var(--muted);
   --today-line: var(--line);
-  --today-accent: var(--yellow, var(--gold));
+  --today-accent: var(--portal-accent);
   color: var(--today-ink);
   max-width: 1320px;
   width: 100%;

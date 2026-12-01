@@ -1527,7 +1527,7 @@ html[data-theme='dark'] .sd-reports-page {
 }
 
 html[data-theme='dark'] .sd-reports-page {
-  --y: #facc15;
+  --y: var(--portal-accent);
   --dispatch-highlight-ink: #171717;
   --dispatch-accent-hover: #fde047;
   --bg1: #171717;
@@ -2133,7 +2133,7 @@ html[data-theme='dark'] :is(.staff-dispatch-queue, .staff-merchant-approvals, .s
 }
 
 html[data-theme='dark'] :is(.staff-dispatch-queue, .staff-merchant-approvals, .staff-workload-page) :is(button, a, input, select, [tabindex]):focus-visible {
-  outline: 2px solid #facc15;
+  outline: 2px solid var(--portal-focus);
   outline-offset: 3px;
 }
 

@@ -136,8 +136,8 @@
 
 .courier-notice {
   padding: 12px 16px;
-  background: rgba(250, 204, 21, 0.15);
-  border: 1px solid #facc15;
+  background: color-mix(in srgb, var(--portal-accent) 14%, var(--card, var(--paper)));
+  border: 1px solid var(--portal-focus);
   border-radius: 10px;
   font-size: 13px;
   font-weight: 500;
@@ -146,7 +146,7 @@
 
 .courier-proof-hint {
   background: var(--paper, rgba(0, 0, 0, 0.02));
-  border-left: 4px solid #facc15;
+  border-left: 4px solid var(--portal-accent);
   border-radius: 0 10px 10px 0;
   padding: 16px 20px;
   font-size: 14px;
@@ -209,8 +209,8 @@
 .courier-form-group input:focus,
 .courier-form-group textarea:focus {
   outline: none;
-  border-color: #facc15;
-  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.2);
+  border-color: var(--portal-focus);
+  box-shadow: 0 0 0 3px var(--n3-accent-ring);
 }
 
 .courier-form-group input[type="file"] {
@@ -236,8 +236,8 @@
   width: 100%;
   min-height: 48px;
   border-radius: 9999px;
-  background: #facc15 !important;
-  color: #171717 !important;
+  background: var(--portal-accent) !important;
+  color: var(--n3-ink) !important;
   font-weight: 700;
   font-size: 15px;
   border: none;
