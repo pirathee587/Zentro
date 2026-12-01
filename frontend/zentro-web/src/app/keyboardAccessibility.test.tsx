@@ -75,61 +75,88 @@ describe('keyboard and semantic accessibility', () => {
     await tabTo(user, toggle); await user.keyboard('{Enter}');
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     expect(toggle).toHaveAccessibleName('Switch to light mode');
+    // Customer account menu (WAI-ARIA menu button): opening moves focus to the first item, arrows move
+    // between items, Escape closes it and returns focus to the avatar button.
     const profile = screen.getByRole('button', { name: 'User profile options' });
+    expect(profile).toHaveAttribute('aria-haspopup', 'menu');
     await tabTo(user, profile); await user.keyboard(' ');
     expect(profile).toHaveAttribute('aria-expanded', 'true');
-    await user.tab(); expect(screen.getByRole('button', { name: 'Sign out' })).toHaveFocus();
+    const menu = screen.getByRole('menu', { name: 'Account' });
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items[0]).toHaveAccessibleName('My profile');
+    expect(items[0]).toHaveFocus();
+    await user.keyboard('{ArrowDown}'); expect(items[1]).toHaveFocus();
+    await user.keyboard('{ArrowUp}'); expect(items[0]).toHaveFocus();
+    await user.keyboard('{ArrowUp}'); expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toHaveFocus();
     await user.keyboard('{Escape}'); expect(profile).toHaveFocus();
     expect(profile).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).not.toBeInTheDocument();
+    // Opening with Enter also starts on the first item.
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('menuitem', { name: 'My profile' })).toHaveFocus();
+    await user.keyboard('{Escape}'); expect(profile).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
   });
   it('completes booking details, review and confirmation with Tab/Enter and focuses each step', async () => {
+    // Customer Send wizard: Addresses → Parcel details → Review & confirm. Each step change moves focus to the new step.
     const user = userEvent.setup();
     vi.spyOn(customerApi, 'estimateFee').mockResolvedValue(estimate);
-    const create = vi.spyOn(customerApi, 'createDelivery').mockResolvedValue({ trackingRef: 'SYNTHETIC-BOOKING', status: 'CREATED', fee: 100, currency: 'LKR', createdAt: '2026-11-09T00:00:00Z', sender: {}, recipient: {}, parcel: {} } as never);
+    const create = vi.spyOn(customerApi, 'createDelivery').mockResolvedValue({ trackingRef: 'SYNTHETIC-BOOKING', status: 'CREATED', fee: 100, currency: 'LKR', estimatedDays: 1, createdAt: '2026-11-09T00:00:00Z', sender: {}, recipient: {}, parcel: {} } as never);
     mount(<SendParcelPage />);
-    for (const [label, value] of [['Pickup Address', 'Synthetic pickup street'], ['Pickup Contact Phone', '0771234567'], ['Drop-off Address', 'Synthetic dropoff street'], ['Recipient Name', 'Synthetic Recipient'], ['Recipient Phone', '0712345678'], ['Weight (kg)', '2']]) {
-      const field = screen.getByLabelText(new RegExp(label.replace(/[()]/g, '\\$&'), 'i'));
+    const typeInto = async (label: string, value: string) => {
+      const field = screen.getByLabelText(label);
       await tabTo(user, field); await user.type(field, value, { skipClick: true });
+    };
+    for (const [label, value] of [['Pickup address', 'Synthetic pickup street'], ['Contact phone', '0771234567'], ['Drop-off address', 'Synthetic dropoff street'], ['Recipient name', 'Synthetic Recipient'], ['Recipient phone', '0712345678']]) {
+      await typeInto(label, value);
     }
-    const review = screen.getByRole('button', { name: /Review/ });
-    await waitFor(() => expect(review).toBeEnabled()); await tabTo(user, review); await user.keyboard('{Enter}');
-    expect(await screen.findByRole('heading', { name: 'Review Your Delivery' })).toHaveFocus();
-    expect(screen.getByText('2 Review')).toHaveAttribute('aria-current', 'step');
-    const confirm = screen.getByRole('button', { name: /Confirm/ });
-    await tabTo(user, confirm); await user.keyboard('{Enter}');
-    expect(await screen.findByRole('heading', { name: 'Delivery Confirmed!' })).toHaveFocus();
+    await tabTo(user, screen.getByRole('button', { name: /Continue to parcel details/ })); await user.keyboard('{Enter}');
+    expect(await screen.findByRole('group', { name: 'Step 2 of 3: Parcel details' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: /Step 2: Parcel details/ })).toHaveAttribute('aria-current', 'step');
+    await typeInto('Weight (kg)', '2');
+    await waitFor(() => expect(screen.getAllByText('LKR 100').length).toBeGreaterThan(0));
+    await tabTo(user, screen.getByRole('button', { name: /Review booking/ })); await user.keyboard('{Enter}');
+    expect(await screen.findByRole('group', { name: 'Step 3 of 3: Review & confirm' })).toHaveFocus();
+    const agree = screen.getByLabelText(/no prohibited items/);
+    await tabTo(user, agree); await user.keyboard(' ');
+    expect(agree).toBeChecked();
+    await tabTo(user, screen.getByRole('button', { name: /Confirm & book pickup/ })); await user.keyboard('{Enter}');
+    expect(await screen.findByRole('heading', { name: 'Pickup booked!' })).toHaveFocus();
     expect(create).toHaveBeenCalledOnce();
   });
   it('focuses the first invalid booking field and associates its error', async () => {
     vi.spyOn(customerApi, 'estimateFee').mockResolvedValue(estimate);
     const { container } = mount(<SendParcelPage />);
     fireEvent.submit(container.querySelector('form')!);
-    await waitFor(() => expect(screen.getByLabelText(/Pickup Address/)).toHaveFocus());
-    expect(screen.getByLabelText(/Pickup Address/)).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText(/Pickup Address/)).toHaveAccessibleDescription();
+    await waitFor(() => expect(screen.getByLabelText('Pickup address')).toHaveFocus());
+    expect(screen.getByLabelText('Pickup address')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Pickup address')).toHaveAccessibleDescription('Enter at least 8 characters.');
   });
   it('operates History filter chips by keyboard and retains Route/Date in the scrollable table', async () => {
+    // Customer History: the status filters are a radio group of pills (arrow keys move the selection).
     const user = userEvent.setup();
     const list = vi.spyOn(customerApi, 'listParcels').mockResolvedValue({ parcels: [{ id: 'synthetic', trackingRef: 'SYNTHETIC-1', status: 'Delivered', fee: 100, createdAt: '2026-11-09', sender: { city: 'Synthetic origin' }, recipient: { city: 'Synthetic destination' } }], total: 1 } as never);
     mount(<HistoryPage />);
-    const delivered = screen.getByRole('button', { name: 'Delivered' });
-    await tabTo(user, delivered); await user.keyboard(' ');
-    expect(delivered).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'Delivered' })));
-    const table = await screen.findByRole('table', { name: 'Deliveries table' });
-    expect(table.parentElement).toHaveClass('sd-table-wrap');
+    const filters = screen.getByRole('radiogroup', { name: 'Filter shipments by status' });
+    const all = within(filters).getByRole('radio', { name: /^All/ });
+    await tabTo(user, all);
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+    const delivered = within(filters).getByRole('radio', { name: 'Delivered' });
+    expect(delivered).toHaveAttribute('aria-checked', 'true');
+    expect(delivered).toHaveFocus();
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'DELIVERED' }), expect.anything()));
+    const table = await screen.findByRole('table', { name: /Your shipments/ });
+    expect(table.parentElement).toHaveClass('sw-tbl-wrap');
     expect(within(table).getByRole('columnheader', { name: 'Route' })).toHaveAttribute('scope', 'col');
-    expect(within(table).getByRole('columnheader', { name: 'Date' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Booked' })).toHaveAttribute('scope', 'col');
     expect(table).toHaveTextContent('Synthetic origin');
   });
   it('sends Support chat with Enter and retains native FAQ disclosure semantics', async () => {
     const user = userEvent.setup(); const ask = vi.spyOn(customerApi, 'askAssistant').mockResolvedValue({ answer: 'Synthetic answer' } as never);
     mount(<SupportPage />);
-    const input = screen.getByRole('textbox', { name: 'Message to delivery assistant' });
+    const input = screen.getByRole('textbox', { name: 'Ask SwiftDrop Assistant' });
     await tabTo(user, input); await user.type(input, 'Synthetic delivery question', { skipClick: true }); await user.keyboard('{Enter}');
-    await waitFor(() => expect(ask).toHaveBeenCalledWith('Synthetic delivery question'));
+    await waitFor(() => expect(ask).toHaveBeenCalledWith('Synthetic delivery question', [], undefined));
     const summary = document.querySelector('summary')!;
     // user-event 14 does not include summary in its tab selector. Browser keyboard behavior is manual.
     expect(summary.parentElement?.tagName).toBe('DETAILS');

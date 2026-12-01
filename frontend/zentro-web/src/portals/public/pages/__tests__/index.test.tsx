@@ -4,6 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HomePage, LoginPage, MerchantLoginPage, SignupPage, StaffLoginPage } from '../index';
 import { AuthContext, type Auth } from '@/shared/auth/authContext';
 
+vi.mock('@/components/ui/ZentroChatbot', () => ({
+  ZentroChatbot: () => null,
+}));
+
 describe('public landing page', () => {
   it('does not show Team or Contact navigation', () => {
     render(<MemoryRouter><HomePage /></MemoryRouter>);

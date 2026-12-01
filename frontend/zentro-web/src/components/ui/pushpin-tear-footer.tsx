@@ -483,12 +483,12 @@ function NavItem({ item }: { item: TearLink }) {
 }
 
 export default function PushpinTearFooter({
-  brand = "ZENTRO.",
+  brand = "SwiftDrop",
   tagline = "Delivering Trust, Every Mile.",
   description = "Your trusted parcel delivery partner across Sri Lanka. Book deliveries, track shipments in real time, and manage parcels with ease.",
   serviceArea = "Serving customers across Sri Lanka.",
   columns = ZENTRO_COLUMNS,
-  copyright = "© 2026 Zentro. All Rights Reserved.",
+  copyright = "© 2026 SwiftDrop. All Rights Reserved.",
   sheet = H("F97316"),
   paper = H("FFF7ED"),
   sheetInk = H("FFFFFF"),
@@ -853,7 +853,7 @@ export default function PushpinTearFooter({
           <button type="button" className="tpf-ib tpf-up" onClick={toTop} aria-label="Back to top" title="Back to top">
             <Icon name="chevL" />
           </button>
-          <Link to="/" className="tpf-brand-pill" aria-label="Zentro home">
+          <Link to="/" className="tpf-brand-pill" aria-label="SwiftDrop home">
             <span className="tpf-z-circle" aria-hidden="true">
               z
             </span>
@@ -921,7 +921,7 @@ export default function PushpinTearFooter({
         <div className="tpf-brand-top tpf-p" style={idxStyle(0)}>
           <span className="tpf-eye">{tagline}</span>
         </div>
-        <Link to="/" className="tpf-word" aria-label="Zentro home">
+        <Link to="/" className="tpf-word" aria-label="SwiftDrop home">
           <span>{brand}</span>
         </Link>
       </div>

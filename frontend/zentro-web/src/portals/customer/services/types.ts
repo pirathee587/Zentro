@@ -217,13 +217,16 @@ export interface ListParcelsResponse {
 export interface Receipt {
   id: string;
   receiptNumber: string;
+  /** S2 parcel id: the PDF is `GET /api/v1/parcels/{parcelId}/receipt/pdf`. */
+  parcelId?: string;
   trackingRef: string;
   amount: number;
+  currency?: string;
   formattedAmount: string;
   date: string;
   formattedDate: string;
   paymentMethod: string;
-  paymentStatus: 'Paid' | 'Pending' | 'Unknown';
+  paymentStatus: 'Paid' | 'Pending' | 'Unknown' | string;
   downloadUrl: string;
   senderName: string;
   recipientName: string;
@@ -260,4 +263,13 @@ export interface SupportTicket {
   status: 'Open' | 'In progress' | 'Resolved';
   createdAt: string;
   formattedCreatedAt: string;
+}
+
+/** S1 `GET/PATCH /api/v1/users/me`. Only name and phone can be changed; the email belongs to the sign-in account. */
+export interface CustomerProfile {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  roles?: string[];
 }

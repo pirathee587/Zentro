@@ -1,841 +1,511 @@
-import React, { useState, useEffect, useRef, useCallback, useContext } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Select as BaseSelect } from '@/shared/ui';
-import { Card, CardHeader, CardContent } from '../components/Card';
-import { Button } from '../components/Button';
-import { Field } from '../components/Field';
-import { Spinner } from '../components/Skeleton';
-import { CircleCheckIcon, CircleAlertIcon, SendIcon } from '../components/icons';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  estimateFee,
-  createDelivery,
-  BookingError,
-  toBookingError,
-  formatMoney,
-  type FeeEstimateResponse,
-  type ParcelBookingResponse,
-} from '../services/customerApi';
-import {
-  type SendParcelForm,
-  type FieldName,
-  type FieldErrors,
-  SIZE_OPTIONS,
-  DESTINATION_OPTIONS,
-  EMPTY_FORM,
-  validateField,
-  validateForm,
-  mapServerFieldErrors,
-  parseWeight,
-} from './sendParcelForm';
-import { AuthContext } from '@/shared/auth/authContext';
+  AlertCircle, ArrowLeft, ArrowRight, Banknote, Calendar, Check, CreditCard, Home, MapPin, Package, Pencil, Receipt, RefreshCw, Wallet,
+} from 'lucide-react';
+import { useAuth } from '@/shared/auth/useAuth';
+import { Checkbox } from '@/shared/ui';
+import { principalCacheScope } from '@/shared/api/queryKeys';
 import { invalidateAfterBooking } from '@/shared/api/queryInvalidation';
-import { queryClient } from '@/shared/api/queryClient';
+import * as customerApi from '../services/customerApi';
+import type { BookingError, FeeEstimateResponse, ParcelBookingResponse, DestinationType, ParcelSize } from '../services/types';
+import { formatMoney } from '../services/formatters';
+import { deliveryDays, sizeLabel } from '../services/parcelView';
+import { useDebounced } from '../services/useDebounced';
+import { useCustomerName } from '../services/useCustomerName';
+import { CopyRefButton } from '../components/ParcelSummary';
+import { FeeRows, SendFeeSummary } from '../components/SendFeeSummary';
+import { useToast } from '../components/Toast';
+import {
+  Badge, Button, ButtonLink, Card, ChoiceCards, ChoiceChips, Field, Input, Segmented, Select, Textarea, WizardSteps, cn, iconProps, describedBy,
+} from '../ui';
+import {
+  DESTINATION_OPTIONS, EMPTY_FORM, STEP_FIELDS, mapServerFieldErrors, parseWeight, validateField, validateFields,
+  type FieldErrors, type FieldName, type SendParcelForm,
+} from './sendParcelForm';
+import {
+  CONTENTS, HANDLING, PAYMENTS, SLOTS, availableSlots, bookedParcel, bookingRequest, codePoints, defaultExtras, newIdempotencyKey, noteRoom,
+  parseDeclaredValue, pickupDays, validateExtras, type BookingExtras, type PickupDay,
+} from './sendBooking';
+import type { TrackLocationState } from './TrackPage';
 
-type Step = 1 | 2 | 3;
+const STEP_LABELS = ['Addresses', 'Parcel details', 'Review & confirm'];
+const SIZES: { value: ParcelSize; label: string; sub: string }[] = [
+  { value: 'SMALL', label: 'Small', sub: 'up to 1 kg' }, { value: 'MEDIUM', label: 'Medium', sub: '1–5 kg' }, { value: 'LARGE', label: 'Large', sub: '5–20 kg' },
+];
+const PAYMENT_ICONS = { 'Cash on pickup': <Banknote {...iconProps} />, 'Card on pickup': <CreditCard {...iconProps} /> };
+type ExtraErrors = ReturnType<typeof validateExtras>;
+/** Error key → the control to focus (the size segments have no single input; the note's id differs). */
+const FOCUS_ID: Record<string, string> = { parcelSize: 'weightKg', note: 'courierNote' };
 
-function generateIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+/** Values carried over from the dashboard's quick estimate: ?size=&weight=&destination=. */
+function initialForm(params: URLSearchParams, senderName: string): SendParcelForm {
+  const size = params.get('size')?.toUpperCase();
+  const destination = params.get('destination')?.toUpperCase();
+  const weight = params.get('weight') ?? '';
+  return {
+    ...EMPTY_FORM,
+    senderName,
+    parcelSize: SIZES.some((entry) => entry.value === size) ? (size as ParcelSize) : EMPTY_FORM.parcelSize,
+    destinationType: DESTINATION_OPTIONS.some((entry) => entry.value === destination) ? (destination as DestinationType) : EMPTY_FORM.destinationType,
+    weightKg: parseWeight(weight) !== null ? weight : '',
+  };
 }
 
-export const SendParcelPage: React.FC = () => {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const auth = useContext(AuthContext);
+const Missing = () => <b className="sw-missing">Not filled</b>;
+const shown = (value: string): ReactNode => (value.trim() ? value.trim() : <Missing />);
 
-  // Flow step: 1 = Details, 2 = Review, 3 = Booked
-  const [step, setStep] = useState<Step>(1);
-  const stepTitle = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { stepTitle.current?.focus(); }, [step]);
+/**
+ * Design "Send parcel": a 3-step wizard (Addresses, Parcel details, Review & confirm) and the booked state.
+ * Prices come from S2 (`POST /parcels/estimate`); booking is `POST /parcels` with an Idempotency-Key that is
+ * reused when the same booking is retried and replaced when the details change or after a 409.
+ */
+export function SendParcelPage() {
+  const [params] = useSearchParams();
+  const { user, login } = useAuth();
+  const scope = principalCacheScope(user?.id);
+  const client = useQueryClient();
+  const { showToast } = useToast();
+  const [now] = useState(() => new Date());
+  const days = useMemo(() => pickupDays(now), [now]);
 
-  // Form state
-  const [form, setForm] = useState<SendParcelForm>(() => {
-    const queryDest = searchParams.get('dest');
-    const queryWeight = searchParams.get('weight');
-    const queryCategory = searchParams.get('category');
-    return {
-      ...EMPTY_FORM,
-      dropoffAddress: queryDest || '',
-      weightKg: queryWeight || '',
-      parcelSize: queryCategory === 'Documents' ? 'SMALL' : 'MEDIUM',
-    };
-  });
-
+  const displayName = useCustomerName();
+  const [form, setForm] = useState(() => initialForm(params, displayName));
+  const [extras, setExtras] = useState(() => defaultExtras(now));
+  const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [serverErrorBanner, setServerErrorBanner] = useState<string | null>(null);
-
-  // Fee estimate state
-  const [feeEstimateResult, setFeeEstimateResult] = useState<FeeEstimateResponse | null>(null);
-  const [estimating, setEstimating] = useState(false);
-  const [estimateError, setEstimateError] = useState<string | null>(null);
-  const estimateSeqRef = useRef(0);
-
-  // Booking attempt state
-  const [bookingLoading, setBookingLoading] = useState(false);
-  const bookingInFlightRef = useRef(false);
+  const [extraErrors, setExtraErrors] = useState<ExtraErrors>({});
+  const [agree, setAgree] = useState(false);
+  const [agreeError, setAgreeError] = useState(false);
+  const [banner, setBanner] = useState('');
   const [bookingError, setBookingError] = useState<BookingError | null>(null);
-  const [bookedParcel, setBookedParcel] = useState<ParcelBookingResponse | null>(null);
+  const [booking, setBooking] = useState<{ result: ParcelBookingResponse; quote: FeeEstimateResponse; extras: BookingExtras } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
 
-  // Idempotency key is retained across retries of the same booking attempt
-  const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
+  // Focus: after a step change, the first invalid field (when asked for) or the step itself.
+  const paneRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLHeadingElement>(null);
+  const focusField = useRef<string | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    if (focusTick === 0 && !booking) return; // nothing asked for focus yet (first render)
+    const target = focusField.current ? document.getElementById(focusField.current) : null;
+    focusField.current = null;
+    if (target) target.focus();
+    else if (booking) doneRef.current?.focus();
+    else paneRef.current?.focus();
+  }, [step, focusTick, booking]);
 
-  // Input change handler: clears inline error, clears current quote, and rotates idempotency key
-  const handleFieldChange = (name: FieldName, value: string) => {
-    setForm((prev) => ({ ...prev, [name]: value }));
-    setErrors((prev) => {
-      if (!prev[name]) return prev;
-      const copy = { ...prev };
-      delete copy[name];
-      return copy;
-    });
-    setServerErrorBanner(null);
+  // S2 fee estimate, debounced while typing the weight.
+  const debouncedWeight = useDebounced(form.weightKg, 350);
+  const kg = parseWeight(debouncedWeight);
+  const estimate = useQuery({
+    queryKey: ['customer-send-estimate', scope, form.parcelSize, form.destinationType, kg],
+    queryFn: ({ signal }) => customerApi.estimateFee({ weightKg: kg!, destinationType: form.destinationType, parcelSize: form.parcelSize }, signal),
+    enabled: kg !== null,
+    placeholderData: keepPreviousData,
+    staleTime: 60000,
+  });
+  const typedKg = parseWeight(form.weightKg);
+  const quote = typedKg !== null ? estimate.data : undefined;
+  const quoteCurrent = Boolean(quote && kg !== null && debouncedWeight === form.weightKg && !estimate.isPlaceholderData && !estimate.isError);
+  const quoteLoading = typedKg !== null && !estimate.isError && (!quote || debouncedWeight !== form.weightKg || estimate.isPlaceholderData) && !quoteCurrent;
+  const quoteFailed = typedKg !== null && estimate.isError && !estimate.isFetching;
+
+  const stepErrors = (index: number): FieldErrors & ExtraErrors => (index === 0
+    ? validateFields(form, STEP_FIELDS[0]!)
+    : index === 1 ? { ...validateFields(form, STEP_FIELDS[1]!), ...validateExtras(extras, days) } : {});
+  const stepComplete = (index: number) => Object.keys(stepErrors(index)).length === 0;
+
+  const update = (name: FieldName, value: string) => {
+    setForm((previous) => ({ ...previous, [name]: value }));
+    setErrors((previous) => { const next = { ...previous }; delete next[name]; return next; });
+    setBanner(''); setBookingError(null);
+  };
+  // Blur only flags what was typed; empty required fields are reported by Continue (as in the design). An error
+  // appearing on blur for an empty field would shift the buttons under a click that is already on its way.
+  const blur = (name: FieldName) => {
+    if (form[name] === '') return;
+    const message = validateField(name, form);
+    if (message) setErrors((previous) => ({ ...previous, [name]: message }));
+  };
+  const updateExtras = (patch: Partial<BookingExtras>) => {
+    setExtras((previous) => ({ ...previous, ...patch }));
+    setExtraErrors((previous) => { const next = { ...previous }; for (const key of Object.keys(patch)) delete next[key as keyof ExtraErrors]; return next; });
     setBookingError(null);
-    estimateSeqRef.current += 1;
-    setFeeEstimateResult(null);
-    setEstimateError(null);
-    setEstimating(false);
-    idempotencyKeyRef.current = generateIdempotencyKey();
   };
 
-  // Field blur validation
-  const handleFieldBlur = (name: FieldName) => {
-    const errorMsg = validateField(name, form);
-    if (errorMsg) {
-      setErrors((prev) => ({ ...prev, [name]: errorMsg }));
-    }
+  /** Shows a step's errors and moves focus to its first invalid field. Returns true when the step is valid. */
+  const check = (index: number) => {
+    const found = stepErrors(index);
+    const coreNames = (STEP_FIELDS[index] ?? []) as string[];
+    setErrors((previous) => {
+      const next = { ...previous };
+      for (const name of coreNames) delete next[name as FieldName];
+      for (const [name, message] of Object.entries(found)) if (coreNames.includes(name)) next[name as FieldName] = message;
+      return next;
+    });
+    if (index === 1) setExtraErrors(validateExtras(extras, days));
+    const first = Object.keys(found)[0];
+    if (!first) return true;
+    focusField.current = FOCUS_ID[first] ?? first;
+    return false;
   };
+  const goTo = (index: number) => { setStep(index); setFocusTick((tick) => tick + 1); };
 
-  // Debounced fee calculation
-  const triggerEstimate = useCallback(
-    async (currentForm: SendParcelForm) => {
-      const parsed = parseWeight(currentForm.weightKg);
-      if (parsed === null) {
-        setFeeEstimateResult(null);
-        setEstimating(false);
-        setEstimateError(null);
+  const confirm = async () => {
+    for (const index of [0, 1]) {
+      if (!check(index)) {
+        goTo(index);
+        showToast({ title: index === 0 ? 'Some address details are missing' : 'Some parcel details are missing', type: 'error' });
         return;
       }
-
-      const seq = ++estimateSeqRef.current;
-      setEstimating(true);
-      setEstimateError(null);
-
-      try {
-        const response = await estimateFee({
-          weightKg: parsed,
-          destinationType: currentForm.destinationType,
-          parcelSize: currentForm.parcelSize,
-        });
-
-        // Ignore stale responses
-        if (seq !== estimateSeqRef.current) return;
-
-        setFeeEstimateResult(response);
-      } catch {
-        if (seq !== estimateSeqRef.current) return;
-        setFeeEstimateResult(null);
-        setEstimateError('Unable to calculate fee. Please tap retry.');
-      } finally {
-        if (seq === estimateSeqRef.current) {
-          setEstimating(false);
-        }
-      }
-    },
-    []
-  );
-
-  const formRef = useRef(form);
-  formRef.current = form;
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void triggerEstimate(formRef.current);
-    }, 350);
-
-    return () => clearTimeout(timer);
-  }, [
-    form.pickupAddress,
-    form.pickupPhone,
-    form.destinationType,
-    form.dropoffAddress,
-    form.recipientName,
-    form.recipientPhone,
-    form.parcelSize,
-    form.weightKg,
-    triggerEstimate,
-  ]);
-
-  // Handle Step 1 -> Step 2
-  const handleProceedToReview = (e: React.FormEvent) => {
-    e.preventDefault();
-    const validationErrors = validateForm(form);
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      setTimeout(() => document.getElementById(Object.keys(validationErrors)[0])?.focus(), 0);
+    }
+    if (!agree) {
+      setAgreeError(true);
+      focusField.current = 'send-agree'; setFocusTick((tick) => tick + 1);
+      showToast({ title: 'Please confirm there are no prohibited items', type: 'error' });
       return;
     }
-
-    if (!feeEstimateResult || estimating || estimateError) {
+    if (!quoteCurrent || !quote) {
+      showToast({ title: quoteFailed ? 'We could not get the price. Retry the fee, then book.' : 'Getting your price. Try again in a moment.', type: 'error' });
       return;
     }
-
-    setErrors({});
-    setServerErrorBanner(null);
-    setBookingError(null);
-    // Keep idempotency key stable for this booking attempt
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current = generateIdempotencyKey();
-    }
-    setStep(2);
-  };
-
-  // Handle Confirm Booking in Step 2
-  const handleConfirmBooking = async () => {
-    if (bookingInFlightRef.current || bookingLoading) return;
-
-    bookingInFlightRef.current = true;
-    setBookingLoading(true);
-    setBookingError(null);
-
+    if (inFlight.current) return;
+    const request = bookingRequest(form, extras, days);
+    const signature = JSON.stringify(request);
+    // One key per booking attempt: a retry of the same details reuses it, changed details get a new one.
+    if (!attempt.current || attempt.current.signature !== signature) attempt.current = { signature, key: newIdempotencyKey() };
+    inFlight.current = true; setSubmitting(true); setBookingError(null); setBanner('');
     try {
-      const result = await createDelivery(
-        {
-          sender: {
-            name: auth?.user?.name?.trim() || 'Customer',
-            phone: form.pickupPhone.trim(),
-            address: form.pickupAddress.trim(),
-          },
-          recipient: {
-            name: form.recipientName.trim(),
-            phone: form.recipientPhone.trim(),
-            address: form.dropoffAddress.trim(),
-          },
-          parcel: {
-            category:
-              form.parcelSize === 'SMALL'
-                ? 'Small Box'
-                : form.parcelSize === 'LARGE'
-                  ? 'Large Box'
-                  : 'Medium Box',
-            weightKg: Number(form.weightKg),
-            size: form.parcelSize,
-          },
-          destinationType: form.destinationType,
-        },
-        {
-          idempotencyKey: idempotencyKeyRef.current,
-        }
-      );
-
-      idempotencyKeyRef.current = generateIdempotencyKey();
-      await invalidateAfterBooking(queryClient);
-      setBookedParcel(result);
-      setStep(3);
-    } catch (err: unknown) {
-      const bError = toBookingError(err);
-      setBookingError(bError);
-
-      // On 409 conflict: rotate idempotency key so the next attempt uses a fresh key
-      if (bError.kind === 'conflict') {
-        idempotencyKeyRef.current = generateIdempotencyKey();
-      }
-
-      // On 422 server validation errors: return to Step 1 and map errors
-      if (bError.kind === 'validation') {
-        const { fieldErrors, unmapped } = mapServerFieldErrors(bError.fieldErrors);
+      const result = await customerApi.createDelivery(request, { idempotencyKey: attempt.current.key });
+      attempt.current = null;
+      setBooking({ result, quote, extras });
+      void Promise.all([
+        client.invalidateQueries({ queryKey: ['customer-dashboard'] }),
+        client.invalidateQueries({ queryKey: ['customer-parcels'] }),
+        client.invalidateQueries({ queryKey: ['customer-receipts'] }),
+        invalidateAfterBooking(client),
+      ]);
+    } catch (error) {
+      const failure = customerApi.toBookingError(error);
+      setBookingError(failure);
+      if (failure.kind === 'conflict') attempt.current = null;
+      if (failure.kind === 'validation') {
+        const { fieldErrors, unmapped } = mapServerFieldErrors(failure.fieldErrors);
         setErrors(fieldErrors);
-        if (unmapped.length > 0 || Object.keys(fieldErrors).length === 0) {
-          setServerErrorBanner(
-            'Some booking details are missing or invalid. Please check your details.'
-          );
-        } else {
-          setServerErrorBanner(bError.message || 'Please correct the highlighted fields.');
-        }
-        setStep(1);
+        const target = STEP_FIELDS.findIndex((names) => names.some((name) => fieldErrors[name]));
+        setBanner(unmapped.length || target < 0 ? 'Some booking details are missing or invalid. Please check your details.' : failure.message || 'Please correct the highlighted fields.');
+        if (target >= 0) { focusField.current = STEP_FIELDS[target]!.find((name) => fieldErrors[name]) ?? null; goTo(target); }
       }
     } finally {
-      bookingInFlightRef.current = false;
-      setBookingLoading(false);
+      inFlight.current = false; setSubmitting(false);
     }
   };
 
-  const handleResetForm = () => {
-    setForm(EMPTY_FORM);
-    setErrors({});
-    setServerErrorBanner(null);
-    setFeeEstimateResult(null);
-    setBookingError(null);
-    setBookedParcel(null);
-    idempotencyKeyRef.current = generateIdempotencyKey();
-    setStep(1);
+  const next = (event?: FormEvent) => {
+    event?.preventDefault();
+    if (step < 2) { if (check(step)) goTo(step + 1); else setFocusTick((tick) => tick + 1); return; }
+    void confirm();
   };
 
-  // Can review if inputs have a valid quote for the current form state
-  const currentWeightNum = parseWeight(form.weightKg);
-  const canProceedToReview = Boolean(
-    currentWeightNum !== null &&
-      feeEstimateResult &&
-      !estimating &&
-      !estimateError
-  );
+  const sendAnother = () => {
+    setForm((previous) => ({ ...EMPTY_FORM, senderName: previous.senderName, pickupAddress: previous.pickupAddress, pickupPhone: previous.pickupPhone }));
+    setExtras(defaultExtras(new Date()));
+    setErrors({}); setExtraErrors({}); setAgree(false); setAgreeError(false); setBanner(''); setBookingError(null); setBooking(null);
+    attempt.current = null;
+    goTo(0);
+  };
+
+  // Steps before the current one show ✓ or a red "!"; once booked, all three are done.
+  const current = booking ? STEP_LABELS.length : step;
+  const steps = STEP_LABELS.map((label, index) => ({ label, state: index < current ? (booking || stepComplete(index) ? 'ok' as const : 'warn' as const) : 'todo' as const }));
+  const blocked = bookingError?.kind === 'unauthorized' || bookingError?.kind === 'forbidden';
+  const day = days.find((entry) => entry.value === extras.pickupDay);
 
   return (
-    <div className="sd-grid-12">
-      {/* Page Title & Subtitle */}
-      <div className="sd-col-span-12 sd-page-header">
-        <h1 className="sd-page-title">Send a parcel</h1>
-        <p className="sd-page-subtitle">
-          Island-wide pickup and delivery. You see the fee before you confirm.
-        </p>
-      </div>
-
-      {/* =====================================================================
-          Left Card (span 7): 3-step indicator + step views
-          ===================================================================== */}
-      <Card span={7}>
-        <CardHeader>
-          <div style={{ width: '100%' }}>
-            {/* 3-Step Indicator Pills */}
-            <ol className="sd-step-pills" aria-label="Booking steps" style={{ marginBottom: '16px' }}>
-              <li aria-current={step === 1 ? 'step' : undefined} className={`sd-step-pill ${step === 1 ? 'is-active' : step > 1 ? 'is-done' : ''}`}>
-                1 Details
-              </li>
-              <li aria-current={step === 2 ? 'step' : undefined} className={`sd-step-pill ${step === 2 ? 'is-active' : step > 2 ? 'is-done' : ''}`}>
-                2 Review
-              </li>
-              <li aria-current={step === 3 ? 'step' : undefined} className={`sd-step-pill ${step === 3 ? 'is-active' : ''}`}>
-                3 Booked
-              </li>
-            </ol>
-            <h2 className="sr-only" tabIndex={-1} ref={stepTitle}>
-              {step === 1 && 'Send a Parcel'}
-              {step === 2 && 'Review Your Delivery'}
-              {step === 3 && 'Delivery Confirmed!'}
-            </h2>
-          </div>
-        </CardHeader>
-
-        <CardContent>
-          {/* Server Error Banner if 422 returned to Step 1 */}
-          {serverErrorBanner && (
-            <div className="sd-inline-alert sd-inline-alert-error" role="alert">
-              <CircleAlertIcon size={18} />
-              <span>{serverErrorBanner}</span>
-            </div>
-          )}
-
-          {/* STEP 1: Details */}
-          {step === 1 && (
-            <form onSubmit={handleProceedToReview} noValidate>
-              <div className="sd-form-grid-2">
-                {/* Pickup Address (full width) */}
-                <div className="sd-grid-col-full">
-                  <Field
-                    label="Pickup Address"
-                    id="pickupAddress"
-                    autoComplete="section-pickup street-address"
-                    value={form.pickupAddress}
-                    onChange={(e) => handleFieldChange('pickupAddress', e.target.value)}
-                    onBlur={() => handleFieldBlur('pickupAddress')}
-                    error={errors.pickupAddress}
-                    placeholder="Street address, building, floor..."
-                    required
-                  />
-                </div>
-
-                {/* Pickup Contact Phone */}
-                <div>
-                  <Field
-                    label="Pickup Contact Phone"
-                    id="pickupPhone"
-                    autoComplete="section-pickup tel"
-                    type="tel"
-                    value={form.pickupPhone}
-                    onChange={(e) => handleFieldChange('pickupPhone', e.target.value)}
-                    onBlur={() => handleFieldBlur('pickupPhone')}
-                    error={errors.pickupPhone}
-                    placeholder="077 123 4567"
-                    required
-                  />
-                </div>
-
-                {/* Destination Dropdown */}
-                <div className="sd-field">
-                  <label htmlFor="destinationType" className="sd-label">
-                    Destination <span className="sd-required-star" aria-hidden="true">*</span>
-                  </label>
-                  <BaseSelect
-                    id="destinationType"
-                    required
-                    className="sd-input sd-select"
-                    value={form.destinationType}
-                    onChange={(e) => handleFieldChange('destinationType', e.target.value)}
-                  >
-                    {DESTINATION_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </BaseSelect>
-                </div>
-
-                {/* Drop-off Address (full width) */}
-                <div className="sd-grid-col-full">
-                  <Field
-                    label="Drop-off Address"
-                    id="dropoffAddress"
-                    autoComplete="section-recipient street-address"
-                    value={form.dropoffAddress}
-                    onChange={(e) => handleFieldChange('dropoffAddress', e.target.value)}
-                    onBlur={() => handleFieldBlur('dropoffAddress')}
-                    error={errors.dropoffAddress}
-                    placeholder="Recipient street address, city..."
-                    required
-                  />
-                </div>
-
-                {/* Recipient Name */}
-                <div>
-                  <Field
-                    label="Recipient Name"
-                    id="recipientName"
-                    autoComplete="section-recipient name"
-                    value={form.recipientName}
-                    onChange={(e) => handleFieldChange('recipientName', e.target.value)}
-                    onBlur={() => handleFieldBlur('recipientName')}
-                    error={errors.recipientName}
-                    placeholder="Full name"
-                    required
-                  />
-                </div>
-
-                {/* Recipient Phone */}
-                <div>
-                  <Field
-                    label="Recipient Phone"
-                    id="recipientPhone"
-                    autoComplete="section-recipient tel"
-                    type="tel"
-                    value={form.recipientPhone}
-                    onChange={(e) => handleFieldChange('recipientPhone', e.target.value)}
-                    onBlur={() => handleFieldBlur('recipientPhone')}
-                    error={errors.recipientPhone}
-                    placeholder="071 987 6543"
-                    required
-                  />
-                </div>
-
-                {/* Parcel Size */}
-                <div className="sd-field">
-                  <label htmlFor="parcelSize" className="sd-label">
-                    Parcel Size <span className="sd-required-star" aria-hidden="true">*</span>
-                  </label>
-                  <BaseSelect
-                    id="parcelSize"
-                    required
-                    className="sd-input sd-select"
-                    value={form.parcelSize}
-                    onChange={(e) => handleFieldChange('parcelSize', e.target.value)}
-                  >
-                    {SIZE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </BaseSelect>
-                </div>
-
-                {/* Weight kg */}
-                <div>
-                  <Field
-                    label="Weight (kg)"
-                    id="weightKg"
-                    type="number"
-                    step="0.1"
-                    min="0.1"
-                    max="20"
-                    value={form.weightKg}
-                    onChange={(e) => handleFieldChange('weightKg', e.target.value)}
-                    onBlur={() => handleFieldBlur('weightKg')}
-                    error={errors.weightKg}
-                    placeholder="e.g. 1.5"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div style={{ marginTop: '24px' }}>
-                <Button
-                  type="submit"
-                  variant="accent"
-                  disabled={!canProceedToReview}
-                  style={{ borderRadius: '9999px', padding: '10px 24px' }}
-                >
-                  Review &amp; see fee
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {/* STEP 2: Review */}
-          {step === 2 && (
-            <div>
-              {/* 503 / Timeout / Network Error with Retry */}
-              {bookingError?.kind === 'unavailable' && (
-                <div className="sd-inline-alert sd-inline-alert-error" role="alert">
-                  <CircleAlertIcon size={18} />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: 0, fontWeight: 600 }}>{bookingError.message}</p>
-                    <p style={{ margin: '4px 0 0', fontSize: '12px' }}>
-                      All your data is safe. Click retry to attempt booking again.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="small"
-                    onClick={handleConfirmBooking}
-                    disabled={bookingLoading}
-                  >
-                    Retry booking
-                  </Button>
-                </div>
-              )}
-
-              {/* 400 Bad Request */}
-              {bookingError?.kind === 'bad_request' && (
-                <div className="sd-inline-alert sd-inline-alert-error" role="alert">
-                  <CircleAlertIcon size={18} />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: 0, fontWeight: 600 }}>{bookingError.message}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* 401 Session Expired (no retry; re-authenticate) */}
-              {bookingError?.kind === 'unauthorized' && (
-                <div className="sd-inline-alert sd-inline-alert-error" role="alert">
-                  <CircleAlertIcon size={18} />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: 0, fontWeight: 600 }}>Session expired</p>
-                    <p style={{ margin: '4px 0 0', fontSize: '12px' }}>
-                      {bookingError.message}
-                    </p>
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="small"
-                    onClick={() => {
-                      navigate('/login', { state: { from: '/customer/send' } });
-                    }}
-                  >
-                    Sign in again
-                  </Button>
-                </div>
-              )}
-
-              {/* 403 Forbidden (no retry) */}
-              {bookingError?.kind === 'forbidden' && (
-                <div className="sd-inline-alert sd-inline-alert-error" role="alert">
-                  <CircleAlertIcon size={18} />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: 0, fontWeight: 600 }}>{bookingError.message}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* 409 Conflict (key rotated) */}
-              {bookingError?.kind === 'conflict' && (
-                <div className="sd-inline-alert sd-inline-alert-error" role="alert">
-                  <CircleAlertIcon size={18} />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: 0, fontWeight: 600 }}>{bookingError.message}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Unexpected Booking Error */}
-              {bookingError?.kind === 'unknown' && (
-                <div className="sd-inline-alert sd-inline-alert-error" role="alert">
-                  <CircleAlertIcon size={18} />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: 0 }}>{bookingError.message}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Summary Rows */}
-              <div className="sd-review-list">
-                <div className="sd-review-row">
-                  <span className="sd-review-label">Pickup</span>
-                  <span className="sd-review-value">{form.pickupAddress} ({form.pickupPhone})</span>
-                </div>
-                <div className="sd-review-row">
-                  <span className="sd-review-label">Drop-off</span>
-                  <span className="sd-review-value">{form.dropoffAddress}</span>
-                </div>
-                <div className="sd-review-row">
-                  <span className="sd-review-label">Recipient</span>
-                  <span className="sd-review-value">{form.recipientName} ({form.recipientPhone})</span>
-                </div>
-                <div className="sd-review-row">
-                  <span className="sd-review-label">Parcel</span>
-                  <span className="sd-review-value">
-                    {SIZE_OPTIONS.find((s) => s.value === form.parcelSize)?.label} • {form.weightKg} kg
-                  </span>
-                </div>
-                {feeEstimateResult && (
-                  <>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Base fee</span>
-                      <span className="sd-review-value">
-                        {formatMoney(feeEstimateResult.breakdown.baseFee, feeEstimateResult.currency)}
-                      </span>
-                    </div>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Weight charge</span>
-                      <span className="sd-review-value">
-                        {formatMoney(feeEstimateResult.breakdown.weightFee, feeEstimateResult.currency)}
-                      </span>
-                    </div>
-                    {Boolean(feeEstimateResult.breakdown.distanceSurcharge) && (
-                      <div className="sd-review-row">
-                        <span className="sd-review-label">Surcharge</span>
-                        <span className="sd-review-value">
-                          {formatMoney(
-                            feeEstimateResult.breakdown.distanceSurcharge || 0,
-                            feeEstimateResult.currency
-                          )}
-                        </span>
-                      </div>
-                    )}
-                  </>
-                )}
-                <div className="sd-review-row is-total">
-                  <span className="sd-review-label" style={{ fontWeight: 700, color: 'var(--ink)' }}>
-                    Total
-                  </span>
-                  <span className="sd-review-value" style={{ fontWeight: 700, fontSize: '18px' }}>
-                    {feeEstimateResult
-                      ? feeEstimateResult.formattedFee ||
-                        formatMoney(feeEstimateResult.fee, feeEstimateResult.currency)
-                      : ''}
-                  </span>
-                </div>
-              </div>
-
-              {/* Step 2 Actions */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Button
-                  variant="outline"
-                  onClick={() => setStep(1)}
-                  disabled={bookingLoading}
-                >
-                  Back
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={handleConfirmBooking}
-                  disabled={
-                    bookingLoading ||
-                    bookingError?.kind === 'unauthorized' ||
-                    bookingError?.kind === 'forbidden'
-                  }
-                  loading={bookingLoading}
-                >
-                  {bookingLoading ? 'Booking...' : 'Confirm delivery'}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: Booked */}
-          {step === 3 && bookedParcel && (
-            <div className="sd-booked-card">
-              <div style={{ color: 'var(--ink)' }}>
-                <CircleCheckIcon size={48} />
-              </div>
-
-              <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>
-                Shipment Booked Successfully
-              </h3>
-              <p style={{ margin: 0, color: 'var(--mute)', fontSize: '14px' }}>
-                Courier pickup has been scheduled for your doorstep.
-              </p>
-
-              {/* Exact tracking reference as returned by the server */}
-              <div className="sd-booked-ref-box" aria-label="Assigned Tracking Reference">
-                {bookedParcel.trackingRef}
-              </div>
-
-              {typeof bookedParcel.fee === 'number' && (
-                <p style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>
-                  Confirmed fee: {formatMoney(bookedParcel.fee, bookedParcel.currency)}
-                </p>
-              )}
-
-              {typeof bookedParcel.fee === 'number' &&
-                feeEstimateResult &&
-                bookedParcel.fee !== feeEstimateResult.fee && (
-                  <div className="sd-inline-alert" role="status">
-                    <CircleAlertIcon size={18} />
-                    <span>
-                      Note: The confirmed fee ({formatMoney(bookedParcel.fee, bookedParcel.currency)})
-                      differs from the earlier quote (
-                      {formatMoney(feeEstimateResult.fee, feeEstimateResult.currency)}).
-                    </span>
-                  </div>
-                )}
-
-              <p style={{ margin: 0, color: 'var(--mute)', fontSize: '13px' }}>
-                Save this tracking number to follow live hub dispatch updates.
-              </p>
-
-              <div style={{ display: 'flex', gap: '12px', marginTop: '8px', flexWrap: 'wrap' }}>
-                <Button
-                  variant="accent"
-                  onClick={() => navigate(`/customer/track/${bookedParcel.trackingRef}`)}
-                  icon={<SendIcon size={16} />}
-                >
-                  Track parcel
-                </Button>
-                <Button variant="outline" onClick={handleResetForm}>
-                  Send another
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* =====================================================================
-          Right Card (span 5): Fee Estimate
-          ===================================================================== */}
-      <Card span={5}>
-        <div style={{ fontSize: '20px', fontWeight: 600, marginBottom: '4px' }}>Fee estimate</div>
-        <div style={{ fontSize: '13px', color: 'var(--mute)', marginBottom: '18px' }}>Estimate ready.</div>
-
-        <div className="sd-fee-card">
-          {/* Loading State */}
-          {estimating && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '18px 0' }}>
-              <Spinner size="small" />
-              <span style={{ fontSize: '14px', color: 'var(--mute)' }}>Calculating your fee...</span>
-            </div>
-          )}
-
-          {/* Error State with Retry Button */}
-          {!estimating && estimateError && (
-            <div style={{ padding: '14px 0' }} role="alert">
-              <p style={{ color: 'var(--err)', margin: '0 0 10px', fontSize: '13px' }}>
-                {estimateError}
-              </p>
-              <Button
-                variant="outline"
-                size="small"
-                onClick={() => void triggerEstimate(form)}
-              >
-                Retry estimate
-              </Button>
-            </div>
-          )}
-
-          {/* Empty Hint State (e.g. invalid or empty weight) */}
-          {!estimating && !estimateError && !feeEstimateResult && (
-            <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--mute)' }}>
-              <p style={{ margin: 0, fontSize: '14px' }}>
-                Enter parcel size, weight, and destination to see your live rate.
-              </p>
-            </div>
-          )}
-
-          {/* Success State Breakdown */}
-          {!estimating && !estimateError && feeEstimateResult && (
-            <>
-              <div className="sd-fee-breakdown" aria-label="Fee breakdown">
-                <div
-                  className="sd-fee-row"
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    padding: '8px 0',
-                    borderBottom: '1px solid var(--line)',
-                  }}
-                >
-                  <span style={{ color: 'var(--mute)' }}>Base fee</span>
-                  <span style={{ fontWeight: 500 }}>
-                    {formatMoney(feeEstimateResult.breakdown.baseFee, feeEstimateResult.currency)}
-                  </span>
-                </div>
-                <div
-                  className="sd-fee-row"
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    padding: '8px 0',
-                    borderBottom: '1px solid var(--line)',
-                  }}
-                >
-                  <span style={{ color: 'var(--mute)' }}>Weight charge</span>
-                  <span style={{ fontWeight: 500 }}>
-                    {formatMoney(feeEstimateResult.breakdown.weightFee, feeEstimateResult.currency)}
-                  </span>
-                </div>
-                <div
-                  className="sd-fee-row"
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    padding: '8px 0',
-                    borderBottom: '1px solid var(--line)',
-                  }}
-                >
-                  <span style={{ color: 'var(--mute)' }}>Distance surcharge</span>
-                  <span style={{ fontWeight: 500 }}>
-                    {formatMoney(
-                      feeEstimateResult.breakdown.distanceSurcharge || 0,
-                      feeEstimateResult.currency
-                    )}
-                  </span>
-                </div>
-                <div
-                  className="sd-fee-row is-total"
-                  style={{ borderTop: 'none', margin: '20px 0 6px' }}
-                >
-                  <span className="sr-only">Total fee</span>
-                  <div
-                    style={{
-                      fontSize: '36px',
-                      fontWeight: 400,
-                      color: 'var(--ink)',
-                      letterSpacing: '-0.5px',
-                    }}
-                  >
-                    {feeEstimateResult.formattedFee ||
-                      formatMoney(feeEstimateResult.fee, feeEstimateResult.currency)}
-                  </div>
-                  <span className="sr-only">
-                    {feeEstimateResult.formattedFee ||
-                      formatMoney(feeEstimateResult.fee, feeEstimateResult.currency)}
-                  </span>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  fontSize: '12px',
-                  color: 'var(--mute)',
-                  lineHeight: 1.4,
-                  marginBottom: '24px',
-                }}
-              >
-                The fee comes from the pricing service and is locked when you confirm.
-              </div>
-            </>
-          )}
+    <div className="sw-page">
+      <div className="sw-head">
+        <div>
+          <p className="sw-crumb">Send parcel</p>
+          <h1 className="sw-h1">Book a <em className="sw-serif">doorstep pickup</em></h1>
+          <p className="sw-sub">Island-wide pickup and delivery. You see the fee before you confirm.</p>
         </div>
-      </Card>
+      </div>
+      <div className="sw-grid">
+        <div className="sw-c8">
+          <WizardSteps steps={steps} current={current} onSelect={(index) => { if (index !== step) goTo(index); }} disabled={!!booking} />
+          <Card>
+            <form className="sw-card-b" noValidate onSubmit={next} aria-label="Book a pickup">
+              {booking ? (
+                <Booked booking={booking} days={days} doneRef={doneRef} onSendAnother={sendAnother} destinationType={form.destinationType} />
+              ) : (
+                <div ref={paneRef} tabIndex={-1} className="sw-wpane" key={step} role="group" aria-label={`Step ${step + 1} of 3: ${STEP_LABELS[step]}`}>
+                  {banner && <div className="sw-alert" role="alert"><AlertCircle {...iconProps} /><div>{banner}</div></div>}
+                  {step === 0 && <AddressesStep form={form} errors={errors} update={update} blur={blur} />}
+                  {step === 1 && (
+                    <ParcelStep form={form} errors={errors} update={update} blur={blur} extras={extras} extraErrors={extraErrors}
+                      updateExtras={updateExtras} days={days} now={now} />
+                  )}
+                  {step === 2 && (
+                    <ReviewStep form={form} extras={extras} day={day} quote={quote} quoteLoading={quoteLoading} quoteFailed={quoteFailed}
+                      onRetryQuote={() => void estimate.refetch()} onEdit={goTo} onPayment={(payment) => updateExtras({ payment })}
+                      agree={agree} agreeError={agreeError} onAgree={(value) => { setAgree(value); if (value) setAgreeError(false); }}
+                      bookingError={bookingError} submitting={submitting} onRetry={() => void confirm()} onSignIn={() => void login('/customer/send')} />
+                  )}
+                </div>
+              )}
+              {!booking && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 18 }}>
+                  <Button variant="ghost" onClick={() => goTo(step - 1)} style={{ visibility: step === 0 ? 'hidden' : 'visible' }} disabled={submitting} aria-hidden={step === 0 || undefined} tabIndex={step === 0 ? -1 : undefined}>
+                    <ArrowLeft {...iconProps} />Back
+                  </Button>
+                  <Button variant="accent" type="submit" disabled={submitting || (step === 2 && blocked)} aria-busy={submitting || undefined}>
+                    {step === 0 && <>Continue to parcel details <ArrowRight {...iconProps} /></>}
+                    {step === 1 && <>Review booking <ArrowRight {...iconProps} /></>}
+                    {step === 2 && (submitting ? <>Booking…</> : <>Confirm &amp; book pickup <Check {...iconProps} /></>)}
+                  </Button>
+                </div>
+              )}
+            </form>
+          </Card>
+        </div>
+        <aside className="sw-c4" aria-label="Fee summary">
+          <SendFeeSummary quote={quote} loading={quoteLoading} failed={quoteFailed} onRetry={() => void estimate.refetch()} retrying={estimate.isFetching} />
+        </aside>
+      </div>
     </div>
   );
+}
+
+type StepProps = {
+  form: SendParcelForm; errors: FieldErrors; update: (name: FieldName, value: string) => void; blur: (name: FieldName) => void;
 };
+
+function TextField({ name, label, form, errors, update, blur, ...input }: StepProps & {
+  name: FieldName; label: string; placeholder?: string; autoComplete?: string; type?: string; inputMode?: 'tel' | 'decimal';
+}) {
+  const error = errors[name];
+  return (
+    <Field id={name} label={label} error={error}>
+      <Input id={name} value={form[name]} invalid={!!error} required aria-describedby={describedBy(name, error)}
+        onChange={(event) => update(name, event.target.value)} onBlur={() => blur(name)} {...input} />
+    </Field>
+  );
+}
+
+function AddressesStep(props: StepProps) {
+  return (
+    <>
+      <h2 className="sw-sub-h"><MapPin {...iconProps} />Pickup</h2>
+      <TextField {...props} name="pickupAddress" label="Pickup address" placeholder="Street address, building, floor…" autoComplete="section-pickup street-address" />
+      <div className="sw-row2">
+        <TextField {...props} name="senderName" label="Contact name" autoComplete="section-pickup name" />
+        <TextField {...props} name="pickupPhone" label="Contact phone" placeholder="077 123 4567" type="tel" inputMode="tel" autoComplete="section-pickup tel" />
+      </div>
+      <hr className="sw-sep" />
+      <h2 className="sw-sub-h"><Home {...iconProps} />Drop-off</h2>
+      <TextField {...props} name="dropoffAddress" label="Drop-off address" placeholder="Recipient street address, city…" autoComplete="section-recipient street-address" />
+      <div className="sw-row2">
+        <TextField {...props} name="recipientName" label="Recipient name" placeholder="Full name" autoComplete="section-recipient name" />
+        <TextField {...props} name="recipientPhone" label="Recipient phone" placeholder="071 987 6543" type="tel" inputMode="tel" autoComplete="section-recipient tel" />
+      </div>
+    </>
+  );
+}
+
+function ParcelStep({ extras, extraErrors, updateExtras, days, now, ...props }: StepProps & {
+  extras: BookingExtras; extraErrors: ExtraErrors; updateExtras: (patch: Partial<BookingExtras>) => void; days: PickupDay[]; now: Date;
+}) {
+  const { form, errors, update, blur } = props;
+  const weightError = errors.weightKg;
+  const day = days.find((entry) => entry.value === extras.pickupDay);
+  const open = availableSlots(day, now);
+  const room = noteRoom(extras, days);
+  const used = codePoints(extras.note.trim());
+  const changeDay = (value: string) => {
+    const slots = availableSlots(days.find((entry) => entry.value === value), now);
+    updateExtras({ pickupDay: value, ...(slots.includes(extras.slot) ? {} : { slot: slots[0] ?? extras.slot }) });
+  };
+  return (
+    <>
+      <h2 className="sw-sub-h" id="send-size"><Package {...iconProps} />Size &amp; weight</h2>
+      <Segmented label="Parcel size" value={form.parcelSize} onChange={(value) => update('parcelSize', value)} options={SIZES} columns={3} />
+      <div className="sw-row2" style={{ marginTop: 14 }}>
+        <Field id="weightKg" label="Weight (kg)" error={weightError}>
+          <Input id="weightKg" type="number" inputMode="decimal" min={0.1} max={20} step={0.1} required value={form.weightKg} invalid={!!weightError}
+            aria-describedby={describedBy('weightKg', weightError)} onChange={(event) => update('weightKg', event.target.value)} onBlur={() => blur('weightKg')} />
+        </Field>
+        <Field id="destinationType" label="Destination">
+          <Select id="destinationType" value={form.destinationType} onChange={(event) => update('destinationType', event.target.value)}>
+            <option value="OTHER_DISTRICT">Another district</option>
+            <option value="SAME_CITY">Same city</option>
+          </Select>
+        </Field>
+      </div>
+      <hr className="sw-sep" />
+      <h2 className="sw-sub-h" id="send-contents"><Receipt {...iconProps} />What are you sending?</h2>
+      <ChoiceChips className="sw-field" type="radio" name="send-contents" labelledBy="send-contents" options={CONTENTS} value={extras.contents}
+        onChange={(value) => updateExtras({ contents: value as string })} />
+      <div className="sw-row2">
+        <Field id="declaredValue" label="Declared value" optional="(optional)" hint="Noted on your booking for reference." error={extraErrors.declaredValue}>
+          <div className="sw-money"><span aria-hidden="true">LKR</span>
+            <Input id="declaredValue" type="number" inputMode="decimal" min={0} step={100} placeholder="0" value={extras.declaredValue}
+              invalid={!!extraErrors.declaredValue} aria-describedby={describedBy('declaredValue', extraErrors.declaredValue, true)}
+              onChange={(event) => updateExtras({ declaredValue: event.target.value })} />
+          </div>
+        </Field>
+        <div className="sw-field">
+          <span className="sw-label" id="send-handling">Handling</span>
+          <ChoiceChips type="checkbox" name="send-handling" labelledBy="send-handling" options={HANDLING} value={extras.handling}
+            onChange={(value) => updateExtras({ handling: value as string[] })} />
+        </div>
+      </div>
+      <hr className="sw-sep" />
+      <h2 className="sw-sub-h"><Calendar {...iconProps} />Pickup time</h2>
+      <div className="sw-row2">
+        <Field id="pickupDay" label="Pickup date" hint="Choose an available date" error={extraErrors.pickupDay}>
+          <Input id="pickupDay" type="date" value={extras.pickupDay} min={days[0]?.value} max={days.at(-1)?.value}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (days.some((entry) => entry.value === value)) changeDay(value);
+            }} />
+        </Field>
+        <div className="sw-field">
+          <span className="sw-label" aria-hidden="true">Time slot</span>
+          <Segmented label="Time slot" value={extras.slot} onChange={(slot) => updateExtras({ slot })} columns={3}
+            options={SLOTS.map((slot) => ({ value: slot.value, label: slot.label, sub: slot.sub, disabled: !open.includes(slot.value) }))} />
+        </div>
+      </div>
+      <Field id="courierNote" label="Note for the courier" optional="(optional)" error={extraErrors.note}
+        hint={<span className="sw-counter">{Math.max(0, room - used)} characters left</span>}>
+        <Textarea id="courierNote" style={{ minHeight: 80 }} placeholder="Gate code, landmark, best time to call…" value={extras.note}
+          invalid={!!extraErrors.note} aria-describedby={describedBy('courierNote', extraErrors.note, true)}
+          onChange={(event) => updateExtras({ note: event.target.value })} />
+      </Field>
+    </>
+  );
+}
+
+function ReviewStep({ form, extras, day, quote, quoteLoading, quoteFailed, onRetryQuote, onEdit, onPayment, agree, agreeError, onAgree, bookingError, submitting, onRetry, onSignIn }: {
+  form: SendParcelForm; extras: BookingExtras; day?: PickupDay; quote?: FeeEstimateResponse; quoteLoading: boolean; quoteFailed: boolean; onRetryQuote: () => void;
+  onEdit: (step: number) => void; onPayment: (payment: BookingExtras['payment']) => void; agree: boolean; agreeError: boolean; onAgree: (value: boolean) => void;
+  bookingError: BookingError | null; submitting: boolean; onRetry: () => void; onSignIn: () => void;
+}) {
+  const value = parseDeclaredValue(extras.declaredValue);
+  const destination = DESTINATION_OPTIONS.find((entry) => entry.value === form.destinationType)?.label;
+  const edit = (target: number, what: string) => (
+    <Button variant="ghost" size="sm" onClick={() => onEdit(target)} aria-label={`Edit ${what}`}><Pencil {...iconProps} />Edit</Button>
+  );
+  return (
+    <>
+      <h2 className="sw-card-t">Review &amp; confirm</h2>
+      <p className="sw-card-d" style={{ marginBottom: 16 }}>Check the details below. You can edit any section before booking.</p>
+      <BookingAlert error={bookingError} submitting={submitting} onRetry={onRetry} onSignIn={onSignIn} />
+      <section className="sw-rv" aria-labelledby="rv-route">
+        <div className="sw-rv-h"><h3 id="rv-route"><MapPin {...iconProps} />Route</h3>{edit(0, 'route')}</div>
+        <div className="sw-rv-route">
+          <span className="dotc" aria-hidden="true" />
+          <p><small>Pickup</small>{shown(form.pickupAddress)}<span>{shown(form.senderName)} · {shown(form.pickupPhone)}</span></p>
+          <span className="vl" aria-hidden="true" /><span />
+          <span className="dotc end" aria-hidden="true" />
+          <p><small>Drop-off · {destination}</small>{shown(form.dropoffAddress)}<span>{shown(form.recipientName)} · {shown(form.recipientPhone)}</span></p>
+        </div>
+      </section>
+      <section className="sw-rv" aria-labelledby="rv-parcel">
+        <div className="sw-rv-h"><h3 id="rv-parcel"><Package {...iconProps} />Parcel</h3>{edit(1, 'parcel')}</div>
+        <dl className="sw-kv">
+          <div><dt>Size</dt><dd>{sizeLabel(form.parcelSize)}</dd></div>
+          <div><dt>Weight</dt><dd>{form.weightKg.trim() ? `${form.weightKg.trim()} kg` : <Missing />}</dd></div>
+          <div><dt>Contents</dt><dd>{extras.contents}</dd></div>
+          <div><dt>Declared value</dt><dd>{value ? formatMoney(value) : 'Not declared'}</dd></div>
+          <div><dt>Handling</dt><dd>{extras.handling.length ? extras.handling.join(', ') : 'Standard'}</dd></div>
+          <div><dt>Courier note</dt><dd>{extras.note.trim() || '—'}</dd></div>
+        </dl>
+      </section>
+      <section className="sw-rv" aria-labelledby="rv-time">
+        <div className="sw-rv-h"><h3 id="rv-time"><Calendar {...iconProps} />Pickup schedule</h3>{edit(1, 'pickup schedule')}</div>
+        <dl className="sw-kv">
+          <div><dt>Pickup date</dt><dd>{day?.label ?? <Missing />}</dd></div>
+          <div><dt>Time slot</dt><dd>{extras.slot}</dd></div>
+          <div><dt>Est. delivery</dt><dd>{deliveryDays(quote?.estimatedDays)}</dd></div>
+        </dl>
+      </section>
+      <section className="sw-rv" aria-labelledby="rv-pay">
+        <div className="sw-rv-h"><h3 id="rv-pay"><Wallet {...iconProps} />Payment method</h3></div>
+        <ChoiceCards name="send-payment" labelledBy="rv-pay" value={extras.payment} onChange={onPayment}
+          options={PAYMENTS.map((payment, index) => ({ ...payment, icon: PAYMENT_ICONS[payment.value], hot: index === 0 }))} />
+      </section>
+      <section className="sw-rv" aria-labelledby="rv-price">
+        <div className="sw-rv-h"><h3 id="rv-price"><Receipt {...iconProps} />Price</h3><Badge tone="ok">Fixed price</Badge></div>
+        {quoteFailed ? (
+          <div role="alert" className="sw-fee-row" style={{ alignItems: 'center' }}>
+            <span>Could not calculate the fee.</span>
+            <Button variant="ghost" size="sm" onClick={onRetryQuote}><RefreshCw {...iconProps} />Retry</Button>
+          </div>
+        ) : (
+          <FeeRows quote={quote} loading={quoteLoading} totalLabel="Total to pay"
+            labels={{ base: sizeLabel(form.parcelSize), weight: form.weightKg.trim() ? `${form.weightKg.trim()} kg` : undefined }} />
+        )}
+      </section>
+      <label className={cn('sw-agree', agreeError && 'bad')} htmlFor="send-agree">
+        <Checkbox id="send-agree" checked={agree} onChange={(event) => onAgree(event.target.checked)}
+          aria-invalid={agreeError || undefined} aria-describedby={agreeError ? 'send-agree-error' : undefined} />
+        <span>I confirm the parcel has <b>no prohibited items</b> (cash, weapons, flammables, live animals) and the details above are correct.</span>
+      </label>
+      {agreeError && <div className="sw-err-t" id="send-agree-error" role="alert">Confirm there are no prohibited items to book.</div>}
+    </>
+  );
+}
+
+function BookingAlert({ error, submitting, onRetry, onSignIn }: { error: BookingError | null; submitting: boolean; onRetry: () => void; onSignIn: () => void }) {
+  if (!error || error.kind === 'validation') return null;
+  if (error.kind === 'unauthorized') {
+    return (
+      <div className="sw-alert" role="alert"><AlertCircle {...iconProps} />
+        <div><b>Session expired</b><p>{error.message}</p></div>
+        <Button variant="dark" size="sm" onClick={onSignIn}>Sign in again</Button>
+      </div>
+    );
+  }
+  if (error.kind === 'unavailable') {
+    return (
+      <div className="sw-alert" role="alert"><AlertCircle {...iconProps} />
+        <div><b>{error.message}</b><p>Your details are kept. Retry to book again.</p></div>
+        <Button variant="outline" size="sm" onClick={onRetry} disabled={submitting}><RefreshCw {...iconProps} />Retry booking</Button>
+      </div>
+    );
+  }
+  return <div className="sw-alert" role="alert"><AlertCircle {...iconProps} /><div><b>{error.message}</b></div></div>;
+}
+
+function Booked({ booking, days, doneRef, onSendAnother, destinationType }: {
+  booking: { result: ParcelBookingResponse; quote: FeeEstimateResponse; extras: BookingExtras }; days: PickupDay[];
+  doneRef: RefObject<HTMLHeadingElement>; onSendAnother: () => void; destinationType: string;
+}) {
+  const { result, quote, extras } = booking;
+  const ref = result.trackingRef;
+  const day = days.find((entry) => entry.value === extras.pickupDay);
+  const when = !day ? 'on the chosen day' : day.offset === 0 ? 'today' : day.offset === 1 ? 'tomorrow' : `on ${day.short}`;
+  const fee = formatMoney(result.fee, result.currency);
+  const trackState: TrackLocationState = { justBooked: true, parcel: bookedParcel(result, destinationType) };
+  return (
+    <div className="sw-success">
+      <div className="big" aria-hidden="true"><Check {...iconProps} /></div>
+      <h2 className="sw-card-t" style={{ fontSize: 20 }} tabIndex={-1} ref={doneRef}>Pickup booked!</h2>
+      <p className="sw-dim">A courier will collect it {when} · {extras.slot}. Pay {fee} by {extras.payment.toLowerCase()}.</p>
+      {result.fee !== quote.fee && (
+        <p className="sw-dim" style={{ marginTop: 6 }}>The confirmed fee ({fee}) differs from the earlier quote ({formatMoney(quote.fee, quote.currency)}).</p>
+      )}
+      <div className="sw-refbox"><span className="sw-mono" aria-label="Tracking number">{ref}</span><CopyRefButton trackingRef={ref} /></div>
+      <div className="sw-actions" style={{ justifyContent: 'center' }}>
+        <ButtonLink variant="dark" to={`/customer/track/${encodeURIComponent(ref)}`} state={trackState}>Track this parcel</ButtonLink>
+        <ButtonLink variant="outline" to={`/customer/receipts?ref=${encodeURIComponent(ref)}`}>View receipt</ButtonLink>
+        <Button variant="ghost" onClick={onSendAnother}>Send another</Button>
+      </div>
+    </div>
+  );
+}

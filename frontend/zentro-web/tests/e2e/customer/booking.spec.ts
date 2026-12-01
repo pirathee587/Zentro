@@ -1,85 +1,67 @@
 import { test, expect } from '../fixtures/auth.fixture';
 import { BookingPage } from '../pages/BookingPage';
-import { TrackingPage } from '../pages/TrackingPage';
-import { HistoryPage } from '../pages/HistoryPage';
+import { mockSendBackend } from './sendMocks';
+
+const ADDRESSES = {
+  pickupAddress: 'No. 42, Flower Road, Colombo 07', pickupPhone: '077 123 4567',
+  dropoffAddress: 'No. 88, Havelock Road, Colombo 05', recipientName: 'Kamal Perera', recipientPhone: '071 987 6543',
+};
 
 test.describe('Customer Booking E2E Journey', () => {
-  test('Complete Happy Path: Details -> Review -> Booked -> Tracking -> History', async ({
-    authenticatedPage,
-  }) => {
-    const bookingPage = new BookingPage(authenticatedPage);
-    const trackingPage = new TrackingPage(authenticatedPage);
-    const historyPage = new HistoryPage(authenticatedPage);
+  test('Addresses → Parcel details → Review → Booked → Track → History', async ({ authenticatedPage: page }) => {
+    const backend = await mockSendBackend(page);
+    const booking = new BookingPage(page);
+    await booking.goto();
+    await expect(booking.field('Contact name')).toHaveValue('Zentro Customer');
+    await booking.fillAddresses(ADDRESSES);
+    await booking.fillParcel('2.5', 'LKR 945');
+    await booking.destinationSelect.selectOption('SAME_CITY');
+    await expect(booking.feeSummary).toContainText('LKR 675');
+    await page.locator('.sw-chipset label', { hasText: 'Books' }).click();
+    await expect(page.getByRole('radio', { name: 'Books' })).toBeChecked();
+    await booking.review();
 
-    // 1. Navigate to Send Parcel page
-    await bookingPage.goto();
+    const route = page.getByRole('region', { name: 'Route' });
+    await expect(route).toContainText('Flower Road, Colombo 07');
+    await expect(route).toContainText('Kamal Perera');
+    await expect(route).toContainText('Havelock Road, Colombo 05');
+    await expect(page.getByRole('region', { name: 'Parcel' })).toContainText('2.5 kg');
+    await expect(page.getByRole('region', { name: 'Price' })).toContainText('LKR 675');
 
-    // 2. Fill in all delivery details
-    await bookingPage.fillForm({
-      pickupAddress: 'No. 42, Flower Road, Colombo 07',
-      pickupPhone: '077 123 4567',
-      destinationType: 'SAME_CITY',
-      dropoffAddress: 'No. 88, Havelock Road, Colombo 05',
-      recipientName: 'Kamal Perera',
-      recipientPhone: '071 987 6543',
-      parcelSize: 'MEDIUM',
-      weightKg: '2.5',
+    const ref = await booking.confirm();
+    expect(ref).toBe('ZT-E2EBOOKED1');
+    expect(backend.bookings).toHaveLength(1);
+    expect(backend.bookings[0]!.body).toMatchObject({
+      sender: { name: 'Zentro Customer', phone: '077 123 4567', address: ADDRESSES.pickupAddress },
+      parcel: { category: 'Books', weightKg: 2.5, size: 'MEDIUM' }, destinationType: 'SAME_CITY',
     });
+    expect(String(backend.bookings[0]!.body.notes)).toMatch(/^Pickup: .+, Morning \(9–12\) · Pay: Cash on pickup$/);
 
-    // 3. Wait for fee calculation
-    await bookingPage.waitForFeeEstimate();
-    await expect(bookingPage.feeBreakdown).toContainText('Base fee');
-    await expect(bookingPage.feeBreakdown).toContainText('Weight charge');
+    // Track shows the new parcel straight away, even though S4 has not indexed it on the first lookup.
+    await page.getByRole('link', { name: 'Track this parcel' }).click();
+    await expect(page).toHaveURL(new RegExp(`/customer/track/${ref}$`));
+    await expect(page.getByRole('heading', { level: 2, name: ref })).toBeVisible();
+    await expect(page.locator('.sw-ref .sw-badge')).toHaveText('Created');
+    await expect(page.getByText(/No parcel found/)).toHaveCount(0);
 
-    // 4. Proceed to Review step
-    await bookingPage.proceedToReview();
-
-    // Verify Review step summary rows
-    await expect(bookingPage.reviewList).toContainText('Flower Road, Colombo 07');
-    await expect(bookingPage.reviewList).toContainText('Kamal Perera');
-    await expect(bookingPage.reviewList).toContainText('Havelock Road, Colombo 05');
-    await expect(bookingPage.reviewList).toContainText('2.5 kg');
-
-    // 5. Confirm Booking and capture assigned tracking reference
-    const trackingRef = await bookingPage.confirmBooking();
-    expect(trackingRef).toBeTruthy();
-    await expect(bookingPage.bookedCard).toContainText('Shipment Booked Successfully');
-    await expect(bookingPage.trackingReferenceBox).toHaveText(trackingRef);
-
-    // 6. Navigate to Track Parcel directly from booking success screen
-    await bookingPage.trackParcelButton.click();
-    await authenticatedPage.waitForURL(`**/customer/track/${encodeURIComponent(trackingRef)}`);
-    await trackingPage.expectParcelLoaded(trackingRef, 'Created');
-
-    // 7. Verify the new parcel appears in Delivery History
-    await historyPage.goto();
-    await historyPage.expectTrackingRefInHistory(trackingRef);
+    // History (S2) lists it without a manual reload.
+    await page.getByRole('navigation', { name: 'Customer Navigation' }).getByRole('link', { name: 'History' }).click();
+    await expect(page.getByRole('table', { name: /Your shipments/ })).toContainText(ref);
   });
 
-  test('Send another parcel resets the form to Step 1', async ({ authenticatedPage }) => {
-    const bookingPage = new BookingPage(authenticatedPage);
-
-    await bookingPage.goto();
-    await bookingPage.fillForm({
-      pickupAddress: 'No. 10, Station Road, Colombo',
-      pickupPhone: '077 333 4444',
-      dropoffAddress: 'No. 20, Main Street, Colombo',
-      recipientName: 'Sunil Silva',
-      recipientPhone: '071 555 6666',
-      weightKg: '1.0',
-    });
-
-    await bookingPage.waitForFeeEstimate();
-    await bookingPage.proceedToReview();
-    await bookingPage.confirmBooking();
-
-    // Click "Send another"
-    await bookingPage.sendAnotherButton.click();
-
-    // Should return to Step 1 with empty pickup address and phone
-    await expect(bookingPage.pickupAddressInput).toHaveValue('');
-    await expect(bookingPage.pickupPhoneInput).toHaveValue('');
-    await expect(bookingPage.dropoffAddressInput).toHaveValue('');
-    await expect(bookingPage.reviewButton).toBeVisible();
+  test('Send another starts again on step 1 and keeps the pickup details', async ({ authenticatedPage: page }) => {
+    await mockSendBackend(page);
+    const booking = new BookingPage(page);
+    await booking.goto();
+    await booking.fillAddresses(ADDRESSES);
+    await booking.fillParcel('1', 'LKR 840');
+    await booking.review();
+    await booking.confirm();
+    await page.getByRole('button', { name: 'Send another' }).click();
+    await expect(booking.step(/Step 1: Addresses/)).toHaveAttribute('aria-current', 'step');
+    await expect(booking.field('Pickup address')).toHaveValue(ADDRESSES.pickupAddress);
+    await expect(booking.field('Drop-off address')).toHaveValue('');
+    await expect(booking.field('Recipient name')).toHaveValue('');
+    await expect(booking.continueButton).toBeVisible();
   });
 });

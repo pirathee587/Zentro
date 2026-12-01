@@ -1,541 +1,161 @@
-import React from 'react';
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import axios from 'axios';
+import { http, HttpResponse, delay } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { server } from '@/shared/testing/mocks/server';
+import { setAccessToken } from '@/shared/api/apiClient';
 import { HistoryPage } from '../HistoryPage';
-import * as customerApi from '../../services/customerApi';
-import type { Parcel, ListParcelsResponse } from '../../services/customerApi';
+import { auth, ownParcel, renderPage } from './fixtures';
 
-const mockParcels: Parcel[] = [
-  {
-    id: 'pcl-001',
-    trackingRef: 'ZTR-SD8941K2M7',
-    status: 'In progress',
-    sender: {
-      name: 'Amara Fernando',
-      phone: '+94 77 123 4567',
-      address: '42 Galle Road',
-      city: 'Colombo 04',
-    },
-    recipient: {
-      name: 'Kasun Perera',
-      phone: '+94 71 987 6543',
-      address: '15 Peradeniya Road',
-      city: 'Kandy',
-    },
-    parcel: {
-      description: 'Handcrafted Ceylon tea ceramic canister',
-      weightKg: 1.8,
-      category: 'Care Package',
-    },
-    fee: 1072,
-    formattedFee: 'LKR 1,072',
-    createdAt: '2026-10-27T08:30:00.000Z',
-    formattedCreatedAt: '27 Oct 2026',
-    timeline: [],
-  },
-  {
-    id: 'pcl-002',
-    trackingRef: 'ZTR-SD5512B8X9',
-    status: 'Delivered',
-    sender: {
-      name: 'Amara Fernando',
-      phone: '+94 77 123 4567',
-      address: '42 Galle Road',
-      city: 'Colombo 04',
-    },
-    recipient: {
-      name: 'Nimali Senanayake',
-      phone: '+94 76 333 8899',
-      address: '88 Beach Road',
-      city: 'Negombo',
-    },
-    parcel: {
-      description: 'Document package',
-      weightKg: 0.6,
-      category: 'Documents',
-    },
-    fee: 650,
-    formattedFee: 'LKR 650',
-    createdAt: '2026-10-24T10:00:00.000Z',
-    formattedCreatedAt: '24 Oct 2026',
-    deliveredAt: '2026-10-25T16:30:00.000Z',
-    formattedDeliveredAt: '25 Oct 2026',
-    timeline: [],
-  },
-  {
-    id: 'pcl-004',
-    trackingRef: 'ZTR-SD9912W1Q4',
-    status: 'Failed',
-    failureReason: 'Incorrect address, recipient unreachable after 3 attempts',
-    sender: {
-      name: 'Amara Fernando',
-      phone: '+94 77 123 4567',
-      address: '42 Galle Road',
-      city: 'Colombo 04',
-    },
-    recipient: {
-      name: 'Sunil Wickramasinghe',
-      phone: '+94 75 222 0000',
-      address: 'Non-existent address lane 4',
-      city: 'Jaffna',
-    },
-    parcel: {
-      description: 'Hand tool accessories',
-      weightKg: 3.1,
-      category: 'Hardware',
-    },
-    fee: 1850,
-    formattedFee: 'LKR 1,850',
-    createdAt: '2026-10-20T09:00:00.000Z',
-    formattedCreatedAt: '20 Oct 2026',
-    timeline: [
-      {
-        id: 'ev-31',
-        title: 'Delivery Failed',
-        description: 'Incorrect address, recipient unreachable after 3 attempts',
-        timestamp: '2026-10-22T17:00:00.000Z',
-        formattedDate: '22 Oct 2026',
-        location: 'Jaffna Hub',
-        status: 'failed',
-      },
-    ],
-  },
-];
+type Request = { page: string | null; size: string | null; status: string | null; q: string | null };
+let requests: Request[] = [];
 
-const mockListResponse: ListParcelsResponse = {
-  parcels: mockParcels,
-  total: 3,
-  totalSpent: 3572,
-  formattedTotalSpent: 'LKR 3,572',
-};
+/** S2 /api/v1/parcels/mine: `content`, `totalElements` (1-based pages, up to 50 per page). */
+function mockParcels(handler: (request: Request) => { content: unknown[]; totalElements: number } | Response | Promise<Response>) {
+  server.use(http.get('*/api/v1/parcels/mine', async ({ request }) => {
+    const url = new URL(request.url);
+    const params: Request = { page: url.searchParams.get('page'), size: url.searchParams.get('size'), status: url.searchParams.get('status'), q: url.searchParams.get('q') };
+    if (params.size !== '1') requests.push(params);
+    const result = await handler(params);
+    return result instanceof Response ? result : HttpResponse.json({ ...result, page: Number(params.page), size: Number(params.size), hasNext: false, totalFees: [] });
+  }));
+}
+const two = [ownParcel(), ownParcel({ id: 'p2', trackingRef: 'ZT-TSS9BHJ6AX', status: 'FAILED', failureReason: 'Recipient unreachable', parcel: { weightKg: 8, category: 'Other', size: 'LARGE' } })];
 
-describe('HistoryPage Component', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
+beforeEach(() => { requests = []; });
+afterEach(() => { setAccessToken(undefined); vi.restoreAllMocks(); });
+
+describe('History', () => {
+  it('lists the customer\'s S2 parcels with real counts, columns and page info', async () => {
+    mockParcels(() => ({ content: two, totalElements: 2 }));
+    renderPage(<HistoryPage />, { path: '/customer/history' });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('All your shipments');
+    const table = await screen.findByRole('table', { name: /Your shipments/ });
+    expect(requests[0]).toEqual({ page: '1', size: '10', status: 'ALL', q: null });
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Tracking no.', 'Route', 'Booked', 'Size', 'Status', 'Fee', 'Receipt']);
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('ZT-7K3QX9M2PAColombo 04 → Kandy29 NovMedium · 5 kgOut for deliveryLKR 1,030');
+    expect(within(rows[1]).getByText('Failed')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Recipient unreachable')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–2 of 2 parcels')).toBeInTheDocument();
+    expect(within(screen.getByRole('radio', { name: /^All/ })).getByText('2')).toBeInTheDocument();
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
+  it('maps the filter pills to S2 status values and keeps them in the URL', async () => {
+    mockParcels(() => ({ content: two, totalElements: 2 }));
+    renderPage(<HistoryPage />, { path: '/customer/history' });
+    await screen.findByRole('table');
+    for (const [label, status, param] of [['In progress', 'IN_PROGRESS', 'moving'], ['Created', 'CREATED', 'created'], ['Delivered', 'DELIVERED', 'delivered'], ['Failed', 'FAILED', 'failed']]) {
+      await userEvent.click(screen.getByRole('radio', { name: label }));
+      await waitFor(() => expect(requests.at(-1)?.status).toBe(status));
+      expect(screen.getByTestId('location')).toHaveTextContent(`/customer/history?status=${param}`);
+    }
+    // Back to All: the earlier ALL result is still fresh in the cache, so it is shown without a new request.
+    await userEvent.click(screen.getByRole('radio', { name: /^All/ }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/customer\/history$/);
+    expect(await screen.findByText('ZT-TSS9BHJ6AX')).toBeInTheDocument();
   });
 
-  it('renders H1 "Delivery history" and subtitle "{n} parcels • LKR {total} total" from data', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue(mockListResponse);
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Delivery history' })).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.getByText(/3 parcels • LKR 3,572 total/i)).toBeInTheDocument();
-    });
+  it('debounces the search (300 ms) into the q parameter and resets to page 1', async () => {
+    mockParcels(() => ({ content: two, totalElements: 30 }));
+    renderPage(<HistoryPage />, { path: '/customer/history?page=2' });
+    await screen.findByRole('table');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search tracking number or place' }), 'Kandy');
+    expect(requests.some((request) => request.q === 'K')).toBe(false);
+    await waitFor(() => expect(requests.at(-1)).toEqual({ page: '1', size: '10', status: 'ALL', q: 'Kandy' }));
+    expect(requests.filter((request) => request.q?.startsWith('K'))).toHaveLength(1);
   });
 
-  it('renders filter chips with aria-pressed and updates active chip style', async () => {
-    const listSpy = vi.spyOn(customerApi, 'listParcels').mockResolvedValue(mockListResponse);
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('ZTR-SD8941K2M7')).toBeInTheDocument();
-    });
-
-    const allChip = screen.getByRole('button', { name: 'All' });
-    const inProgressChip = screen.getByRole('button', { name: 'In progress' });
-    const deliveredChip = screen.getByRole('button', { name: 'Delivered' });
-    const failedChip = screen.getByRole('button', { name: 'Failed' });
-
-    expect(allChip).toHaveAttribute('aria-pressed', 'true');
-    expect(allChip).toHaveClass('is-active');
-    expect(inProgressChip).toHaveAttribute('aria-pressed', 'false');
-
-    // Click "In progress"
-    fireEvent.click(inProgressChip);
-
-    await waitFor(() => {
-      expect(inProgressChip).toHaveAttribute('aria-pressed', 'true');
-      expect(inProgressChip).toHaveClass('is-active');
-      expect(allChip).toHaveAttribute('aria-pressed', 'false');
-      expect(listSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'In progress', page: 1 })
-      );
-    });
-
-    // Click "Delivered"
-    fireEvent.click(deliveredChip);
-
-    await waitFor(() => {
-      expect(deliveredChip).toHaveAttribute('aria-pressed', 'true');
-      expect(listSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'Delivered', page: 1 })
-      );
-    });
-
-    // Click "Failed"
-    fireEvent.click(failedChip);
-
-    await waitFor(() => {
-      expect(failedChip).toHaveAttribute('aria-pressed', 'true');
-      expect(listSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'Failed', page: 1 })
-      );
-    });
+  it('paginates with real page requests', async () => {
+    mockParcels(({ page }) => ({ content: page === '1' ? two : [ownParcel({ id: 'p11', trackingRef: 'ZT-PAGE2XXXXX' })], totalElements: 11 }));
+    renderPage(<HistoryPage />, { path: '/customer/history' });
+    await screen.findByText('Showing 1–10 of 11 parcels');
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('ZT-PAGE2XXXXX')).toBeInTheDocument();
+    expect(requests.at(-1)?.page).toBe('2');
+    expect(screen.getByText('Showing 11–11 of 11 parcels')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByTestId('location')).toHaveTextContent('/customer/history?page=2');
   });
 
-  it('debounces search by 300ms when typing tracking number or place', async () => {
-    vi.useFakeTimers();
-    const listSpy = vi.spyOn(customerApi, 'listParcels').mockResolvedValue(mockListResponse);
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    // Initial load
-    expect(listSpy).toHaveBeenCalledTimes(1);
-
-    const searchInput = screen.getByLabelText('Search deliveries');
-    fireEvent.change(searchInput, { target: { value: 'Kandy' } });
-
-    // Immediately after typing, should NOT have called listParcels yet
-    expect(listSpy).toHaveBeenCalledTimes(1);
-
-    // Advance 150ms
-    act(() => {
-      vi.advanceTimersByTime(150);
+  it('never shows a stale response after the filter changed (race)', async () => {
+    mockParcels(async ({ status }) => {
+      if (status === 'ALL') { await delay(200); return HttpResponse.json({ content: [ownParcel({ trackingRef: 'ZT-STALEALLXX' })], totalElements: 1 }); }
+      return HttpResponse.json({ content: [ownParcel({ trackingRef: 'ZT-DELIVEREDX', status: 'DELIVERED' })], totalElements: 1 });
     });
-    expect(listSpy).toHaveBeenCalledTimes(1);
-
-    // Advance past 300ms
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(listSpy).toHaveBeenCalledTimes(2);
-    expect(listSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ q: 'Kandy', page: 1 })
-    );
+    renderPage(<HistoryPage />, { path: '/customer/history' });
+    await userEvent.click(screen.getByRole('radio', { name: 'Delivered' }));
+    expect(await screen.findByText('ZT-DELIVEREDX')).toBeInTheDocument();
+    await delay(250);
+    expect(screen.queryByText('ZT-STALEALLXX')).not.toBeInTheDocument();
   });
 
-  it('renders table columns, responsive classes, and row actions', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue(mockListResponse);
-
-    const { container } = render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('ZTR-SD8941K2M7')).toBeInTheDocument();
-    });
-
-    // Headers
-    expect(screen.getByText('Tracking no.')).toBeInTheDocument();
-    expect(screen.getByText('Route')).toBeInTheDocument();
-    expect(screen.getByText('Date')).toBeInTheDocument();
-    expect(screen.getByText('Status')).toBeInTheDocument();
-    expect(screen.getByText('Fee')).toBeInTheDocument();
-    expect(screen.getByText('Actions')).toBeInTheDocument();
-
-    // Responsive classes on Route and Date
-    const routeHeaders = container.querySelectorAll('.sd-col-route');
-    const dateHeaders = container.querySelectorAll('.sd-col-date');
-    expect(routeHeaders.length).toBeGreaterThanOrEqual(1);
-    expect(dateHeaders.length).toBeGreaterThanOrEqual(1);
-
-    // StatusChip in table rows
-    expect(container.querySelectorAll('.sd-status-chip').length).toBe(3);
-    expect(screen.getAllByText('In progress').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('Delivered').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('Failed').length).toBeGreaterThanOrEqual(2);
-
-    // Track button on all rows
-    const trackButtons = screen.getAllByRole('button', { name: 'Track' });
-    expect(trackButtons.length).toBe(3);
-
-    // Receipt button ONLY on delivered parcel (1 delivered row)
-    const receiptButtons = screen.getAllByRole('button', { name: 'Receipt' });
-    expect(receiptButtons.length).toBe(1);
+  it('opens tracking from a row and links each row to its receipt', async () => {
+    mockParcels(() => ({ content: two, totalElements: 2 }));
+    renderPage(<HistoryPage />, { path: '/customer/history' });
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('link', { name: 'Receipt for ZT-TSS9BHJ6AX' })).toHaveAttribute('href', '/customer/receipts?ref=ZT-TSS9BHJ6AX');
+    await userEvent.click(within(table).getAllByText('Colombo 04 → Kandy', { selector: 'td' })[0]);
+    expect(screen.getByTestId('location')).toHaveTextContent('/customer/track/ZT-7K3QX9M2PA');
   });
 
-  it('shows failure reason in a secondary line on failed rows', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue(mockListResponse);
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('ZTR-SD9912W1Q4')).toBeInTheDocument();
-    });
-
-    const failureReasonText = screen.getByText(
-      /Failed: Incorrect address, recipient unreachable after 3 attempts/i
-    );
-    expect(failureReasonText).toBeInTheDocument();
-    expect(failureReasonText).toHaveClass('sd-history-failed-reason');
+  it('shows an empty state that clears filters', async () => {
+    mockParcels(({ status }) => ({ content: status === 'ALL' ? two : [], totalElements: status === 'ALL' ? 2 : 0 }));
+    renderPage(<HistoryPage />, { path: '/customer/history?status=failed&q=nothing' });
+    expect(await screen.findByText('No parcels match your filters.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/customer\/history$/);
   });
 
-  it('supports "Load more" pagination using listParcels({ page, status, q })', async () => {
-    const page1Parcels = [mockParcels[0], mockParcels[1]];
-    const page2Parcels = [mockParcels[2]];
-
-    const listSpy = vi
-      .spyOn(customerApi, 'listParcels')
-      .mockResolvedValueOnce({
-        parcels: page1Parcels,
-        total: 3,
-        totalSpent: 3572,
-        formattedTotalSpent: 'LKR 3,572',
-      })
-      .mockResolvedValueOnce({
-        parcels: page2Parcels,
-        total: 3,
-        totalSpent: 3572,
-        formattedTotalSpent: 'LKR 3,572',
-      });
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Showing 2 of 3 parcels')).toBeInTheDocument();
-    });
-
-    const loadMoreBtn = screen.getByRole('button', { name: 'Load more' });
-    expect(loadMoreBtn).toBeInTheDocument();
-
-    fireEvent.click(loadMoreBtn);
-
-    await waitFor(() => {
-      expect(listSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 2 })
-      );
-      expect(screen.getByText('Showing 3 of 3 parcels')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
-    });
+  it('shows skeletons while loading, then an error with Retry', async () => {
+    mockParcels(async () => { await delay(30); return new HttpResponse(null, { status: 500 }); });
+    renderPage(<HistoryPage />, { path: '/customer/history' });
+    expect(screen.getByText('Loading your shipments…')).toBeInTheDocument();
+    expect(await screen.findByText("We couldn't load your shipments")).toBeInTheDocument();
+    mockParcels(() => ({ content: two, totalElements: 2 }));
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
   });
 
-  it('does not append duplicate deliveries when loading more pages', async () => {
-    const page1Parcels = [mockParcels[0], mockParcels[1]];
-    // Page 2 returns mockParcels[1] again (duplicate) and mockParcels[2]
-    const page2Parcels = [mockParcels[1], mockParcels[2]];
-
-    vi.spyOn(customerApi, 'listParcels')
-      .mockResolvedValueOnce({
-        parcels: page1Parcels,
-        total: 3,
-      })
-      .mockResolvedValueOnce({
-        parcels: page2Parcels,
-        total: 3,
-      });
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Showing 2 of 3 parcels')).toBeInTheDocument();
-    });
-
-    const loadMoreBtn = screen.getByRole('button', { name: 'Load more' });
-    fireEvent.click(loadMoreBtn);
-
-    await waitFor(() => {
-      // Should show 3 parcels total, not 4
-      expect(screen.getByText('Showing 3 of 3 parcels')).toBeInTheDocument();
-    });
+  it('asks to sign in again when the session expired (401)', async () => {
+    mockParcels(() => new HttpResponse(null, { status: 401 }));
+    const value = auth();
+    renderPage(<HistoryPage />, { path: '/customer/history', value });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    expect(value.login).toHaveBeenCalledWith('/customer/history');
   });
 
-  it('discards stale search/filter responses when newer requests resolve first (race conditions)', async () => {
-    let resolveFirstRequest: (value: ListParcelsResponse) => void = () => {};
-    const firstRequestPromise = new Promise<ListParcelsResponse>((resolve) => {
-      resolveFirstRequest = resolve;
-    });
-
-    const listSpy = vi.spyOn(customerApi, 'listParcels');
-    // First call (initial render) is slow
-    listSpy.mockReturnValueOnce(firstRequestPromise);
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    // User switches filter to "Delivered", which resolves immediately
-    const deliveredResult: ListParcelsResponse = {
-      parcels: [mockParcels[1]],
-      total: 1,
-      totalSpent: 650,
-      formattedTotalSpent: 'LKR 650',
-    };
-    listSpy.mockResolvedValueOnce(deliveredResult);
-
-    const deliveredChip = screen.getByRole('button', { name: 'Delivered' });
-    fireEvent.click(deliveredChip);
-
-    await waitFor(() => {
-      expect(screen.getByText('ZTR-SD5512B8X9')).toBeInTheDocument();
-    });
-
-    // Now resolve the older, initial request with 3 parcels
-    act(() => {
-      resolveFirstRequest(mockListResponse);
-    });
-
-    // The older response must be discarded; the table should still show only the Delivered parcel
-    await waitFor(() => {
-      expect(screen.getByText('ZTR-SD5512B8X9')).toBeInTheDocument();
-      expect(screen.queryByText('ZTR-SD8941K2M7')).not.toBeInTheDocument();
-      expect(screen.getByText(/1 parcels • LKR 650 total/i)).toBeInTheDocument();
-    });
+  it('falls back gracefully when cities, sizes or dates are missing', async () => {
+    mockParcels(() => ({ content: [ownParcel({ sender: { name: 'A', phone: '0', address: '7 Lake Road', city: null }, recipient: { name: 'B', phone: '0', address: '', city: null },
+      createdAt: null, parcel: { weightKg: null, category: 'Other', size: null } })], totalElements: 1 }));
+    renderPage(<HistoryPage />, { path: '/customer/history' });
+    const row = (await screen.findAllByRole('row'))[1];
+    expect(row).toHaveTextContent('7 Lake Road → —');
+    expect(within(row).getAllByText('—').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('shows empty state ("No parcels match") when no records match filter and allows clearing filters', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [],
-      total: 0,
-      totalSpent: 0,
+  it('exports the loaded rows as CSV with spreadsheet formulas neutralised', async () => {
+    mockParcels(() => ({ content: [...two, ownParcel({ id: 'p3', trackingRef: 'ZT-FORMULAXXX', recipient: { name: 'x', phone: '0', address: 'x', city: '=HYPERLINK("x")' } })], totalElements: 3 }));
+    let blob: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((value) => { blob = value as Blob; return 'blob:synthetic'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderPage(<HistoryPage />, { path: '/customer/history' });
+    await screen.findByRole('table');
+    await userEvent.click(screen.getByRole('button', { name: /Export CSV/ }));
+    expect(click).toHaveBeenCalled();
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader(); // jsdom's Blob is read through its own FileReader
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob!);
     });
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('No parcels match')).toBeInTheDocument();
-    });
-
-    // Select Delivered filter to reveal "Clear filters" button
-    const deliveredChip = screen.getByRole('button', { name: 'Delivered' });
-    fireEvent.click(deliveredChip);
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'All' })).toHaveClass('is-active');
-    });
-  });
-
-  it('renders loading skeleton rows during initial fetch', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockReturnValue(new Promise(() => {}));
-
-    const { container } = render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    const skeletonRows = container.querySelectorAll('.sd-table-skeleton-row');
-    expect(skeletonRows.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('renders error state with retry button on network failure', async () => {
-    const listSpy = vi
-      .spyOn(customerApi, 'listParcels')
-      .mockRejectedValueOnce(new Error('Network error'))
-      .mockResolvedValueOnce(mockListResponse);
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Unable to load deliveries')).toBeInTheDocument();
-    });
-
-    const retryBtn = screen.getByRole('button', { name: 'Retry' });
-    expect(retryBtn).toBeInTheDocument();
-
-    fireEvent.click(retryBtn);
-
-    await waitFor(() => {
-      expect(listSpy).toHaveBeenCalledTimes(2);
-      expect(screen.getByText('ZTR-SD8941K2M7')).toBeInTheDocument();
-    });
-  });
-
-  it('handles 401 session expiration error with sign in action', async () => {
-    const authError = new axios.AxiosError('Unauthorized', '401', undefined, undefined, {
-      status: 401,
-      statusText: 'Unauthorized',
-      data: { message: 'Authentication required' },
-      headers: {},
-      config: {} as never,
-    });
-
-    vi.spyOn(customerApi, 'listParcels').mockRejectedValueOnce(authError);
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/Your session has expired\. Please sign in again\./i)).toBeInTheDocument();
-    });
-
-    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-  });
-
-  it('renders gracefully with fallback when sender/recipient/dates are missing', async () => {
-    const sparseParcel: Parcel = {
-      id: 'pcl-sparse',
-      trackingRef: 'ZTR-SPARSE01',
-      status: 'Created',
-      sender: { name: '', phone: '', address: '', city: '' },
-      recipient: { name: '', phone: '', address: '', city: '' },
-      parcel: { description: '', weightKg: 1, category: '' },
-      fee: 0,
-      formattedFee: '',
-      createdAt: '',
-      formattedCreatedAt: '',
-      timeline: [],
-    };
-
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValueOnce({
-      parcels: [sparseParcel],
-      total: 1,
-    });
-
-    render(
-      <MemoryRouter>
-        <HistoryPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('ZTR-SPARSE01')).toBeInTheDocument();
-      expect(screen.getByText('Origin → Destination')).toBeInTheDocument();
-    });
+    const lines = text.replace(/^\uFEFF/, '').split('\r\n');
+    expect(lines[0]).toBe('"Tracking number","From","To","Booked","Size","Weight","Status","Fee"');
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toBe('"ZT-7K3QX9M2PA","Colombo 04","Kandy","29 Nov","Medium","5 kg","Out for delivery","LKR 1,030"');
+    expect(lines[3]).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(await screen.findByText('Exported 3 parcels to CSV')).toBeInTheDocument();
   });
 });

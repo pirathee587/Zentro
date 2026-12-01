@@ -47,16 +47,16 @@ export function HomePage() {
       {/* Unified dark hero wrapper: eliminates any line artifacts between navbar and hero */}
       <div className="hero-wrap">
         <header className="site-nav">
-          <Link to="/" className="brand" aria-label="Zentro Home">
+          <Link to="/" className="brand" aria-label="SwiftDrop Home">
             <span className="brand-mark brand-mark-logo">
               <ZentroLogo className="w-full h-full object-contain" />
             </span>
-            zentro
+            SwiftDrop
           </Link>
           <nav aria-label="Main navigation">
             <a href="#home">Home</a>
             <a href="#how-it-works">How It Works</a>
-            <a href="#why-zentro">Why Zentro</a>
+            <a href="#why-zentro">Why SwiftDrop</a>
             <a href="#businesses">For Businesses</a>
             <a
               href="#faqs"

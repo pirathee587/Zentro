@@ -1,306 +1,104 @@
-import React from 'react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/shared/testing/mocks/server';
 import { SupportPage } from '../SupportPage';
-import { ToastProvider } from '../../components/Toast';
-import * as customerApi from '../../services/customerApi';
-import type { SupportTicket, AssistantResponse } from '../../services/customerApi';
+import { TRACKING_REF_IN_TEXT } from '../../components/AssistantInline';
+import { delivery, renderPage } from './fixtures';
 
-const mockTicket: SupportTicket = {
-  id: 'tick-1001',
-  ticketNumber: 'TICK-202610-8821',
-  subject: 'Support inquiry regarding delivery',
-  category: 'delivery',
-  trackingRef: 'ZTR-SD8941K2M7',
-  message: 'My package is delayed at the Kadawatha hub.',
-  status: 'Open',
-  createdAt: '2026-10-27T10:00:00.000Z',
-  formattedCreatedAt: '27 Oct 2026',
+type ChatBody = { message: string; conversationId?: string; history?: { role: string; text: string }[] };
+
+function mockAssistant(replies: ({ reply: string; conversationId?: string; suggestedActions?: { label: string; url: string }[] } | 'error')[]) {
+  const seen: ChatBody[] = [];
+  server.use(http.post('*/api/v1/assistant/chat', async ({ request }) => {
+    seen.push(await request.json() as ChatBody);
+    const answer = replies[Math.min(seen.length - 1, replies.length - 1)]!;
+    return answer === 'error' ? new HttpResponse(null, { status: 503 }) : HttpResponse.json(answer);
+  }));
+  return seen;
+}
+
+const render = () => renderPage(<SupportPage />, { path: '/customer/support', route: '/customer/support' });
+const log = () => screen.getByRole('region', { name: 'SwiftDrop Assistant' });
+const send = async (text: string) => {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Ask SwiftDrop Assistant'), text);
+  await user.click(screen.getByRole('button', { name: 'Send message' }));
 };
 
-describe('SupportPage Component', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
+describe('SupportPage', () => {
+  it('shows the design layout: assistant, report card and FAQ, with Report links', () => {
+    render();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('How can we help?');
+    expect(within(log()).getByText(/I'm SwiftDrop Assistant/)).toBeInTheDocument();
+    expect(within(log()).getByRole('group', { name: 'Suggested delivery questions' })).toBeInTheDocument();
+    expect(screen.getByText('Something went wrong?')).toBeInTheDocument();
+    for (const link of screen.getAllByRole('link', { name: /Report an issue/ })) expect(link).toHaveAttribute('href', '/customer/support/report');
+    expect(screen.getByText('How is the fee calculated?')).toBeInTheDocument();
+    // The old support chat and contact form are gone.
+    expect(screen.queryByLabelText('Message to delivery assistant')).not.toBeInTheDocument();
   });
 
-  it('reuses the backend conversation for follow-up messages', async () => {
-    const ask = vi.spyOn(customerApi, 'askAssistant').mockResolvedValue({
-      reply: 'Please share your tracking reference.', conversationId: 'conversation-123',
-    });
-    render(<MemoryRouter><ToastProvider><SupportPage /></ToastProvider></MemoryRouter>);
-    const input = screen.getByLabelText('Message to delivery assistant');
-    fireEvent.change(input, { target: { value: 'Where is my parcel?' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
-    await waitFor(() => expect(screen.getByText('Please share your tracking reference.')).toBeInTheDocument());
-    fireEvent.change(input, { target: { value: 'ZTR-123456' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
-    await waitFor(() => expect(ask).toHaveBeenLastCalledWith('ZTR-123456', undefined, 'conversation-123'));
-  });
-
-  it('renders Row 1: Delivery assistant card (span 7, dark panel) and Common questions card (span 5)', async () => {
-    const { container } = render(
-      <MemoryRouter>
-        <ToastProvider>
-          <SupportPage />
-        </ToastProvider>
-      </MemoryRouter>
-    );
-
-    expect(screen.getByText('Delivery assistant')).toBeInTheDocument();
-    expect(screen.getByText('Common questions')).toBeInTheDocument();
-    expect(screen.getByText('Contact us')).toBeInTheDocument();
-
-    // Assistant card has span 7 and panel variant
-    const assistantCard = container.querySelector('.sd-col-span-7');
-    expect(assistantCard).toHaveClass('sd-card-panel');
-
-    // Common questions has span 5
-    const faqCard = container.querySelector('.sd-col-span-5');
-    expect(faqCard).toBeInTheDocument();
-
-    // Scrollable chat area has role="log" and aria-live="polite"
-    const chatLog = screen.getByRole('log');
-    expect(chatLog).toHaveAttribute('aria-live', 'polite');
-    expect(chatLog).toHaveClass('sd-chat-area');
-  });
-
-  it('renders user bubbles right-aligned with --y background, assistant bubbles left with #3a3a3a, and two suggestion chips', async () => {
-    const askSpy = vi.spyOn(customerApi, 'askAssistant').mockResolvedValue({
-      reply: 'Deliveries to Kandy take 2 business days.',
-    });
-
-    const { container } = render(
-      <MemoryRouter>
-        <ToastProvider>
-          <SupportPage />
-        </ToastProvider>
-      </MemoryRouter>
-    );
-
-    // Initial assistant welcome bubble
-    const initialBubble = screen.getByText(/I am your SwiftDrop Delivery Assistant/i);
-    expect(initialBubble).toHaveClass('is-assistant');
-
-    // Two suggestion chips
-    const chip1 = screen.getByRole('button', { name: 'Where is my parcel?' });
-    const chip2 = screen.getByRole('button', { name: 'Price for 2 kg to Kandy' });
-    expect(chip1).toBeInTheDocument();
-    expect(chip2).toBeInTheDocument();
-
-    // Click suggestion chip 2
-    fireEvent.click(chip2);
-
-    expect(askSpy).toHaveBeenCalledWith('Price for 2 kg to Kandy');
-
-    await waitFor(() => {
-      expect(screen.getAllByText('Price for 2 kg to Kandy').length).toBe(2);
-      expect(screen.getByText('Deliveries to Kandy take 2 business days.')).toBeInTheDocument();
-    });
-
-    const userBubble = container.querySelector('.sd-chat-msg.is-user');
-    expect(userBubble).toHaveTextContent('Price for 2 kg to Kandy');
-
-    const replyBubble = screen.getByText('Deliveries to Kandy take 2 business days.');
-    expect(replyBubble).toHaveClass('is-assistant');
-  });
-
-  it('submits text input via Send button or Enter key, showing typing state', async () => {
-    let resolveAssistant: (value: AssistantResponse) => void;
-    vi.spyOn(customerApi, 'askAssistant').mockReturnValue(
-      new Promise((resolve) => {
-        resolveAssistant = resolve;
-      })
-    );
-
-    render(
-      <MemoryRouter>
-        <ToastProvider>
-          <SupportPage />
-        </ToastProvider>
-      </MemoryRouter>
-    );
-
-    const input = screen.getByLabelText('Message to delivery assistant');
-    const sendBtn = screen.getByRole('button', { name: 'Send' });
-
-    fireEvent.change(input, { target: { value: 'How fast is express delivery?' } });
-    fireEvent.click(sendBtn);
-
-    // Displays typing state
-    expect(screen.getByText('Assistant is typing...')).toBeInTheDocument();
-
-    // Resolve the promise
-    resolveAssistant!({
-      reply: 'Express delivery arrives within 24 hours.',
-    });
-
-    await waitFor(() => {
-      expect(screen.queryByText('Assistant is typing...')).not.toBeInTheDocument();
-      expect(screen.getByText('Express delivery arrives within 24 hours.')).toBeInTheDocument();
+  it('sends the conversation id and recent history with follow-up questions', async () => {
+    const seen = mockAssistant([{ reply: 'Fees depend on size and weight.', conversationId: 'conv-1' }, { reply: 'Yes, islandwide.' }]);
+    render();
+    await send('How much does it cost?');
+    expect(await within(log()).findByText('Fees depend on size and weight.')).toBeInTheDocument();
+    await send('Do you deliver to Jaffna?');
+    expect(await within(log()).findByText('Yes, islandwide.')).toBeInTheDocument();
+    expect(seen[0]).toEqual({ message: 'How much does it cost?' });
+    expect(seen[1]).toEqual({
+      message: 'Do you deliver to Jaffna?', conversationId: 'conv-1',
+      history: [{ role: 'user', text: 'How much does it cost?' }, { role: 'assistant', text: 'Fees depend on size and weight.' }],
     });
   });
 
-  it('displays error bubble with retry button when assistant request fails', async () => {
-    const askSpy = vi
-      .spyOn(customerApi, 'askAssistant')
-      .mockRejectedValueOnce(new Error('500 Service Error'))
-      .mockResolvedValueOnce({
-        reply: 'Recovered after retry.',
-      });
-
-    render(
-      <MemoryRouter>
-        <ToastProvider>
-          <SupportPage />
-        </ToastProvider>
-      </MemoryRouter>
-    );
-
-    const input = screen.getByLabelText('Message to delivery assistant');
-    fireEvent.change(input, { target: { value: 'Is Colombo hub open?' } });
-    fireEvent.submit(input.closest('form')!);
-
-    await waitFor(() => {
-      expect(screen.getByText('Unable to reach the assistant right now.')).toBeInTheDocument();
-    });
-
-    const retryBtn = screen.getByRole('button', { name: 'Retry' });
-    expect(retryBtn).toBeInTheDocument();
-
-    fireEvent.click(retryBtn);
-
-    await waitFor(() => {
-      expect(askSpy).toHaveBeenCalledTimes(2);
-      expect(screen.getByText('Recovered after retry.')).toBeInTheDocument();
-    });
+  it('answers a real ZT- tracking number from the customer\'s own parcel, without calling the model', async () => {
+    const seen = mockAssistant([{ reply: 'unused' }]);
+    server.use(http.post('*/graphql', () => HttpResponse.json({ data: { customerDelivery: delivery() } })));
+    render();
+    await send('where is zt-7k3qx9m2pa?');
+    expect(await within(log()).findByText(/Tracking reference ZT-7K3QX9M2PA was found \(Current status: Out for delivery\)/)).toBeInTheDocument();
+    expect(within(log()).getByRole('button', { name: /View ZT-7K3QX9M2PA timeline/ })).toBeInTheDocument();
+    expect(seen).toHaveLength(0);
   });
 
-  it('renders Common questions accordion with 5 short and factual answers', async () => {
-    const { container } = render(
-      <MemoryRouter>
-        <ToastProvider>
-          <SupportPage />
-        </ToastProvider>
-      </MemoryRouter>
+  it('says when a tracking number is not one of the customer\'s parcels', async () => {
+    server.use(
+      http.post('*/graphql', () => HttpResponse.json({ errors: [{ message: 'Not found', extensions: { classification: 'NOT_FOUND' } }] })),
+      http.get('*/api/v1/tracking/:ref', () => new HttpResponse(null, { status: 404 })),
     );
-
-    expect(screen.getByText('How is the delivery fee calculated?')).toBeInTheDocument();
-    expect(screen.getByText('What does each delivery status mean?')).toBeInTheDocument();
-    expect(screen.getByText('What happens if a delivery fails?')).toBeInTheDocument();
-    expect(screen.getByText('Can I track a parcel without an account?')).toBeInTheDocument();
-    expect(screen.getByText('How do I get an official tax receipt?')).toBeInTheDocument();
-
-    const faqItems = container.querySelectorAll('.sd-faq-item');
-    expect(faqItems.length).toBe(5);
+    render();
+    await send('ZT-0000000000');
+    expect(await within(log()).findByText(/I recognised the format ZT-0000000000, but it isn't one of your parcels/)).toBeInTheDocument();
   });
 
-  it('validates minimum 10 characters on Contact us message with inline error', async () => {
-    render(
-      <MemoryRouter>
-        <ToastProvider>
-          <SupportPage />
-        </ToastProvider>
-      </MemoryRouter>
-    );
-
-    const textarea = screen.getByPlaceholderText(/Describe your issue or question in detail.../i);
-    const submitBtn = screen.getByRole('button', { name: /^Send message$/i });
-
-    // Submit with short message
-    fireEvent.change(textarea, { target: { value: 'Short' } });
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('Message must be at least 10 characters.')
-      ).toBeInTheDocument();
-    });
+  it('accepts only the backend tracking format ZT- plus 10 characters', () => {
+    expect('Is ZT-7K3QX9M2PA late?').toMatch(TRACKING_REF_IN_TEXT);
+    expect('ZTR-SD8941K2M7').not.toMatch(TRACKING_REF_IN_TEXT);
+    expect('ZT-12345').not.toMatch(TRACKING_REF_IN_TEXT);
+    expect('ZT-7K3QX9M2PAX').not.toMatch(TRACKING_REF_IN_TEXT);
   });
 
-  it('submits Contact us form, calls sendSupportMessage, and shows success toast with ticket number', async () => {
-    const sendSpy = vi
-      .spyOn(customerApi, 'sendSupportMessage')
-      .mockResolvedValue(mockTicket);
-
-    render(
-      <MemoryRouter>
-        <ToastProvider>
-          <SupportPage />
-        </ToastProvider>
-      </MemoryRouter>
-    );
-
-    const topicSelect = screen.getByLabelText('Topic');
-    const trackingInput = screen.getByLabelText(/Tracking number/i);
-    const textarea = screen.getByPlaceholderText(/Describe your issue or question in detail.../i);
-    const submitBtn = screen.getByRole('button', { name: /^Send message$/i });
-
-    fireEvent.change(topicSelect, { target: { value: 'billing' } });
-    fireEvent.change(trackingInput, { target: { value: 'ZTR-SD8941K2M7' } });
-    fireEvent.change(textarea, {
-      target: { value: 'Please send an updated VAT invoice for my business.' },
-    });
-
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      expect(sendSpy).toHaveBeenCalledWith({
-        subject: 'Support inquiry regarding billing',
-        category: 'billing',
-        trackingRef: 'ZTR-SD8941K2M7',
-        message: 'Please send an updated VAT invoice for my business.',
-      });
-    });
-
-    // Toast notification
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Message sent\. Ticket TICK-202610-8821/i)
-      ).toBeInTheDocument();
-    });
-
-    // Message field cleared after successful submission
-    expect((textarea as HTMLTextAreaElement).value).toBe('');
+  it('shows an error bubble with Try again when the assistant is unavailable', async () => {
+    const seen = mockAssistant(['error', { reply: 'Back online.' }]);
+    render();
+    await send('Hello there');
+    const retry = await within(log()).findByRole('button', { name: 'Try again' });
+    await userEvent.setup().click(retry);
+    expect(await within(log()).findByText('Back online.')).toBeInTheDocument();
+    expect(seen.map((body) => body.message)).toEqual(['Hello there', 'Hello there']);
+    expect(within(log()).getAllByText('Hello there')).toHaveLength(1);
   });
 
-  it('shows inline error with retry on Contact us submission failure', async () => {
-    const sendSpy = vi
-      .spyOn(customerApi, 'sendSupportMessage')
-      .mockRejectedValueOnce(new Error('Network error'))
-      .mockResolvedValueOnce(mockTicket);
-
-    render(
-      <MemoryRouter>
-        <ToastProvider>
-          <SupportPage />
-        </ToastProvider>
-      </MemoryRouter>
-    );
-
-    const textarea = screen.getByPlaceholderText(/Describe your issue or question in detail.../i);
-    const submitBtn = screen.getByRole('button', { name: /^Send message$/i });
-
-    fireEvent.change(textarea, {
-      target: { value: 'I have not received my delivery yet.' },
-    });
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Unable to send message\. Please verify your connection and retry\./i)
-      ).toBeInTheDocument();
-    });
-
-    // Click retry in the inline error alert
-    const errorAlert = screen.getByRole('alert');
-    const retryBtn = errorAlert.querySelector('button');
-    expect(retryBtn).toBeInTheDocument();
-
-    fireEvent.click(retryBtn!);
-
-    await waitFor(() => {
-      expect(sendSpy).toHaveBeenCalledTimes(2);
-    });
+  it('follows only in-app suggested actions', async () => {
+    mockAssistant([{ reply: 'See receipts.', suggestedActions: [{ label: 'Evil', url: 'https://evil.example/x' }, { label: 'Open receipts', url: '/customer/receipts' }] }]);
+    render();
+    await send('receipt please');
+    const open = await within(log()).findByRole('button', { name: /Open receipts/ });
+    expect(within(log()).queryByRole('button', { name: /Evil/ })).not.toBeInTheDocument();
+    await userEvent.setup().click(open);
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/customer/receipts'));
   });
 });

@@ -1,57 +1,55 @@
 import { test, expect } from '../fixtures/auth.fixture';
 import { BookingPage } from '../pages/BookingPage';
+import { mockSendBackend } from './sendMocks';
 
 test.describe('Customer Form Validation & Error Handling E2E', () => {
-  test('Validates required fields on blur and submit', async ({ authenticatedPage }) => {
-    const bookingPage = new BookingPage(authenticatedPage);
-    await bookingPage.goto();
+  test('Validates fields on blur and per step', async ({ authenticatedPage: page }) => {
+    await mockSendBackend(page);
+    const booking = new BookingPage(page);
+    await booking.goto();
+    await booking.field('Pickup address').fill('Short');
+    await booking.field('Pickup address').blur();
+    await expect(page.getByText('Enter at least 8 characters.')).toBeVisible();
+    await booking.field('Contact phone').fill('12345');
+    await booking.field('Contact phone').blur();
+    await expect(page.getByText('Enter a Sri Lankan number, e.g. 0771234567 or +94771234567.')).toBeVisible();
+    // Continue validates only step 1 and focuses its first invalid field.
+    await booking.continueButton.click();
+    await expect(booking.field('Pickup address')).toBeFocused();
+    await expect(booking.step(/Step 1: Addresses/)).toHaveAttribute('aria-current', 'step');
 
-    // 1. Trigger blur on short/empty pickup address
-    await bookingPage.pickupAddressInput.fill('Short');
-    await bookingPage.pickupAddressInput.blur();
-    await expect(authenticatedPage.locator('text=Enter at least 8 characters.')).toBeVisible();
+    // Step 2: weight bounds; a valid value clears the error.
+    await booking.step(/Step 2: Parcel details/).click();
+    await booking.weightInput.fill('25');
+    await booking.weightInput.blur();
+    await expect(page.getByText('Weight must be between 0.1 and 20 kg.')).toBeVisible();
+    await booking.weightInput.fill('2.0');
+    await expect(page.getByText('Weight must be between 0.1 and 20 kg.')).toHaveCount(0);
 
-    // 2. Trigger invalid phone format
-    await bookingPage.pickupPhoneInput.fill('12345');
-    await bookingPage.pickupPhoneInput.blur();
-    await expect(
-      authenticatedPage.locator('text=Enter a Sri Lankan number, e.g. 0771234567')
-    ).toBeVisible();
-
-    // 3. Trigger weight validation bounds
-    await bookingPage.weightKgInput.fill('25'); // Exceeds 20 kg max
-    await bookingPage.weightKgInput.blur();
-    await expect(
-      authenticatedPage.locator('text=Weight must be between 0.1 and 20 kg.')
-    ).toBeVisible();
-
-    // 4. Entering valid data clears the validation error
-    await bookingPage.weightKgInput.fill('2.0');
-    await bookingPage.weightKgInput.blur();
-    await expect(
-      authenticatedPage.locator('text=Weight must be between 0.1 and 20 kg.')
-    ).not.toBeVisible();
+    // Confirm checks every step and jumps back to the first incomplete one.
+    await booking.step(/Step 3: Review/).click();
+    await expect(page.getByRole('region', { name: 'Route' }).getByText('Not filled').first()).toBeVisible();
+    await booking.confirmButton.click();
+    await expect(booking.step(/Step 1: Addresses/)).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByText('Some address details are missing')).toBeVisible();
   });
 
-  test('Idempotency and duplicate booking conflict handling', async ({ authenticatedPage }) => {
-    const bookingPage = new BookingPage(authenticatedPage);
-    await bookingPage.goto();
-
-    await bookingPage.fillForm({
-      pickupAddress: 'No. 50, Galle Road, Colombo',
-      pickupPhone: '077 123 4567',
-      dropoffAddress: 'No. 100, Kandy Road, Colombo',
-      recipientName: 'Ravi',
-      recipientPhone: '071 987 6543',
-      weightKg: '1.5',
-    });
-
-    await bookingPage.waitForFeeEstimate();
-    await bookingPage.proceedToReview();
-
-    // Confirm booking
-    const trackingRef = await bookingPage.confirmBooking();
-    expect(trackingRef).toBeTruthy();
+  test('A failed booking is retried with the same Idempotency-Key', async ({ authenticatedPage: page }) => {
+    const backend = await mockSendBackend(page);
+    backend.failNext.push(503);
+    const booking = new BookingPage(page);
+    await booking.goto();
+    await booking.fillAddresses({ pickupAddress: 'No. 50, Galle Road, Colombo', pickupPhone: '077 123 4567', dropoffAddress: 'No. 100, Kandy Road, Colombo',
+      recipientName: 'Ravi', recipientPhone: '071 987 6543' });
+    await booking.fillParcel('1.5', 'LKR 875');
+    await booking.review();
+    await page.getByLabel(/no prohibited items/).check();
+    await booking.confirmButton.click();
+    await expect(page.getByRole('button', { name: /Retry booking/ })).toBeVisible();
+    await page.getByRole('button', { name: /Retry booking/ }).click();
+    await expect(page.getByRole('heading', { name: 'Pickup booked!' })).toBeVisible();
+    expect(backend.bookings).toHaveLength(2);
+    expect(backend.bookings[0]!.key).toBeTruthy();
+    expect(backend.bookings[1]!.key).toBe(backend.bookings[0]!.key);
   });
 });
-

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getDashboardData, getCustomerDelivery } from './dashboardGraphql';
 import { graphqlQuery, GraphqlRequestError } from '@/shared/api/graphqlClient';
-import { apiClient, getAccessToken } from '@/shared/api/apiClient';
+import { apiClient, getAccessToken, withBearerToken } from '@/shared/api/apiClient';
 import { customerApiConfig } from './config';
 import { normalizeParcelStatus, formatMoney, formatDate } from './formatters';
 import {
@@ -18,6 +18,7 @@ import {
   type ListParcelsParams,
   type ListParcelsResponse,
   type Receipt,
+  type CustomerProfile,
   type AssistantHistoryMessage,
   type AssistantResponse,
   type SupportMessagePayload,
@@ -38,10 +39,11 @@ export async function getDashboard(signal?: AbortSignal): Promise<DashboardData>
   return getDashboardData(signal);
 }
 
-export async function estimateFee(payload: FeeEstimateRequest): Promise<FeeEstimateResponse> {
+export async function estimateFee(payload: FeeEstimateRequest, signal?: AbortSignal): Promise<FeeEstimateResponse> {
   const { data } = await apiClient.post<FeeEstimateResponse>(
     `${customerApiConfig.parcelsPath}/estimate`,
-    payload
+    payload,
+    signal ? { signal } : undefined
   );
   return data;
 }
@@ -373,7 +375,7 @@ export function normalizeParcelRecord(p: RawTrackingPayload | Partial<Parcel> | 
       : undefined,
     timeline: (Array.isArray(raw.timeline) ? raw.timeline : (raw.events || []).map((event, index, events) => ({
       id: event.id, title: event.title || event.status, description: event.description, timestamp: event.occurredAt,
-      status: index === events.length - 1 ? 'current' : 'completed',
+      eventStatus: event.status, status: index === events.length - 1 ? 'current' : 'completed',
     }))) as Parcel['timeline'],
   };
 }
@@ -421,11 +423,13 @@ export function normalizeListParcelsResponse(raw: unknown): ListParcelsResponse 
 }
 
 export async function listParcels(
-  params?: ListParcelsParams
+  params?: ListParcelsParams,
+  signal?: AbortSignal
 ): Promise<ListParcelsResponse> {
   const status = params?.status?.toUpperCase().replaceAll(' ', '_');
   const { data } = await apiClient.get(`${customerApiConfig.parcelsPath}/mine`, {
     params: { page: params?.page ?? 1, size: params?.limit ?? 10, status, q: params?.q ?? params?.search },
+    signal,
   });
   return normalizeListParcelsResponse(data);
 }
@@ -434,10 +438,10 @@ export async function listParcels(
  * Public tracking must never attempt the customer-owned lookup merely because
  * a courier or merchant happens to have an access token in the browser.
  */
-export async function getParcel(idOrRef: string, publicOnly = false): Promise<Parcel | null> {
+export async function getParcel(idOrRef: string, publicOnly = false, signal?: AbortSignal): Promise<Parcel | null> {
   const reference = idOrRef.trim();
   if (!publicOnly && getAccessToken()) {
-    const owned = await getCustomerDelivery(reference);
+    const owned = await getCustomerDelivery(reference, signal);
     if (owned) return owned;
   }
   let publicTracking: RawTrackingPayload | null;
@@ -449,19 +453,19 @@ export async function getParcel(idOrRef: string, publicOnly = false): Promise<Pa
           estimatedDeliveryDate createdAt deliveredAt failureReason
           events { id title description occurredAt status }
         }
-      }`, { trackingRef: reference.toUpperCase() }));
+      }`, { trackingRef: reference.toUpperCase() }, signal));
   } catch (error) {
     // S4 reports an unknown reference as a GraphQL error; its public REST endpoint answers 404 for the
     // same reference. Only a confirmed 404 becomes "not found"; any other failure is still reported.
-    if (error instanceof GraphqlRequestError && await isUnknownPublicReference(reference)) return null;
+    if (error instanceof GraphqlRequestError && await isUnknownPublicReference(reference, signal)) return null;
     throw error;
   }
   return publicTracking ? normalizeParcelRecord(publicTracking) : null;
 }
 
-async function isUnknownPublicReference(reference: string): Promise<boolean> {
+async function isUnknownPublicReference(reference: string, signal?: AbortSignal): Promise<boolean> {
   try {
-    await apiClient.get(`/api/v1/tracking/${encodeURIComponent(reference.toUpperCase())}`);
+    await apiClient.get(`/api/v1/tracking/${encodeURIComponent(reference.toUpperCase())}`, { signal });
     return false;
   } catch (error) {
     return axios.isAxiosError(error) && error.response?.status === 404;
@@ -478,15 +482,35 @@ export function subscribeToParcel(idOrRef: string, callback: (parcel: Parcel) =>
   return () => { active = false; clearInterval(timer); };
 }
 
-export async function listReceipts(): Promise<Receipt[]> {
-  const { data } = await apiClient.get<Receipt[]>(`${customerApiConfig.parcelsPath}/mine/receipts`);
+export async function listReceipts(signal?: AbortSignal): Promise<Receipt[]> {
+  const { data } = await apiClient.get<Receipt[]>(`${customerApiConfig.parcelsPath}/mine/receipts`, signal ? { signal } : undefined);
+  if (!Array.isArray(data)) throw new Error('Unexpected receipts response.');
+  return data;
+}
+
+/** The official receipt PDF (S2), fetched with the customer's token. */
+export async function downloadReceiptPdf(receipt: Pick<Receipt, 'parcelId' | 'downloadUrl'>): Promise<Blob> {
+  const url = receipt.downloadUrl?.startsWith('/api/') ? receipt.downloadUrl
+    : `${customerApiConfig.parcelsPath}/${encodeURIComponent(receipt.parcelId ?? '')}/receipt/pdf`;
+  const { data } = await apiClient.get<Blob>(url, { responseType: 'blob', headers: { Accept: 'application/pdf' } });
+  return data;
+}
+
+export async function getProfile(signal?: AbortSignal): Promise<CustomerProfile> {
+  const { data } = await apiClient.get<CustomerProfile>('/api/v1/users/me', signal ? { signal } : undefined);
+  return data;
+}
+
+export async function updateProfile(changes: { name: string; phone: string }): Promise<CustomerProfile> {
+  const { data } = await apiClient.patch<CustomerProfile>('/api/v1/users/me', changes);
   return data;
 }
 
 export async function askAssistant(
   question: string,
   history?: AssistantHistoryMessage[],
-  conversationId?: string
+  conversationId?: string,
+  accessToken?: string
 ): Promise<AssistantResponse> {
   const { data } = await apiClient.post<AssistantResponse>(
     '/api/v1/assistant/chat',
@@ -495,8 +519,14 @@ export async function askAssistant(
       ...(conversationId ? { conversationId } : {}),
       ...(history && history.length > 0 ? { history: history.slice(-10) } : {}),
     },
-    { timeout: 90000 }
+    withBearerToken(accessToken, { timeout: 90000 })
   );
+  return data;
+}
+
+/** One support ticket by id (S5). Used to show the real status of reports sent from this device. */
+export async function getSupportTicket(id: string, signal?: AbortSignal): Promise<SupportTicket> {
+  const { data } = await apiClient.get<SupportTicket>(`/api/v1/support/tickets/${encodeURIComponent(id)}`, { signal });
   return data;
 }
 
@@ -507,4 +537,5 @@ export async function sendSupportMessage(
   return data;
 }
 
-export { getDashboardTracking, getDashboardLiveParcel, estimateDashboardFee } from './dashboardGraphql';
+export { getDashboardTracking, getDashboardLiveParcel, getDashboardOverview, estimateDashboardFee } from './dashboardGraphql';
+export type { DashboardOverview, DashboardSummary } from './dashboardGraphql';

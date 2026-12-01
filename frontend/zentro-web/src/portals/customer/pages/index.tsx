@@ -1,10 +1,12 @@
-import React from 'react';
-import { TrackView } from '../components/TrackView';
+import { TrackPage } from './TrackPage';
 import { CustomerDashboard } from './CustomerDashboard';
 import { SendParcelPage } from './SendParcelPage';
 import { HistoryPage } from './HistoryPage';
 import { ReceiptsPage } from './ReceiptsPage';
 import { SupportPage } from './SupportPage';
+import { ReportIssuePage } from './ReportIssuePage';
+import { NotificationsPage } from './NotificationsPage';
+import { ProfilePage } from './ProfilePage';
 
 export {
   CustomerDashboard,
@@ -12,25 +14,15 @@ export {
   HistoryPage,
   ReceiptsPage,
   SupportPage,
+  ReportIssuePage,
+  NotificationsPage,
+  ProfilePage,
 };
 export const CustomerHomePage = CustomerDashboard;
 
 
-export const TrackParcelPage: React.FC = () => {
-  return (
-    <div>
-      <div className="sd-page-header">
-        <h1 className="sd-page-title">
-          Track a parcel <span className="sr-only">Track Parcel</span>
-        </h1>
-        <p className="sd-page-subtitle">
-          No login needed. Anyone with the tracking number can follow it, on any device.
-        </p>
-      </div>
-      <TrackView />
-    </div>
-  );
-};
+/** Customer tracking (/customer/track and /customer/track/:trackingRef). The public /track page keeps TrackView. */
+export const TrackParcelPage = TrackPage;
 
 // Aliases for backward compatibility
 export const CreateDeliveryPage = SendParcelPage;

@@ -2,6 +2,8 @@ import type { DestinationType, ParcelSize } from '../services/customerApi';
 
 export interface SendParcelForm {
   pickupAddress: string;
+  /** Pickup contact (sent as sender.name). */
+  senderName: string;
   pickupPhone: string;
   destinationType: DestinationType;
   dropoffAddress: string;
@@ -34,12 +36,13 @@ export const DESTINATION_OPTIONS: { value: DestinationType; label: string }[] = 
 
 export const EMPTY_FORM: SendParcelForm = {
   pickupAddress: '',
+  senderName: '',
   pickupPhone: '',
-  destinationType: 'SAME_CITY',
+  destinationType: 'OTHER_DISTRICT',
   dropoffAddress: '',
   recipientName: '',
   recipientPhone: '',
-  parcelSize: 'SMALL',
+  parcelSize: 'MEDIUM',
   weightKg: '',
 };
 
@@ -67,6 +70,12 @@ export function validateField(name: FieldName, form: SendParcelForm): string | u
       return SL_PHONE.test(normalizePhone(value))
         ? undefined
         : 'Enter a Sri Lankan number, e.g. 0771234567 or +94771234567.';
+    case 'senderName': {
+      const trimmed = value.trim();
+      if (!trimmed) return 'Contact name is required.';
+      if (trimmed.length > RECIPIENT_NAME_MAX_LENGTH) return 'Contact name must be at most 100 characters.';
+      return undefined;
+    }
     case 'recipientName': {
       const trimmed = value.trim();
       if (!trimmed) return 'Recipient name is required.';
@@ -90,6 +99,21 @@ export function validateField(name: FieldName, form: SendParcelForm): string | u
   }
 }
 
+/** The fields each wizard step owns (step 3 is the review). */
+export const STEP_FIELDS: FieldName[][] = [
+  ['pickupAddress', 'senderName', 'pickupPhone', 'dropoffAddress', 'recipientName', 'recipientPhone'],
+  ['parcelSize', 'weightKg', 'destinationType'],
+];
+
+export function validateFields(form: SendParcelForm, names: FieldName[]): FieldErrors {
+  const errors: FieldErrors = {};
+  names.forEach((name) => {
+    const err = validateField(name, form);
+    if (err) errors[name] = err;
+  });
+  return errors;
+}
+
 export function validateForm(form: SendParcelForm): FieldErrors {
   const errors: FieldErrors = {};
   (Object.keys(form) as FieldName[]).forEach((name) => {
@@ -102,6 +126,7 @@ export function validateForm(form: SendParcelForm): FieldErrors {
 /** Maps server field paths (and plain form names) from a 422 response onto form fields. */
 const SERVER_FIELD_MAP: Record<string, FieldName> = {
   'sender.address': 'pickupAddress',
+  'sender.name': 'senderName',
   'sender.phone': 'pickupPhone',
   'recipient.address': 'dropoffAddress',
   'recipient.name': 'recipientName',

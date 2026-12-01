@@ -2,36 +2,52 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/shared/testing/mocks/server';
 import { setAccessToken } from '@/shared/api/apiClient';
-import { getDashboardData, getDashboardTracking, getDashboardLiveParcel, estimateDashboardFee } from './dashboardGraphql';
+import { getDashboardData, getDashboardOverview, getDashboardTracking, getDashboardLiveParcel, estimateDashboardFee } from './dashboardGraphql';
 
 const summary = { activeCount: 0, deliveredCount: 0, awaitingPickupCount: 0, failedCount: 0,
   inTransitCount: 0, totalParcels: 0, totalFees: [], monthlyFees: [] };
 afterEach(() => setAccessToken(undefined));
 
 describe('customer dashboard GraphQL', () => {
-  it('uses the existing JWT client for all dashboard requests and handles an empty account', async () => {
+  it('loads summary, live parcel and recent shipments in ONE authenticated GraphQL request and handles an empty account', async () => {
     setAccessToken('synthetic-customer-jwt');
     const operations: string[] = [];
     server.use(http.post('*/graphql', async ({ request }) => {
       expect(request.headers.get('Authorization')).toBe('Bearer synthetic-customer-jwt');
       const body = await request.json() as { query: string; variables: Record<string, unknown> };
       operations.push(body.query);
-      expect(body.variables).not.toHaveProperty('customerId');
-      if (body.query.includes('customerDashboardSummary')) return HttpResponse.json({ data: { customerDashboardSummary: summary } });
-      if (body.query.includes('myDeliveries')) {
-        expect(body.variables).toEqual({ page: 1, size: 4 });
-        return HttpResponse.json({ data: { myDeliveries: { items: [] } } });
-      }
-      return HttpResponse.json({ data: { customerLiveDelivery: null } });
+      expect(body.variables ?? {}).not.toHaveProperty('customerId');
+      return HttpResponse.json({ data: { customerDashboardSummary: summary, customerLiveDelivery: null, myDeliveries: { items: [] } } });
     }));
     const data = await getDashboardData();
-    expect(operations).toHaveLength(3);
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toContain('customerDashboardSummary');
+    expect(operations[0]).toContain('customerLiveDelivery');
+    expect(operations[0]).toMatch(/myDeliveries\(page: 1, size: 4, customerOnly: true\)/);
     expect(data.totalParcels).toBe(0);
     expect(data.recentParcels).toEqual([]);
     expect(data.liveParcel).toBeNull();
     expect(data.courier).toBeUndefined();
     expect(data.notifications).toEqual([]);
     expect(data.formattedMonthlySpent).toBe('No spending recorded');
+  });
+
+  it('exposes the merged overview with the courier only once the assignment is accepted', async () => {
+    const delivery = (assignmentStatus: string) => ({ id: 'p1', trackingRef: 'ZT-7K3QX9M2PA', status: 'IN_PROGRESS', rawStatus: 'OUT_FOR_DELIVERY',
+      category: 'Documents', size: 'MEDIUM', description: null, weightKg: 2, destinationType: 'OTHER_DISTRICT', isExpress: false,
+      sender: { name: 'S', phone: '0771234567', address: 'A', city: 'Colombo' }, recipient: { name: 'R', phone: '0711234567', address: 'B', city: 'Kandy' },
+      fee: 1030, currency: 'LKR', createdAt: '2026-11-29T07:39:00Z', deliveredAt: null, estimatedDeliveryDate: null, failureReason: null,
+      courier: { name: 'Synthetic Courier', phone: '0770000000', vehicle: 'Motorcycle', zone: 'Colombo Central', assignmentStatus },
+      events: [{ id: 'e1', status: 'CREATED', title: 'Created', description: null, occurredAt: '2026-11-29T07:39:00Z' },
+        { id: 'e2', status: 'OUT_FOR_DELIVERY', title: 'Out for delivery', description: null, occurredAt: '2026-11-30T07:49:00Z' }] });
+    for (const [assignment, courier] of [['ACCEPTED', 'Synthetic Courier'], ['PENDING', undefined]] as const) {
+      server.use(http.post('*/graphql', () => HttpResponse.json({ data: {
+        customerDashboardSummary: summary, customerLiveDelivery: delivery(assignment), myDeliveries: { items: [delivery(assignment)] } } })));
+      const overview = await getDashboardOverview();
+      expect(overview.liveParcel?.courier?.name).toBe(courier);
+      expect(overview.liveParcel?.timeline.map((event) => event.eventStatus)).toEqual(['CREATED', 'OUT_FOR_DELIVERY']);
+      expect(overview.recentParcels).toHaveLength(1);
+    }
   });
 
   it('rejects GraphQL failures and never substitutes mock values', async () => {

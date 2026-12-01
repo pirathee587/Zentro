@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { getAccessToken } from '@/shared/api/apiClient';
+import { useAuth } from '@/shared/auth/useAuth';
 import { getTracking } from '@/shared/domain/tracking/trackingApi';
 import { askAssistant } from '@/portals/customer/services/customerApi';
 import { normalizePublicTrackingNumber } from '@/portals/public/utils/trackingNumber';
@@ -349,6 +350,10 @@ const CHATBOT_CSS = `
   color: ${H('171717')};
   padding: 6px 0;
 }
+.zcb-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
 .zcb-input::placeholder {
   color: ${H('888888')};
 }
@@ -399,6 +404,7 @@ const CHATBOT_CSS = `
 
 export function ZentroChatbot() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const reduceMotion = useReducedMotion() ?? false;
 
   const [isOpen, setIsOpen] = useState(false);
@@ -497,17 +503,18 @@ export function ZentroChatbot() {
       }
 
       // 2. If authenticated with a customer token, try the real backend AI Assistant endpoint
-      if (getAccessToken()) {
+      const customerToken = user?.roles.includes('CUSTOMER') ? user.accessToken : undefined;
+      if (customerToken || getAccessToken()) {
         try {
           const history = messages
             .filter((m) => m.id !== 'welcome' && !m.isError)
             .slice(-10)
             .map((m) => ({ role: m.sender, text: m.text }));
           const response = conversationIdRef.current
-            ? await askAssistant(query, undefined, conversationIdRef.current)
+              ? await askAssistant(query, undefined, conversationIdRef.current, customerToken)
             : history.length > 0
-              ? await askAssistant(query, history)
-              : await askAssistant(query);
+              ? await askAssistant(query, history, undefined, customerToken)
+              : await askAssistant(query, undefined, undefined, customerToken);
           conversationIdRef.current = response.conversationId;
           setMessages((prev) => [
             ...prev,
@@ -519,7 +526,16 @@ export function ZentroChatbot() {
           ]);
           return;
         } catch {
-          // Fall through to verified static FAQ if backend service is unreachable
+          // Show a service error for signed-in customers below; public FAQs remain available otherwise.
+          if (customerToken) {
+            setMessages((prev) => [...prev, {
+              id: `assistant-${Date.now()}`,
+              sender: 'assistant',
+              text: 'Your account is signed in, but the delivery assistant is temporarily unavailable. Please try again shortly.',
+              isError: true,
+            }]);
+            return;
+          }
         }
       }
 
