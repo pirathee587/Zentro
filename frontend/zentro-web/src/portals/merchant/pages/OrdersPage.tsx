@@ -59,7 +59,7 @@ export function OrdersPage() {
   const active = orders.find((o) => o.id === selected) ?? shown[0];
 
   return (
-    <main className="sd-page-container" aria-label="Merchant Orders">
+    <main className="sd-page-container merchant-orders-page" aria-label="Merchant Orders">
       <div className="sd-page-header">
         <div className="sd-page-title-group">
           <h1 className="sd-page-title">Orders</h1>
@@ -134,7 +134,7 @@ export function OrdersPage() {
                         aria-selected={active?.id === o.id}
                         style={{
                           cursor: 'pointer',
-                          background: active?.id === o.id ? 'var(--parcel-selected)' : undefined,
+                          background: active?.id === o.id ? 'var(--merchant-order-selected)' : undefined,
                         }}
                       >
                         <td className="sd-cell-bold">
@@ -208,7 +208,7 @@ export function OrdersPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span
                 style={{
-                  background: 'var(--gold-soft)',
+                  background: 'var(--merchant-order-selected)',
                   padding: '4px 10px',
                   borderRadius: 6,
                   fontWeight: 700,
@@ -227,7 +227,7 @@ export function OrdersPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
               gap: 20,
               marginTop: 20,
             }}

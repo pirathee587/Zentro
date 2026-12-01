@@ -1,5 +1,5 @@
 /* Portal surfaces and controls follow the public SwiftDrop palette. */
-:where(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal) {
+:where(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal, .user-edit-backdrop) {
   --portal-width: 1360px;
   --portal-gutter: clamp(16px, 3vw, 24px);
   --portal-accent: var(--n3-accent);
@@ -20,7 +20,7 @@
   color-scheme: light;
 }
 
-html[data-theme="dark"] :where(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal) {
+html[data-theme="dark"] :where(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal, .user-edit-backdrop) {
   --bg1: var(--n3-ink);
   --bg2: color-mix(in srgb, var(--n3-ink) 95%, var(--n3-page));
   --card: color-mix(in srgb, var(--n3-ink) 90%, var(--n3-page));
@@ -36,7 +36,7 @@ html[data-theme="dark"] :where(.customer-portal, .courier-portal, .dispatcher-po
 }
 
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme]) :where(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal) {
+  html:not([data-theme]) :where(.customer-portal, .courier-portal, .dispatcher-portal, .merchant-portal, .user-edit-backdrop) {
     --bg1: var(--n3-ink);
     --bg2: color-mix(in srgb, var(--n3-ink) 95%, var(--n3-page));
     --card: color-mix(in srgb, var(--n3-ink) 90%, var(--n3-page));

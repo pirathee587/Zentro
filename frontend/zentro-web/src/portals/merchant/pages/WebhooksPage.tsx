@@ -1,7 +1,37 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Input, Select } from '@/shared/ui';
 import { friendlyApiError } from '@/shared/api/apiClient';
 import { useMerchantWebhookQuery, useMerchantWebhookDeliveriesQuery, useRegisterMerchantWebhookMutation, useDisableMerchantWebhookMutation, useEnableMerchantWebhookMutation, useTestMerchantWebhookMutation, useRetryMerchantWebhookMutation, useRotateMerchantWebhookSecretMutation } from '../hooks/useMerchantQueries';
+
+type EndpointAction = 'rotate' | 'disable';
+
+function EndpointConfirmation({ action, dismiss, confirm }: {
+  action: EndpointAction;
+  dismiss: () => void;
+  confirm: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const rotate = action === 'rotate';
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  return (
+    <dialog ref={dialog} className="merchant-webhook-dialog sd-card" aria-labelledby="webhook-action-title"
+      aria-describedby="webhook-action-description" onCancel={dismiss}>
+      <h2 id="webhook-action-title" className="sd-card-title">{rotate ? 'Rotate signing secret?' : 'Disable webhook endpoint?'}</h2>
+      <p id="webhook-action-description">
+        {rotate ? 'Update your receiver with the new secret before verifying new deliveries.'
+          : 'SwiftDrop will stop sending new events to this endpoint until you enable it again.'}
+      </p>
+      <div className="merchant-webhook-actions">
+        <Button type="button" variant="secondary" onClick={dismiss}>Cancel</Button>
+        <Button type="button" onClick={confirm}>{rotate ? 'Rotate secret' : 'Disable endpoint'}</Button>
+      </div>
+    </dialog>
+  );
+}
 
 export function WebhooksPage() {
   const enable = useEnableMerchantWebhookMutation();
@@ -10,10 +40,22 @@ export function WebhooksPage() {
   const [page, setPage] = useState(0);
   const [status, setStatus] = useState('');
   const [copyNotice, setCopyNotice] = useState('');
+  const [confirmation, setConfirmation] = useState<EndpointAction | null>(null);
   const config = useMerchantWebhookQuery();
   const deliveries = useMerchantWebhookDeliveriesQuery(true, page, true, status || undefined);
   const register = useRegisterMerchantWebhookMutation(); const disable = useDisableMerchantWebhookMutation(); const rotate = useRotateMerchantWebhookSecretMutation();
   const [url, setUrl] = useState(''); const [secret, setSecret] = useState('');
+  function confirmEndpointAction() {
+    if (confirmation === 'rotate') {
+      rotate.mutate(undefined, {onSuccess: result => {
+        setSecret(result.secret);
+        setCopyNotice('');
+        rotate.reset();
+      }});
+    }
+    if (confirmation === 'disable') disable.mutate();
+    setConfirmation(null);
+  }
   const submit = async (event: React.FormEvent) => { event.preventDefault(); try { const result = await register.mutateAsync(url); setSecret(result.secret); setCopyNotice(''); setUrl(''); register.reset(); } catch { /* mutation error rendered below */ } };
   const registered = config.data;
   return <main className="sd-page-container merchant-webhooks-page" aria-label="Merchant Webhooks">
@@ -42,7 +84,7 @@ export function WebhooksPage() {
           <Button type="button" onClick={() => { setSecret(''); setCopyNotice(''); }}>Hide signing secret</Button>
           {copyNotice && <p>{copyNotice}</p>}
         </div>}
-        {registered?.active && <div className="merchant-webhook-actions"><Button type="button" disabled={test.isPending} onClick={() => test.mutate()}>Send test event</Button><Button type="button" disabled={rotate.isPending} onClick={async () => { if (!window.confirm('Rotate the signing secret? Update your receiver before verifying new deliveries.')) return; try { setSecret((await rotate.mutateAsync()).secret); setCopyNotice(''); rotate.reset(); } catch { /* mutation error rendered above */ } }}>Rotate secret</Button><Button type="button" disabled={disable.isPending} onClick={() => { if (window.confirm('Disable this webhook endpoint?')) disable.mutate(); }}>Disable endpoint</Button></div>}
+        {registered?.active && <div className="merchant-webhook-actions"><Button type="button" disabled={test.isPending} onClick={() => test.mutate()}>Send test event</Button><Button type="button" disabled={rotate.isPending} onClick={() => setConfirmation('rotate')}>Rotate secret</Button><Button type="button" disabled={disable.isPending} onClick={() => setConfirmation('disable')}>Disable endpoint</Button></div>}
         {registered && !registered.active && <Button type="button" disabled={enable.isPending} onClick={() => enable.mutate()}>Enable endpoint</Button>}
       </section>
       <section className="sd-card"><h2 className="sd-card-title">Delivery history</h2>
@@ -60,5 +102,7 @@ export function WebhooksPage() {
       {retry.isSuccess && <p role="status">Delivery retry scheduled.</p>}
       {retry.isError && <p role="alert">{friendlyApiError(retry.error, 'This delivery is unavailable for retry.')}</p>}
       </section>
-    </div></main>;
+    </div>
+    {confirmation && <EndpointConfirmation action={confirmation} dismiss={() => setConfirmation(null)} confirm={confirmEndpointAction} />}
+  </main>;
 }

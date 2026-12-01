@@ -14,15 +14,30 @@ const payout = { id: 'synthetic', courierProfileId: courier, paymentReference: '
 const endpoint = 'https://fixture.example.test/swiftdrop/delivery/verylongintegrationendpointpath';
 const scenarios = [
   ['CUSTOMER', '/customer/history', 'ZT-HISTORY'],
+  ['CUSTOMER', '/customer/notifications', 'Synthetic delivery notice'],
   ['COURIER', '/courier/earnings', 'PAYMENT-FIXTURE'],
+  ['COURIER', '/courier/profile', 'Fixture zone'],
   ['DISPATCHER', '/dispatcher/reports/courier-earnings', 'PAYMENT-FIXTURE'],
+  ['DISPATCHER', '/dispatcher/users', 'Fixture staff record'],
   ['MERCHANT', '/merchant/dashboard/webhooks', 'fixture-event'],
+  ['MERCHANT', '/merchant/dashboard/orders', 'ORDER-FIXTURE'],
 ];
+const selected = process.argv.length > 2 ? scenarios.filter(([, path]) => process.argv.includes(path)) : scenarios;
+assert.ok(selected.length, 'Select at least one known portal path');
 
 function response(path, role) {
   if (path.endsWith('/users/me')) return { id: courier, name: 'Fixture User', accountStatus: 'ACTIVE', merchantStatus: 'APPROVED' };
   if (path.endsWith('/parcels/mine')) return { items: [{ id: parcel, trackingRef: 'ZT-HISTORY', status: 'DELIVERED',
     createdAt: timestamp, deliveredAt: timestamp, originCity: 'Colombo', destinationCity: 'Kandy', priceLkr: 500 }] };
+  if (path.endsWith('/courier/profile')) return { id: courier, name: 'Fixture user', phone: '+94770000000',
+    userId: courier, active: true, assignedZone: 'Fixture zone', vehicleType: 'BICYCLE' };
+  if (path === '/api/v1/admin/users') return [{ id: parcel, name: 'Fixture staff record', email: 'synthetic@fixture.test',
+    phone: '+94770000000', roles: ['CUSTOMER'], accountStatus: 'ACTIVE', createdAt: timestamp }];
+  if (path.endsWith('/merchant/orders')) return [{ id: parcel, trackingRef: 'ZT-ORDER', externalOrderRef: 'ORDER-FIXTURE',
+    status: 'IN_TRANSIT', fee: 500, currency: 'LKR', estimatedDays: 2, createdAt: timestamp,
+    sender: { name: 'Synthetic sender', phone: '+94770000000', city: 'Colombo', address: 'Fixture street' },
+    recipient: { name: 'Synthetic recipient', phone: '+94770000001', city: 'Kandy', address: 'Fixture road' },
+    parcel: { weightKg: 2, category: 'GENERAL', size: 'MEDIUM' } }];
   if (path.endsWith('/earnings')) return [holding, { ...holding, parcelId: '33333333-3333-4333-8333-333333333333',
     trackingReference: 'ZT-UNPAID', payoutId: null }];
   if (path.endsWith('/earnings/summary')) return role === 'COURIER'
@@ -34,7 +49,9 @@ function response(path, role) {
   if (path.endsWith('/webhooks/deliveries')) return { items: [{ id: 'fixture', eventId: 'fixture-event',
     eventType: 'parcel.status.updated', status: 'SUCCEEDED', attempts: 1, createdAt: timestamp, responseStatus: 200 }],
   page: 0, size: 20, total: 1 };
-  if (path.endsWith('/notifications')) return { items: [], unread: 0, total: 0, page: 0 };
+  if (path.endsWith('/notifications')) return { items: [{ id: parcel, type: 'DELIVERED', title: 'Synthetic delivery notice',
+    message: 'Your synthetic parcel reached the recipient.', occurredAt: timestamp, target: '/customer/history',
+    parcelId: parcel, readAt: null }], unread: 1, total: 1, page: 0 };
   return null;
 }
 
@@ -56,7 +73,7 @@ try {
   }
   assert.ok(listening, 'Local layout fixture is listening');
   browser = await chromium.launch({ channel: 'chrome' });
-  for (const [role, path, populatedText] of scenarios) {
+  for (const [role, path, populatedText] of selected) {
     const context = await browser.newContext();
     try {
       await context.addInitScript(({ role, courier }) => {
@@ -77,27 +94,35 @@ try {
         await page.goto(origin + path, { waitUntil: 'commit' });
         await page.getByText(populatedText, { exact: true }).first().waitFor({ timeout: 45000 });
         await page.locator('html[data-theme="' + theme + '"]').waitFor({ timeout: 10000 });
-        if (role === 'DISPATCHER') {
+        if (path.endsWith('/courier-earnings')) {
           await page.getByRole('row', { name: /ZT-UNPAID/ }).getByRole('checkbox').check();
           await page.getByRole('heading', { name: 'Record a manual payout' }).waitFor();
         }
-        if (role === 'MERCHANT') {
-          const confirmation = page.waitForEvent('dialog');
-          const click = page.getByRole('button', { name: 'Rotate secret' }).click();
-          const dialog = await confirmation;
-          assert.match(dialog.message(), /Rotate the signing secret/);
-          await dialog.dismiss();
-          await click;
+        if (path.endsWith('/users')) {
+          await page.getByRole('button', { name: 'Edit user Fixture staff record' }).click();
+          await page.getByRole('dialog', { name: 'Edit user' }).waitFor();
+        }
+        if (path.endsWith('/webhooks')) {
+          await page.getByRole('button', { name: 'Rotate secret' }).click();
+          await page.getByRole('dialog', { name: 'Rotate signing secret?' }).waitFor();
         }
         for (const width of [1440, 768, 390]) {
           await page.setViewportSize({ width, height: 900 });
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-          assert.ok(overflow <= 1, role + ' ' + theme + ' ' + width + 'px overflow: ' + overflow);
+          assert.ok(overflow <= 1, path + ' ' + theme + ' ' + width + 'px overflow: ' + overflow);
+          if (path.endsWith('/webhooks') || path.endsWith('/users')) {
+            const dialog = await page.getByRole('dialog').boundingBox();
+            assert.ok(dialog && dialog.x >= 0 && dialog.x + dialog.width <= width);
+          }
           passed++;
         }
+        if (path.endsWith('/webhooks') || path.endsWith('/users')) {
+          await page.keyboard.press('Escape');
+          await page.getByRole('dialog').waitFor({state:'hidden'});
+        }
       }
-      console.log(role + ': populated view fits light and dark at 1440, 768 and 390 px');
+      console.log(role + ' ' + path + ': populated view fits light and dark at 1440, 768 and 390 px');
     } finally {
       await context.close();
     }
