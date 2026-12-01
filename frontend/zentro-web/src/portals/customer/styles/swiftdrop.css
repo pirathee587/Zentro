@@ -245,6 +245,31 @@ html[data-theme="dark"] .customer-portal select.sw-input option { background: #2
 .customer-portal .sw-wpane { animation: sw-up .3s both; }
 .customer-portal .sw-wpane:focus { outline: none; }
 
+/* ---------- Notifications page & Profile ---------- */
+.customer-portal .sw-n-list.sw-n-all { max-height: none; padding: 10px; }
+.customer-portal .sw-avatar.sw-avatar-lg { width: 56px; height: 56px; font-size: 18px; cursor: default; flex-shrink: 0; }
+
+/* ---------- Receipts (design "Receipts") ---------- */
+.customer-portal .sw-rc-list { list-style: none; padding: 6px 10px 12px; margin: 0; }
+.customer-portal .sw-rc-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; height: auto; padding: 12px; border-radius: 14px; cursor: pointer; border: 1px solid transparent; background: none; color: var(--sd-ink); text-align: left; font: inherit; line-height: 1.5; }
+.customer-portal .sw-rc-item:hover { background: var(--sd-page-2); }
+.customer-portal .sw-rc-item.on { background: var(--sd-accent-50); border-color: var(--sd-accent-100); }
+.customer-portal .sw-rc-item:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+.customer-portal .sw-card.sw-receipt { padding: 28px; position: relative; }
+.customer-portal .sw-rc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 18px; border-bottom: 1px dashed var(--sd-line-2); }
+.customer-portal .sw-rc-head img { height: 30px; display: inline; vertical-align: baseline; }
+.customer-portal .sw-rc-head .sw-r { text-align: right; }
+.customer-portal .sw-rc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 18px 0; border-bottom: 1px dashed var(--sd-line-2); font-size: 13px; margin: 0; }
+.customer-portal .sw-rc-grid dt { display: block; color: var(--sd-muted); font-size: 12px; }
+.customer-portal .sw-rc-grid dd { margin: 0; }
+/* Print: only the receipt paper. */
+@media print {
+  .customer-portal * { visibility: hidden; }
+  .customer-portal .sw-receipt, .customer-portal .sw-receipt * { visibility: visible; }
+  .customer-portal .sw-receipt { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none; border: 0; }
+  .customer-portal .sw-no-print { display: none; }
+}
+
 /* ---------- Send: details & review (design "Send: details & review") ---------- */
 .customer-portal .sw-sub-h { font-size: 13px; font-weight: 700; color: var(--sd-muted); text-transform: uppercase; letter-spacing: .08em; margin: 6px 0 12px; display: flex; align-items: center; gap: 8px; }
 .customer-portal .sw-chipset { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -380,7 +405,7 @@ html[data-theme="dark"] .customer-portal .sw-kpi.sw-hero { box-shadow: 0 18px 40
   .customer-portal .sw-main { padding: 22px 16px 48px; }
   .customer-portal .sw-nav-in { padding: 0 16px; }
   .customer-portal .sw-h1 { font-size: 27px; }
-  .customer-portal .sw-row2, .customer-portal .sw-kv, .customer-portal .sw-pay { grid-template-columns: 1fr; }
+  .customer-portal .sw-row2, .customer-portal .sw-kv, .customer-portal .sw-pay, .customer-portal .sw-rc-grid { grid-template-columns: 1fr; }
   .customer-portal .sw-step span { font-size: 11px; }
   .customer-portal .sw-step em { display: none; }
   .customer-portal .sw-notif-pop { width: calc(100vw - 32px); right: -56px; }

@@ -3,13 +3,15 @@ import { Bot, CircleHelp, Flag, LogOut, Receipt, User } from 'lucide-react';
 import { useAuth } from '@/shared/auth/useAuth';
 import { Dropdown, MenuButton, MenuLink, MenuSeparator, PlainButton, iconProps } from '../ui';
 import { initials, openAssistant } from './accountActions';
+import { useCustomerName } from '../services/useCustomerName';
 
 /** Avatar dropdown (design `.prof-pop`). Saved addresses and notification settings are hidden: no endpoints. */
 export function AccountMenu() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const name = user?.name || 'Customer';
-  const short = initials(user?.name, user?.email);
+  const displayName = useCustomerName();
+  const name = displayName || 'Customer';
+  const short = initials(displayName, user?.email);
   return (
     <Dropdown kind="menu" label="Account" panelClassName="sw-prof-pop"
       renderTrigger={(props) => <PlainButton {...props} className="sw-avatar" aria-label="User profile options">{short}</PlainButton>}>

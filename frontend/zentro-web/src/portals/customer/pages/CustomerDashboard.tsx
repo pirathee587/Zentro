@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Bell, CircleCheck, Download, Flag, Package, Plus, RefreshCw, Search, Truck, Wallet } from 'lucide-react';
 import { useAuth } from '@/shared/auth/useAuth';
+import { useCustomerName } from '../services/useCustomerName';
 import { principalCacheScope } from '@/shared/api/queryKeys';
 import { getDashboardOverview, type DashboardOverview } from '../services/customerApi';
 import { formatMoney } from '../services/formatters';
@@ -192,10 +193,10 @@ function useDashboard() {
 }
 
 export function CustomerDashboard() {
-  const { user } = useAuth();
   const query = useDashboard();
   const now = useNow();
-  const firstName = (user?.name ?? '').trim().split(/\s+/)[0] || 'there';
+  const displayName = useCustomerName();
+  const firstName = displayName.split(/\s+/)[0] || 'there';
   const s = query.data?.summary;
   const outForDelivery = query.data?.liveParcel?.rawStatus === 'OUT_FOR_DELIVERY';
 

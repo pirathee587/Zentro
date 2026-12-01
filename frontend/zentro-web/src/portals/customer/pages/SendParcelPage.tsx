@@ -13,6 +13,7 @@ import type { BookingError, FeeEstimateResponse, ParcelBookingResponse, Destinat
 import { formatMoney } from '../services/formatters';
 import { deliveryDays, sizeLabel } from '../services/parcelView';
 import { useDebounced } from '../services/useDebounced';
+import { useCustomerName } from '../services/useCustomerName';
 import { CopyRefButton } from '../components/ParcelSummary';
 import { FeeRows, SendFeeSummary } from '../components/SendFeeSummary';
 import { useToast } from '../components/Toast';
@@ -69,7 +70,8 @@ export function SendParcelPage() {
   const [now] = useState(() => new Date());
   const days = useMemo(() => pickupDays(now), [now]);
 
-  const [form, setForm] = useState(() => initialForm(params, user?.name?.trim() ?? ''));
+  const displayName = useCustomerName();
+  const [form, setForm] = useState(() => initialForm(params, displayName));
   const [extras, setExtras] = useState(() => defaultExtras(now));
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<FieldErrors>({});

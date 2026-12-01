@@ -109,9 +109,10 @@ async function openDesign(page: Page, theme: 'light' | 'dark', hash = 'dashboard
   await fontsReady(page);
 }
 
-async function openApp(page: Page, theme: 'light' | 'dark', route = '/customer') {
+async function openApp(page: Page, theme: 'light' | 'dark', route = '/customer', setup?: (page: Page) => Promise<void>) {
   await setTheme(page, theme);
   await mockApi(page);
+  await setup?.(page);
   await page.goto(route);
   await expect(page.locator('.sw-nav')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Notifications (3 unread)' })).toBeVisible({ timeout: 15000 });
@@ -256,11 +257,11 @@ async function expectSame(app: Page, appSelector: string, design: Page, designSe
 }
 
 async function pageShots(browser: import('@playwright/test').Browser, viewport: { width: number; height: number }, theme: 'light' | 'dark',
-  hash: string, route: string, ready: (app: Page) => Promise<void>) {
+  hash: string, route: string, ready: (app: Page) => Promise<void>, setup?: (app: Page) => Promise<void>) {
   const design = await browser.newPage({ viewport });
   const app = await browser.newPage({ viewport });
   await openDesign(design, theme, hash);
-  await openApp(app, theme, route);
+  await openApp(app, theme, route, setup);
   await ready(app);
   await design.waitForTimeout(450); await app.waitForTimeout(450); // page entry animation
   return { design, app };
@@ -420,6 +421,75 @@ for (const theme of THEMES) {
         await expectSame(app, `.sw-refbox`, design, '.refbox', ['background-color', 'border-top-style', 'border-top-color', 'font-size', 'padding-left'], 'none');
         await expectSame(app, `.sw-success h2`, design, '.success .card-t', TEXT, 'none');
         await attach(testInfo, `send-booked-${theme}-${viewport.name}`, await shot(design), await shot(app));
+        await design.close(); await app.close();
+      });
+    });
+  }
+}
+
+/* ---------------- Phase 4: Receipts, Notifications, Profile ---------------- */
+/** S2 receipts mirroring the design's six parcels (test fixture only). */
+const RECEIPTS = MINE.map((parcel, index) => ({
+  id: `rc-${index}`, receiptNumber: `REC-${parcel.trackingRef.slice(-6)}`, parcelId: `00000000-0000-0000-0000-00000000000${index}`, trackingRef: parcel.trackingRef,
+  amount: parcel.fee, formattedAmount: `LKR ${parcel.fee.toLocaleString('en-US')}`, currency: 'LKR', paymentStatus: 'Paid', paymentMethod: 'Cash on pickup',
+  downloadUrl: `/api/v1/parcels/00000000-0000-0000-0000-00000000000${index}/receipt/pdf`, date: parcel.createdAt, formattedDate: '', senderName: SENDER.name, recipientName: 'Recipient',
+}));
+/** A breakdown that adds up to the first receipt's stored fee, so the receipt shows the three rows like the design. */
+const RECEIPT_QUOTE = { fee: 1030, formattedFee: 'LKR 1,030', currency: 'LKR', estimatedDays: 2, breakdown: { baseFee: 450, weightFee: 290, distanceSurcharge: 290 } };
+
+for (const theme of THEMES) {
+  for (const viewport of VIEWPORTS) {
+    test.describe(`account pages · ${theme} · ${viewport.name}`, () => {
+      test('receipts match the design', async ({ browser }, testInfo) => {
+        const { design, app } = await pageShots(browser, viewport, theme, 'receipts', '/customer/receipts', async (page) => {
+          await expect(page.getByText('Total paid')).toBeVisible({ timeout: 15000 });
+          await expect(page.getByText('Base fee (Medium)')).toBeVisible();
+        }, async (page) => {
+          await page.route('**/api/v1/parcels/mine/receipts', (route) => route.fulfill({ json: RECEIPTS }));
+          await page.route('**/api/v1/parcels/estimate', (route) => route.fulfill({ json: RECEIPT_QUOTE }));
+        });
+        const d = '#p-receipts', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-c4`, design, `${d} .card.c4`, CARD, 'width');
+        await expectSame(app, `${a} .sw-receipt`, design, '#rcView', [...CARD, 'padding-top', 'padding-left'], 'width');
+        await expectSame(app, `${a} .sw-rc-item.on`, design, '#rcList li.on', ['background-color', 'border-top-color', 'border-top-left-radius', 'padding-top', 'padding-left'], 'width');
+        await expectSame(app, `${a} .sw-rc-head`, design, '.rc-head', ['border-bottom-style', 'border-bottom-color', 'padding-bottom']);
+        await expectSame(app, `${a} .sw-rc-head img`, design, '.rc-head img', ['height']);
+        await expectSame(app, `${a} .sw-rc-grid`, design, '.rc-grid', ['font-size', 'padding-top', 'border-bottom-style', 'grid-template-columns'], 'width');
+        await expectSame(app, `${a} .sw-rc-grid dt`, design, '.rc-grid span', TEXT);
+        await expectSame(app, `${a} .sw-fee-row.total`, design, '#rcView .fee-row.total', TEXT, 'width');
+        expect(await app.locator(`${a} .sw-rc-item`).count()).toBe(6);
+        await attach(testInfo, `receipts-${theme}-${viewport.name}`, await shot(design), await shot(app));
+        await design.close(); await app.close();
+      });
+
+      test('notifications page matches the design', async ({ browser }, testInfo) => {
+        const { design, app } = await pageShots(browser, viewport, theme, 'notifications', '/customer/notifications',
+          async (page) => { await expect(page.locator('.sw-n-all .sw-n-item')).toHaveCount(5); });
+        const d = '#p-notifications', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} > .sw-card`, design, `${d} .card`, [...CARD, 'max-width'], 'width');
+        await expectSame(app, `${a} .sw-n-all`, design, '#notifAll', ['padding-top', 'max-height']);
+        await expectSame(app, `${a} .sw-n-all .sw-n-item.unread`, design, '#notifAll li.unread', ['background-color', 'padding-top', 'column-gap', 'border-top-left-radius'], 'both');
+        await expectSame(app, `${a} .sw-head .sw-btn`, design, '#markAll2', ['background-color', 'border-top-color', 'border-top-left-radius', 'font-size'], 'none');
+        await attach(testInfo, `notifications-page-${theme}-${viewport.name}`, await shot(design), await shot(app));
+        await design.close(); await app.close();
+      });
+
+      test('profile matches the design', async ({ browser }, testInfo) => {
+        const { design, app } = await pageShots(browser, viewport, theme, 'profile', '/customer/profile', async (page) => {
+          await expect(page.getByLabel('Phone')).toHaveValue('077 123 4567', { timeout: 15000 });
+        }, async (page) => {
+          await page.route('**/api/v1/users/me', (route) => route.fulfill({ json: { ...USER, phone: '077 123 4567', enabled: true, accountStatus: 'ACTIVE' } }));
+        });
+        const d = '#p-profile', a = '.sw-page';
+        await expectSame(app, `${a} .sw-h1`, design, `${d} h1`, TEXT, 'both');
+        await expectSame(app, `${a} .sw-c7`, design, `${d} .card.c7`, CARD, 'width');
+        await expectSame(app, `${a} .sw-avatar-lg`, design, `${d} .avatar`, ['width', 'height', 'font-size', 'background-image', 'color'], 'both');
+        await expectSame(app, `${a} .sw-p-n`, design, `${d} .p-n`, TEXT);
+        await expectSame(app, `${a} .sw-btn-dark`, design, `${d} .btn-dark`, ['background-color', 'color', 'border-top-left-radius', 'font-size', 'height'], 'none');
+        await expectSame(app, `${a} .sw-hint`, design, `${d} .hint`, TEXT);
+        await attach(testInfo, `profile-${theme}-${viewport.name}`, await shot(design), await shot(app));
         await design.close(); await app.close();
       });
     });

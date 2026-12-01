@@ -18,6 +18,7 @@ import {
   type ListParcelsParams,
   type ListParcelsResponse,
   type Receipt,
+  type CustomerProfile,
   type AssistantHistoryMessage,
   type AssistantResponse,
   type SupportMessagePayload,
@@ -481,8 +482,27 @@ export function subscribeToParcel(idOrRef: string, callback: (parcel: Parcel) =>
   return () => { active = false; clearInterval(timer); };
 }
 
-export async function listReceipts(): Promise<Receipt[]> {
-  const { data } = await apiClient.get<Receipt[]>(`${customerApiConfig.parcelsPath}/mine/receipts`);
+export async function listReceipts(signal?: AbortSignal): Promise<Receipt[]> {
+  const { data } = await apiClient.get<Receipt[]>(`${customerApiConfig.parcelsPath}/mine/receipts`, signal ? { signal } : undefined);
+  if (!Array.isArray(data)) throw new Error('Unexpected receipts response.');
+  return data;
+}
+
+/** The official receipt PDF (S2), fetched with the customer's token. */
+export async function downloadReceiptPdf(receipt: Pick<Receipt, 'parcelId' | 'downloadUrl'>): Promise<Blob> {
+  const url = receipt.downloadUrl?.startsWith('/api/') ? receipt.downloadUrl
+    : `${customerApiConfig.parcelsPath}/${encodeURIComponent(receipt.parcelId ?? '')}/receipt/pdf`;
+  const { data } = await apiClient.get<Blob>(url, { responseType: 'blob', headers: { Accept: 'application/pdf' } });
+  return data;
+}
+
+export async function getProfile(signal?: AbortSignal): Promise<CustomerProfile> {
+  const { data } = await apiClient.get<CustomerProfile>('/api/v1/users/me', signal ? { signal } : undefined);
+  return data;
+}
+
+export async function updateProfile(changes: { name: string; phone: string }): Promise<CustomerProfile> {
+  const { data } = await apiClient.patch<CustomerProfile>('/api/v1/users/me', changes);
   return data;
 }
 

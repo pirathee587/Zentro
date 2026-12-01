@@ -4,6 +4,8 @@ import { SendParcelPage } from './SendParcelPage';
 import { HistoryPage } from './HistoryPage';
 import { ReceiptsPage } from './ReceiptsPage';
 import { SupportPage } from './SupportPage';
+import { NotificationsPage } from './NotificationsPage';
+import { ProfilePage } from './ProfilePage';
 
 export {
   CustomerDashboard,
@@ -11,6 +13,8 @@ export {
   HistoryPage,
   ReceiptsPage,
   SupportPage,
+  NotificationsPage,
+  ProfilePage,
 };
 export const CustomerHomePage = CustomerDashboard;
 

@@ -1,578 +1,187 @@
-import React from 'react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/shared/testing/mocks/server';
+import { setAccessToken } from '@/shared/api/apiClient';
 import { ReceiptsPage } from '../ReceiptsPage';
-import * as customerApi from '../../services/customerApi';
-import type { Parcel, Receipt } from '../../services/customerApi';
+import { TOKEN, delivery, ownParcel, renderPage } from './fixtures';
 
-const mockDeliveredParcel1: Parcel = {
-  id: 'pcl-002',
-  trackingRef: 'ZTR-SD5512B8X9',
-  status: 'Delivered',
-  sender: {
-    name: 'Amara Fernando',
-    phone: '+94 77 123 4567',
-    address: '42 Galle Road',
-    city: 'Colombo 04',
-  },
-  recipient: {
-    name: 'Nimali Senanayake',
-    phone: '+94 76 333 8899',
-    address: '88 Beach Road',
-    city: 'Negombo',
-  },
-  parcel: {
-    description: 'Document package',
-    weightKg: 0.6,
-    category: 'Documents',
-    size: 'Small',
-  },
-  fee: 650,
-  formattedFee: 'LKR 650',
-  createdAt: '2026-10-24T10:00:00.000Z',
-  formattedCreatedAt: '24 Oct 2026',
-  deliveredAt: '2026-10-25T16:30:00.000Z',
-  formattedDeliveredAt: '25 Oct 2026',
-  timeline: [],
-};
-
-const mockDeliveredParcel2: Parcel = {
-  id: 'pcl-005',
-  trackingRef: 'ZTR-SD1122C3D4',
-  status: 'Delivered',
-  sender: {
-    name: 'Amara Fernando',
-    phone: '+94 77 123 4567',
-    address: '42 Galle Road',
-    city: 'Colombo 04',
-  },
-  recipient: {
-    name: 'Ruwan Silva',
-    phone: '+94 71 111 2222',
-    address: '5 Station Road',
-    city: 'Galle',
-  },
-  parcel: {
-    description: 'Specialty coffee beans canister',
-    weightKg: 2.4,
-    category: 'Care Package',
-    size: 'Medium',
-  },
-  fee: 1250,
-  formattedFee: 'LKR 1,250',
-  createdAt: '2026-10-22T08:00:00.000Z',
-  formattedCreatedAt: '22 Oct 2026',
-  deliveredAt: '2026-10-23T15:00:00.000Z',
-  formattedDeliveredAt: '23 Oct 2026',
-  timeline: [],
-};
-
-const mockDeliveredParcelWithPOD: Parcel = {
-  id: 'pcl-008',
-  trackingRef: 'ZTR-SD8822P9X1',
-  status: 'Delivered',
-  sender: {
-    name: 'Kasun Bandara',
-    phone: '+94 77 555 1234',
-    address: '10 Peradeniya Rd',
-    city: 'Kandy',
-  },
-  recipient: {
-    name: 'Dilani Perera',
-    phone: '+94 71 888 9999',
-    address: '15 High Level Rd',
-    city: 'Maharagama',
-  },
-  parcel: {
-    description: 'Medical supplies box',
-    weightKg: 1.5,
-    category: 'Medical',
-    size: 'Medium',
-  },
-  fee: 950,
-  formattedFee: 'LKR 950',
-  createdAt: '2026-10-26T09:00:00.000Z',
-  formattedCreatedAt: '26 Oct 2026',
-  deliveredAt: '2026-10-27T14:20:00.000Z',
-  formattedDeliveredAt: '27 Oct 2026',
-  proofOfDelivery: {
-    signedBy: 'D. Perera (Recipient)',
-    timestamp: '27 Oct 2026, 14:20',
-    notes: 'Received in good condition at security desk',
-  },
-  timeline: [],
-};
-
-const mockFailedParcel: Parcel = {
-  id: 'pcl-004',
-  trackingRef: 'ZTR-SD9912W1Q4',
-  status: 'Failed',
-  failureReason: 'Incorrect address, recipient unreachable',
-  sender: {
-    name: 'Amara Fernando',
-    phone: '+94 77 123 4567',
-    address: '42 Galle Road',
-    city: 'Colombo 04',
-  },
-  recipient: {
-    name: 'Sunil Wickramasinghe',
-    phone: '+94 75 222 0000',
-    address: 'Non-existent address lane 4',
-    city: 'Jaffna',
-  },
-  parcel: {
-    description: 'Hardware tools',
-    weightKg: 3.1,
-    category: 'Hardware',
-    size: 'Medium',
-  },
-  fee: 1850,
-  formattedFee: 'LKR 1,850',
-  createdAt: '2026-10-20T09:00:00.000Z',
-  formattedCreatedAt: '20 Oct 2026',
-  timeline: [],
-};
-
-const mockInProgressParcel: Parcel = {
-  id: 'pcl-009',
-  trackingRef: 'ZTR-SD3344T5K6',
-  status: 'In progress',
-  sender: {
-    name: 'Amara Fernando',
-    phone: '+94 77 123 4567',
-    address: '42 Galle Road',
-    city: 'Colombo 04',
-  },
-  recipient: {
-    name: 'Janaka Perera',
-    phone: '+94 71 333 4444',
-    address: '12 Main St',
-    city: 'Matara',
-  },
-  parcel: {
-    description: 'Books package',
-    weightKg: 1.2,
-    category: 'Standard',
-    size: 'Medium',
-  },
-  fee: 800,
-  formattedFee: 'LKR 800',
-  createdAt: '2026-10-27T11:00:00.000Z',
-  formattedCreatedAt: '27 Oct 2026',
-  timeline: [],
-};
-
-const mockReceipts: Receipt[] = [
-  {
-    id: 'rec-002',
-    receiptNumber: 'REC-2026-1024-02',
-    trackingRef: 'ZTR-SD5512B8X9',
-    amount: 650,
-    formattedAmount: 'LKR 650',
-    date: '2026-10-25T16:30:00.000Z',
-    formattedDate: '25 Oct 2026',
-    paymentMethod: 'Online Bank Transfer',
-    paymentStatus: 'Paid',
-    downloadUrl: '#receipt-1024-02',
-    senderName: 'Amara Fernando',
-    recipientName: 'Nimali Senanayake',
-  },
-  {
-    id: 'rec-005',
-    receiptNumber: 'REC-2026-1022-05',
-    trackingRef: 'ZTR-SD1122C3D4',
-    amount: 1250,
-    formattedAmount: 'LKR 1,250',
-    date: '2026-10-23T15:00:00.000Z',
-    formattedDate: '23 Oct 2026',
-    paymentMethod: 'Credit / Debit Card',
-    paymentStatus: 'Paid',
-    downloadUrl: '#receipt-1022-05',
-    senderName: 'Amara Fernando',
-    recipientName: 'Ruwan Silva',
-  },
+/** Test-only S2 receipt (ReceiptResponse). */
+const receipt = (trackingRef: string, amount: number, date: string, overrides: Record<string, unknown> = {}) => ({
+  id: `rc-${trackingRef}`, receiptNumber: `REC-${trackingRef.slice(-6)}`, parcelId: `parcel-${trackingRef}`, trackingRef, amount,
+  formattedAmount: `LKR ${amount}`, currency: 'LKR', paymentStatus: 'Unknown', paymentMethod: 'Not recorded',
+  downloadUrl: `/api/v1/parcels/parcel-${trackingRef}/receipt/pdf`, date, formattedDate: '', senderName: 'Amara Fernando', recipientName: 'Kasun Perera', ...overrides,
+});
+const RECEIPTS = [
+  receipt('ZT-7K3QX9M2PA', 1030, '2026-11-29T07:39:00Z'),
+  receipt('ZT-TSS9BHJ6AX', 1630, '2026-11-28T04:32:00Z'),
+  receipt('ZT-OCTOBER001', 900, '2026-10-12T04:32:00Z'),
 ];
+const PARCELS = [
+  ownParcel({ status: 'DELIVERED', deliveredAt: '2026-12-01T05:00:00Z' }),
+  ownParcel({ id: 'p2', trackingRef: 'ZT-TSS9BHJ6AX', status: 'DELIVERED', fee: 1630, recipient: { name: 'Nimal', phone: '0710000000', address: 'x', city: 'Jaffna' }, parcel: { weightKg: 8, category: 'Books', size: 'LARGE', description: null } }),
+];
+const QUOTE = { fee: 1030, formattedFee: 'LKR 1,030', currency: 'LKR', estimatedDays: 2, breakdown: { baseFee: 450, weightFee: 290, distanceSurcharge: 290 } };
 
-describe('ReceiptsPage Component', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
+function mockS2({ receipts = RECEIPTS as Record<string, unknown>[], receiptsStatus = 200, quote = QUOTE } = {}) {
+  const seen = { estimates: [] as unknown[], pdfAuth: '' as string | null };
+  server.use(
+    http.get('*/api/v1/parcels/mine/receipts', () => (receiptsStatus === 200 ? HttpResponse.json(receipts) : new HttpResponse(null, { status: receiptsStatus }))),
+    http.get('*/api/v1/parcels/mine', () => HttpResponse.json({ content: PARCELS, totalElements: PARCELS.length, page: 1, size: 50, hasNext: false, totalFees: [] })),
+    http.post('*/api/v1/parcels/estimate', async ({ request }) => { seen.estimates.push(await request.json()); return HttpResponse.json(quote); }),
+    http.get('*/api/v1/parcels/:id/receipt/pdf', ({ request }) => {
+      seen.pdfAuth = request.headers.get('authorization');
+      return new HttpResponse(new Blob(['%PDF-1.4 test'], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf' } });
+    }),
+  );
+  return seen;
+}
+const render = (path = '/customer/receipts') => renderPage(<ReceiptsPage />, { path, route: '/customer/receipts' });
+const paper = () => screen.getByRole('article', { name: /^Receipt REC-/ });
+
+beforeEach(() => { vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:receipt'), revokeObjectURL: vi.fn() })); });
+afterEach(() => { setAccessToken(undefined); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('Receipts', () => {
+  it('shows the month list (total and count) next to the receipt paper', async () => {
+    mockS2();
+    render();
+    expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeInTheDocument();
+    expect(screen.getByText('Total LKR 2,660 · 2 receipts')).toBeInTheDocument();
+    expect(paper()).toHaveTextContent('SwiftDrop Parcel Delivery · Colombo, Sri Lanka');
+    expect(paper()).toHaveTextContent('REC-X9M2PA');
   });
 
-  it('renders two columns: left card (span 5) "Delivered" and right card (span 7) receipt paper preview', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1, mockDeliveredParcel2],
-      total: 2,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue(mockReceipts);
-
-    const { container } = render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Delivered')).toBeInTheDocument();
-      expect(screen.getByText('Receipt preview')).toBeInTheDocument();
-    });
-
-    const leftCard = container.querySelector('.sd-receipt-left-col');
-    const rightCard = container.querySelector('.sd-receipt-right-col');
-    expect(leftCard).toHaveClass('sd-col-span-5');
-    expect(rightCard).toHaveClass('sd-col-span-7');
-
-    const paper = container.querySelector('.sd-receipt-paper');
-    expect(paper).toBeInTheDocument();
+  it('lists each receipt with reference, date, route and amount; the newest is selected', async () => {
+    mockS2();
+    render();
+    const list = await screen.findByRole('list', { name: 'Receipts, November 2026' });
+    const rows = within(list).getAllByRole('button');
+    expect(rows).toHaveLength(2);
+    await waitFor(() => expect(rows[0]).toHaveTextContent('ZT-7K3QX9M2PA29 Nov · Colombo 04 → KandyLKR 1,030'));
+    expect(rows[0]).toHaveAttribute('aria-current', 'true');
+    expect(rows[1]).toHaveTextContent('Jaffna');
   });
 
-  it('lists delivered parcels with tracking no • destination on left, fee on right, and selected row has is-selected class', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1, mockDeliveredParcel2],
-      total: 2,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue(mockReceipts);
-
-    const { container } = render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByText('ZTR-SD5512B8X9').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText('• Negombo')).toBeInTheDocument();
-      expect(screen.getAllByText('ZTR-SD1122C3D4').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText('• Galle')).toBeInTheDocument();
-    });
-
-    const rows = container.querySelectorAll('.sd-receipt-list-row');
-    expect(rows.length).toBe(2);
-    expect(rows[0]).toHaveClass('is-selected');
-    expect(rows[0]).toHaveAttribute('aria-selected', 'true');
-    expect(rows[1]).not.toHaveClass('is-selected');
+  it('shows the receipt details, and the S2 breakdown only when it adds up to the stored fee', async () => {
+    const seen = mockS2();
+    render();
+    await waitFor(() => expect(paper()).toHaveTextContent('Base fee (Medium)LKR 450'));
+    expect(paper()).toHaveTextContent('Billed toAmara Fernando0771234567');
+    expect(paper()).toHaveTextContent('ParcelZT-7K3QX9M2PAMedium · 5 kg');
+    expect(paper()).toHaveTextContent('FromColombo 04');
+    expect(paper()).toHaveTextContent('ToKandy');
+    expect(paper()).toHaveTextContent('REC-X9M2PA');
+    expect(paper()).toHaveTextContent('29 Nov 2026');
+    expect(seen.estimates[0]).toEqual({ weightKg: 5, destinationType: 'OTHER_DISTRICT', parcelSize: 'MEDIUM' });
+    // S2 records no payment yet: the receipt never claims it was paid.
+    expect(within(paper()).getByText('Payment not recorded')).toBeInTheDocument();
+    expect(paper()).toHaveTextContent('TotalLKR 1,030');
+    expect(paper()).not.toHaveTextContent('Total paid');
   });
 
-  it('renders booking reference, separated dates, breakdown, and proof of delivery rows', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1],
-      total: 1,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue([mockReceipts[0]]);
-
-    const { container } = render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('SwiftDrop')).toBeInTheDocument();
-      expect(screen.getByText(/Delivery receipt • REC-2026-1024-02/i)).toBeInTheDocument();
-    });
-
-    // Required fields
-    expect(screen.getByText('Tracking number')).toBeInTheDocument();
-    expect(screen.getByText('Booking reference')).toBeInTheDocument();
-    expect(screen.getByText('Booking date')).toBeInTheDocument();
-    expect(screen.getByText('Delivery completion date')).toBeInTheDocument();
-    expect(screen.getByText('From')).toBeInTheDocument();
-    expect(screen.getByText('To')).toBeInTheDocument();
-    expect(screen.getByText('Parcel size and weight')).toBeInTheDocument();
-    expect(screen.getByText('Base fee')).toBeInTheDocument();
-    expect(screen.getByText('Weight charge')).toBeInTheDocument();
-    expect(screen.getByText('Distance surcharge')).toBeInTheDocument();
-    expect(screen.getByText('Payment method')).toBeInTheDocument();
-    expect(screen.getByText('Proof of delivery')).toBeInTheDocument();
-
-    // Values
-    expect(screen.getByText('pcl-002')).toBeInTheDocument();
-    expect(screen.getByText('24 Oct 2026')).toBeInTheDocument();
-    expect(screen.getByText('25 Oct 2026')).toBeInTheDocument();
-    expect(screen.getByText('Colombo 04')).toBeInTheDocument();
-    expect(screen.getByText('Negombo')).toBeInTheDocument();
-    expect(screen.getByText('Small (0.6 kg)')).toBeInTheDocument();
-    expect(screen.getAllByText('Not recorded')).toHaveLength(3);
-    expect(screen.getByText(/Online Bank Transfer/i)).toBeInTheDocument();
-
-    // Missing proof state
-    expect(screen.getByText('Unavailable')).toBeInTheDocument();
-    expect(
-      screen.getByText('Electronic signature or photo proof was not recorded for this delivery')
-    ).toBeInTheDocument();
-
-    // Total row
-    const totalRow = container.querySelector('.sd-receipt-total-row');
-    expect(totalRow).toBeInTheDocument();
-    expect(screen.getByText('Total')).toBeInTheDocument();
-    expect(totalRow?.textContent).toContain('LKR 650');
+  it('falls back to the stored total when today\'s estimate differs (pricing changed since booking)', async () => {
+    mockS2({ quote: { ...QUOTE, fee: 1100 } });
+    render();
+    await waitFor(() => expect(paper()).toHaveTextContent('Delivery fee (Medium · 5 kg)LKR 1,030'));
+    expect(paper()).not.toHaveTextContent('Base fee');
   });
 
-  it('renders verified Proof of Delivery summary when proof data is present', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcelWithPOD],
-      total: 1,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue([]);
-
-    render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByText('ZTR-SD8822P9X1').length).toBeGreaterThanOrEqual(1);
-    });
-
-    expect(screen.getByText('Verified')).toBeInTheDocument();
-    expect(screen.getByText('D. Perera (Recipient)')).toBeInTheDocument();
-    expect(
-      screen.getByText('Note: Received in good condition at security desk')
-    ).toBeInTheDocument();
+  it('shows the delivery date and who signed for it when known', async () => {
+    PARCELS[0] = { ...PARCELS[0]!, proofOfDelivery: { signedBy: 'K. Perera' } } as never;
+    mockS2();
+    render();
+    await waitFor(() => expect(paper()).toHaveTextContent('Delivered1 Dec 2026Signed by K. Perera'));
+    PARCELS[0] = ownParcel({ status: 'DELIVERED', deliveredAt: '2026-12-01T05:00:00Z' });
   });
 
-  it('renders "Print / Save as PDF" accent button calling window.print()', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1],
-      total: 1,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue([mockReceipts[0]]);
-
-    const printSpy = vi.fn();
-    window.print = printSpy;
-
-    render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Print \/ Save as PDF/i })).toBeInTheDocument();
-    });
-
-    const printBtn = screen.getByRole('button', { name: /Print \/ Save as PDF/i });
-    expect(printBtn).toHaveClass('sd-btn-accent');
-
-    fireEvent.click(printBtn);
-    expect(printSpy).toHaveBeenCalledTimes(1);
+  it('downloads the real PDF with the customer token, prints, and links a billing report', async () => {
+    const seen = mockS2();
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /Download PDF/ }));
+    expect(await screen.findByText('Receipt PDF downloaded')).toBeInTheDocument();
+    expect(seen.pdfAuth).toBe(`Bearer ${TOKEN}`);
+    expect(click).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /Print/ }));
+    expect(print).toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: /Report a billing issue/ })).toHaveAttribute('href', '/customer/support/report?ref=ZT-7K3QX9M2PA&cat=billing');
   });
 
-  it('preselects receipt passed from query param ?trackingRef=...', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1, mockDeliveredParcel2],
-      total: 2,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue(mockReceipts);
-
-    const { container } = render(
-      <MemoryRouter initialEntries={['/customer/receipts?trackingRef=ZTR-SD1122C3D4']}>
-        <Routes>
-          <Route path="/customer/receipts" element={<ReceiptsPage />} />
-        </Routes>
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByText('ZTR-SD1122C3D4').length).toBeGreaterThanOrEqual(1);
-    });
-
-    const rows = container.querySelectorAll('.sd-receipt-list-row');
-    expect(rows[0]).not.toHaveClass('is-selected');
-    expect(rows[1]).toHaveClass('is-selected');
-    expect(rows[1]).toHaveAttribute('aria-selected', 'true');
-
-    expect(screen.getByText(/Delivery receipt • REC-2026-1022-05/i)).toBeInTheDocument();
-    expect(screen.getByText('Galle')).toBeInTheDocument();
+  it('says so when the PDF download fails', async () => {
+    mockS2();
+    server.use(http.get('*/api/v1/parcels/:id/receipt/pdf', () => new HttpResponse(null, { status: 500 })));
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /Download PDF/ }));
+    expect(await screen.findByText("We couldn't download the PDF. Try again.")).toBeInTheDocument();
   });
 
-  it('switches selected receipt when clicking another delivered parcel row', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1, mockDeliveredParcel2],
-      total: 2,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue(mockReceipts);
-
-    const { container } = render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByText('ZTR-SD5512B8X9').length).toBeGreaterThanOrEqual(1);
-    });
-
-    const rows = container.querySelectorAll('.sd-receipt-list-row');
-    expect(rows[0]).toHaveClass('is-selected');
-
-    fireEvent.click(rows[1]);
-
-    await waitFor(() => {
-      expect(rows[0]).not.toHaveClass('is-selected');
-      expect(rows[1]).toHaveClass('is-selected');
-      expect(screen.getByText('Galle')).toBeInTheDocument();
-    });
+  it('preselects ?ref= (and legacy ?trackingRef=) including its month', async () => {
+    mockS2();
+    render('/customer/receipts?trackingRef=zt-october001');
+    expect(await screen.findByRole('heading', { name: 'October 2026' })).toBeInTheDocument();
+    expect(paper()).toHaveTextContent('ZT-OCTOBER001');
+    expect(screen.getByRole('combobox', { name: 'Month' })).toHaveValue('October 2026');
   });
 
-  it('excludes failed deliveries from the receipts delivered list', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1, mockFailedParcel],
-      total: 2,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue(mockReceipts);
-
-    render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByText('ZTR-SD5512B8X9').length).toBeGreaterThanOrEqual(1);
-    });
-
-    expect(screen.queryByText('ZTR-SD9912W1Q4')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Incorrect address/i)).not.toBeInTheDocument();
+  it('switches the receipt when another row is clicked and keeps it in the URL', async () => {
+    mockS2();
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /ZT-TSS9BHJ6AX/ }));
+    expect(paper()).toHaveTextContent('ZT-TSS9BHJ6AX');
+    expect(screen.getByTestId('location')).toHaveTextContent('/customer/receipts?ref=ZT-TSS9BHJ6AX');
   });
 
-  it('handles query param ?trackingRef for an in-progress parcel without silently selecting another receipt', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1],
-      total: 1,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue([mockReceipts[0]]);
-    vi.spyOn(customerApi, 'getParcel').mockResolvedValue(mockInProgressParcel);
-
-    const { container } = render(
-      <MemoryRouter initialEntries={['/customer/receipts?trackingRef=ZTR-SD3344T5K6']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Delivery in progress — Receipt unavailable')).toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByText(
-        /Parcel ZTR-SD3344T5K6 is currently "In progress"\. Official payment receipts and delivery summaries are only generated once delivery is completed\./i
-      )
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Track parcel \(ZTR-SD3344T5K6\)/i })).toHaveAttribute(
-      'href',
-      '/customer/track/ZTR-SD3344T5K6'
-    );
-
-    // No row in the left delivered list should be marked as selected
-    const rows = container.querySelectorAll('.sd-receipt-list-row');
-    expect(rows[0]).not.toHaveClass('is-selected');
-
-    // Clicking "View delivered receipts" switches to the first delivered parcel
-    const viewBtn = screen.getByRole('button', { name: 'View delivered receipts' });
-    fireEvent.click(viewBtn);
-
-    await waitFor(() => {
-      expect(rows[0]).toHaveClass('is-selected');
-      expect(screen.getByText('SwiftDrop')).toBeInTheDocument();
-    });
+  it('only lists S2 receipts (delivered parcels), never other parcels', async () => {
+    mockS2({ receipts: [RECEIPTS[0]] });
+    render();
+    const list = await screen.findByRole('list', { name: /Receipts,/ });
+    expect(within(list).getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByText('ZT-TSS9BHJ6AX')).not.toBeInTheDocument();
   });
 
-  it('handles query param ?trackingRef for an unknown reference without silently selecting another receipt', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [mockDeliveredParcel1],
-      total: 1,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue([mockReceipts[0]]);
-    vi.spyOn(customerApi, 'getParcel').mockResolvedValue(null);
-
-    const { container } = render(
-      <MemoryRouter initialEntries={['/customer/receipts?trackingRef=ZTR-UNKNOWN999']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Delivery receipt not found')).toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByText(/We could not locate any delivery matching tracking reference "ZTR-UNKNOWN999"/i)
-    ).toBeInTheDocument();
-
-    const rows = container.querySelectorAll('.sd-receipt-list-row');
-    expect(rows[0]).not.toHaveClass('is-selected');
+  it('for a parcel still on its way, explains the receipt comes after delivery and links to Track', async () => {
+    mockS2();
+    server.use(http.post('*/graphql', () => HttpResponse.json({ data: { customerDelivery: delivery({ trackingRef: 'ZT-ONTHEWAY01' }) } })));
+    render('/customer/receipts?ref=ZT-ONTHEWAY01');
+    expect(await screen.findByText("The receipt for ZT-ONTHEWAY01 isn't ready yet")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Track parcel' })).toHaveAttribute('href', '/customer/track/ZT-ONTHEWAY01');
+    expect(screen.queryByRole('article', { name: /^Receipt REC-/ })).not.toBeInTheDocument();
   });
 
-  it('handles unauthorized (401/403) access by displaying an authentication required empty state', async () => {
-    const authError = new Error('Unauthorized');
-    (authError as unknown as { status: number }).status = 401;
-
-    vi.spyOn(customerApi, 'listParcels').mockRejectedValueOnce(authError);
-
-    render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
+  it('for an unknown reference, says there is no receipt instead of showing another one', async () => {
+    mockS2();
+    server.use(
+      http.post('*/graphql', () => HttpResponse.json({ errors: [{ message: 'Not found', extensions: { classification: 'NOT_FOUND' } }] })),
+      http.get('*/api/v1/tracking/:ref', () => new HttpResponse(null, { status: 404 })),
     );
-
-    await waitFor(() => {
-      expect(screen.getByText('Authentication required')).toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByText('You must be signed in as an authorized customer to view your delivery receipts.')
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign In' })).toHaveAttribute('href', '/login');
+    render('/customer/receipts?ref=ZT-NONEXISTENT9');
+    expect(await screen.findByText('No receipt for "ZT-NONEXISTENT9"')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /^Receipt REC-/ })).not.toBeInTheDocument();
   });
 
-  it('shows empty state ("No delivered parcels yet") when no delivered parcels exist', async () => {
-    vi.spyOn(customerApi, 'listParcels').mockResolvedValue({
-      parcels: [],
-      total: 0,
-    });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue([]);
-
-    render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('No delivered parcels yet')).toBeInTheDocument();
-    });
+  it('asks to sign in again on 401/403', async () => {
+    mockS2({ receiptsStatus: 401 });
+    const { container } = render();
+    expect(await screen.findByText('Your session has expired')).toBeInTheDocument();
+    expect(within(container).getByRole('button', { name: 'Sign in again' })).toBeInTheDocument();
   });
 
-  it('shows error state with retry button on service failure', async () => {
-    const listSpy = vi
-      .spyOn(customerApi, 'listParcels')
-      .mockRejectedValueOnce(new Error('Connection failure'))
-      .mockResolvedValueOnce({
-        parcels: [mockDeliveredParcel1],
-        total: 1,
-      });
-    vi.spyOn(customerApi, 'listReceipts').mockResolvedValue(mockReceipts);
+  it('shows an empty state when there are no receipts yet', async () => {
+    mockS2({ receipts: [] });
+    render();
+    expect(await screen.findByText('No receipts yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Send a parcel' })).toHaveAttribute('href', '/customer/send');
+  });
 
-    render(
-      <MemoryRouter initialEntries={['/customer/receipts']}>
-        <ReceiptsPage />
-      </MemoryRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Unable to load receipts')).toBeInTheDocument();
-    });
-
-    const retryBtn = screen.getByRole('button', { name: 'Retry' });
-    expect(retryBtn).toBeInTheDocument();
-
-    fireEvent.click(retryBtn);
-
-    await waitFor(() => {
-      expect(listSpy).toHaveBeenCalledTimes(2);
-      expect(screen.getAllByText('ZTR-SD5512B8X9').length).toBeGreaterThanOrEqual(1);
-    });
+  it('shows an error with Retry when S2 fails', async () => {
+    mockS2({ receiptsStatus: 503 });
+    render();
+    expect(await screen.findByText("We couldn't load your receipts")).toBeInTheDocument();
+    mockS2();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeInTheDocument();
   });
 });
