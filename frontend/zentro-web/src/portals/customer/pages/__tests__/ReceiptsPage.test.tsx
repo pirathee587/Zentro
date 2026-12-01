@@ -75,10 +75,19 @@ describe('Receipts', () => {
     expect(paper()).toHaveTextContent('REC-X9M2PA');
     expect(paper()).toHaveTextContent('29 Nov 2026');
     expect(seen.estimates[0]).toEqual({ weightKg: 5, destinationType: 'OTHER_DISTRICT', parcelSize: 'MEDIUM' });
-    // S2 records no payment yet: the receipt never claims it was paid.
-    expect(within(paper()).getByText('Payment not recorded')).toBeInTheDocument();
+    // S2 records no payment yet: no payment badge, and the amount is "Total", never "Total paid".
+    expect(within(paper()).queryByText('Paid')).not.toBeInTheDocument();
+    expect(paper()).not.toHaveTextContent('Payment not recorded');
     expect(paper()).toHaveTextContent('TotalLKR 1,030');
     expect(paper()).not.toHaveTextContent('Total paid');
+  });
+
+  it('shows a green Paid badge and "Total paid" only when S2 recorded the payment', async () => {
+    mockS2({ receipts: [receipt('ZT-7K3QX9M2PA', 1030, '2026-11-29T07:39:00Z', { paymentStatus: 'Paid', paymentMethod: 'Card' })] });
+    render();
+    const badge = await waitFor(() => within(paper()).getByText('Paid'));
+    expect(badge.className).toMatch(/ok/);
+    expect(paper()).toHaveTextContent('Total paidLKR 1,030');
   });
 
   it('falls back to the stored total when today\'s estimate differs (pricing changed since booking)', async () => {

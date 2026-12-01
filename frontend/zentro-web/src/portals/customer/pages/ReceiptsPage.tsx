@@ -19,18 +19,21 @@ const ZONE = 'Asia/Colombo';
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: ZONE });
 const monthKey = (iso: string) => { const date = new Date(iso); return Number.isNaN(date.getTime()) ? 'unknown' : MONTH.format(date); };
 
-/** Sums paid amounts per currency, e.g. "LKR 8,700" (or "LKR 8,700 + USD 12"). Display only: no pricing. */
+/** Sums receipt totals per currency, e.g. "LKR 8,700" (or "LKR 8,700 + USD 12"). Display only: no pricing. */
 function totals(receipts: Receipt[]): string {
   const byCurrency = new Map<string, number>();
   for (const receipt of receipts) byCurrency.set(receipt.currency || 'LKR', (byCurrency.get(receipt.currency || 'LKR') ?? 0) + receipt.amount);
   return [...byCurrency].map(([currency, amount]) => formatMoney(amount, currency)).join(' + ');
 }
 
-/** S2 records a payment status per receipt; only "Paid" is shown as paid. */
+/**
+ * Payment badge from the status S2 records. Only a recorded payment gets a badge: "Paid" (green) or
+ * "Payment pending". Unknown / not recorded shows no badge, and the amount is labelled "Total", never "Total paid".
+ */
 function paymentBadge(status?: string) {
   if (status === 'Paid') return { tone: 'ok' as const, label: 'Paid' };
   if (status === 'Pending') return { tone: 'warn' as const, label: 'Payment pending' };
-  return { tone: 'muted' as const, label: 'Payment not recorded' };
+  return null;
 }
 
 /**
@@ -202,8 +205,8 @@ function ReceiptPaper({ receipt, parcel, parcelsLoading }: { receipt: Receipt; p
           <div className="sw-dim" style={{ fontSize: 12, marginTop: 6 }}>SwiftDrop Parcel Delivery · Colombo, Sri Lanka</div>
         </div>
         <div className="sw-r">
-          <Badge tone={payment.tone}>{payment.label}</Badge>
-          <div className="sw-mono" style={{ marginTop: 8 }}>{receipt.receiptNumber}</div>
+          {payment && <Badge tone={payment.tone}>{payment.label}</Badge>}
+          <div className="sw-mono" style={{ marginTop: payment ? 8 : 0 }}>{receipt.receiptNumber}</div>
           <div className="sw-dim" style={{ fontSize: 12 }}>{formatLongDate(receipt.date) || receipt.formattedDate}</div>
         </div>
       </div>
