@@ -117,6 +117,8 @@ services:
     env_file: ./secrets/s5.env
     environment:
       <<: *app-env
+      NOTIFICATIONS_CONSUMER_ENABLED: "true"
+      WEBHOOKS_ENABLED: "true"
       IDENTITY_GRPC_HOST: identity-partner-service
       DISPATCH_GRPC_HOST: dispatch-courier-service
       PARCEL_GRPC_HOST: parcel-pricing-service
