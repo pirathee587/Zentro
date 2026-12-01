@@ -47,4 +47,8 @@ Local checkpoints: `de34402` theme/layout and Courier request, `b1ace23` session
 - Finance authorization, concurrent payout, S5 delivery integration, and controlled HTTPS webhook transport passed their selected checks. Dispatcher webhook history can page through results and request the existing audited replay.
 - Production-bundle browser measurements are recorded in TEST_REPORT.md. The optimization removes one dashboard request on an already enriched assignment and lowers the cold median in this sample. End-to-end API timing and portal-to-portal comparison remain open.
 - The four-role browser logout harness uses isolated Keycloak and a loopback profile fixture. Its current run has not passed all roles. Keep integration findings distinct from the frontend logout unit tests.
-- The first gateway photo and finance scenario passed with real local service processes. Its extension tests the same merchant-owned parcel through tracking, inbox and the signed webhook, with a loopback-only receiver. Use the command in DEMO_GUIDE.md.
+- The first gateway photo and finance scenario passed with real local service processes. The extended scenario verified tracking and payout together on a merchant-owned parcel in earlier runs. The latest run timed out during assignment and has no complete result for inbox plus signed merchant delivery on that parcel. Use the command in DEMO_GUIDE.md.
+
+## Release readiness
+
+Hold release. The full merchant-originated workflow and browser demo remain open. Actual Supabase Storage bucket-policy validation needs an isolated project or local Storage deployment. The checked-in production Compose file delegates S5 settings to a protected environment file. Effective Azure webhook enablement and the reported missing-attempt cause remain unresolved. The full Courier performance comparison and broader populated visual review also remain open.
