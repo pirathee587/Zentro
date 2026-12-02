@@ -1,14 +1,17 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import axios from 'axios';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/useAuth';
 import { friendlyApiError } from '@/shared/api/apiClient';
 import {
+  deleteCourierAdmin,
   listCouriersAdmin,
   updateCourierAdmin,
   type ListCouriersParams,
   type UpdateCourierAdminRequest,
 } from '../api/courierAdminApi';
 import type { CourierProfile, VehicleType } from '@/portals/courier/api/courierApi';
+import { ActionConfirmDialog } from './ActionConfirmDialog';
 import { UsersPage } from './UsersPage';
 import { MerchantApprovalsPage } from './MerchantApprovalsPage';
 import { AddCourierModal } from '../components/AddCourierModal';
@@ -31,6 +34,9 @@ export function CouriersPage() {
 
   // Selected courier for modal editing
   const [selectedCourier, setSelectedCourier] = useState<CourierProfile | null>(null);
+  const [courierToDelete, setCourierToDelete] = useState<CourierProfile | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteLockRef = useRef(false);
 
   // Modal form state
   const [editActive, setEditActive] = useState<boolean>(true);
@@ -72,6 +78,43 @@ export function CouriersPage() {
       );
       if (selectedCourier) setModalError(message);
       else setActionError(message);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (courier: CourierProfile) => deleteCourierAdmin(courier.id, user?.accessToken),
+    onSuccess: async (_data, courier) => {
+      const label = courier.name || courier.email || 'Courier';
+      setCourierToDelete(null);
+      setDeleteError(null);
+      setActionError(null);
+      setActionSuccess(`Courier ${label} has been removed from active dispatch.`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['dispatcher', 'couriers'] }),
+        queryClient.invalidateQueries({ queryKey: ['dispatcher', 'workload'] }),
+        queryClient.invalidateQueries({ queryKey: ['dispatcher', 'eligible-couriers'] }),
+      ]);
+    },
+    onError: (err) => {
+      const data = axios.isAxiosError(err)
+        ? (err.response?.data as { detail?: string; message?: string } | undefined)
+        : undefined;
+      const serverMsg =
+        typeof data?.detail === 'string' && data.detail.trim()
+          ? data.detail
+          : typeof data?.message === 'string' && data.message.trim()
+            ? data.message
+            : null;
+      const message =
+        serverMsg ||
+        friendlyApiError(
+          err,
+          'Failed to delete courier. They may still have ongoing deliveries.',
+        );
+      setDeleteError(message);
+    },
+    onSettled: () => {
+      deleteLockRef.current = false;
     },
   });
 
@@ -293,30 +336,46 @@ export function CouriersPage() {
                             </span>
                           </td>
                           <td>
-                            <button
-                              type="button"
-                              className="sd-action-link"
-                              onClick={() => openEditModal(courier)}
-                              aria-label={`Edit profile for ${courier.name || courier.email}`}
-                            >
-                              Edit profile
-                            </button>
-                            <button
-                              type="button"
-                              className="staff-review-button"
-                              disabled={updateMutation.isPending}
-                              aria-label={`${courier.active ? 'Deactivate' : 'Activate'} ${courier.name || courier.email}`}
-                              onClick={() => {
-                                setActionSuccess(null);
-                                setActionError(null);
-                                updateMutation.mutate({
-                                  id: courier.id,
-                                  data: { active: !courier.active },
-                                });
-                              }}
-                            >
-                              {courier.active ? 'Deactivate' : 'Activate'}
-                            </button>
+                            <div className="people-courier-actions">
+                              <button
+                                type="button"
+                                className="sd-action-link"
+                                onClick={() => openEditModal(courier)}
+                                aria-label={`Edit profile for ${courier.name || courier.email}`}
+                              >
+                                Edit profile
+                              </button>
+                              <button
+                                type="button"
+                                className="staff-review-button"
+                                disabled={updateMutation.isPending || deleteMutation.isPending}
+                                aria-label={`${courier.active ? 'Deactivate' : 'Activate'} ${courier.name || courier.email}`}
+                                onClick={() => {
+                                  setActionSuccess(null);
+                                  setActionError(null);
+                                  updateMutation.mutate({
+                                    id: courier.id,
+                                    data: { active: !courier.active },
+                                  });
+                                }}
+                              >
+                                {courier.active ? 'Deactivate' : 'Activate'}
+                              </button>
+                              <button
+                                type="button"
+                                className="staff-review-button is-reject"
+                                disabled={updateMutation.isPending || deleteMutation.isPending}
+                                aria-label={`Delete ${courier.name || courier.email}`}
+                                onClick={() => {
+                                  setActionSuccess(null);
+                                  setActionError(null);
+                                  setDeleteError(null);
+                                  setCourierToDelete(courier);
+                                }}
+                              >
+                                Delete
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -486,6 +545,32 @@ export function CouriersPage() {
                 }}
               />
             )}
+
+            {/* Delete Courier Confirmation Modal */}
+            <ActionConfirmDialog
+              isOpen={Boolean(courierToDelete)}
+              title="Delete Courier Profile"
+              message={
+                courierToDelete
+                  ? `Are you sure you want to delete courier ${courierToDelete.name || courierToDelete.email}? Historical delivery records and any associated customer or merchant account will be preserved.`
+                  : ''
+              }
+              confirmLabel="Delete Courier"
+              isDestructive
+              isPending={deleteMutation.isPending}
+              error={deleteError}
+              onConfirm={() => {
+                if (!courierToDelete || deleteLockRef.current || deleteMutation.isPending) return;
+                deleteLockRef.current = true;
+                setDeleteError(null);
+                deleteMutation.mutate(courierToDelete);
+              }}
+              onCancel={() => {
+                if (deleteMutation.isPending) return;
+                setCourierToDelete(null);
+                setDeleteError(null);
+              }}
+            />
           </>
         )}
       </div>

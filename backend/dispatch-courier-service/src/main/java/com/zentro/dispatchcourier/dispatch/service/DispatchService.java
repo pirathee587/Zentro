@@ -1,6 +1,7 @@
 package com.zentro.dispatchcourier.dispatch.service;
 
 import com.zentro.dispatchcourier.courier.service.IdentityCourierClient;
+import com.zentro.dispatchcourier.courier.service.ParcelStatusClient;
 import com.zentro.dispatchcourier.dispatch.repository.AssignmentRepository;
 import com.zentro.dispatchcourier.exception.DispatchException;
 import java.time.LocalDate;
@@ -27,10 +28,19 @@ public class DispatchService {
                                  long assignmentCount, Integer maxWorkload, Availability availability,
                                  boolean eligible, String ineligibilityReason) {}
   public enum Availability { AVAILABLE, UNAVAILABLE }
+  private static final java.util.Set<String> TERMINAL_PARCEL_STATUSES =
+      java.util.Set.of("DELIVERED", "FAILED", "CANCELLED");
+
   private final ParcelSource parcels;
   private final AssignmentRepository assignments;
   private final IdentityCourierClient identity;
   private final int maxCourierWorkload;
+  private ParcelStatusClient parcelStatusClient;
+
+  @Autowired(required = false)
+  public void setParcelStatusClient(ParcelStatusClient parcelStatusClient) {
+    this.parcelStatusClient = parcelStatusClient;
+  }
 
   public DispatchService(ParcelSource parcels, AssignmentRepository assignments, IdentityCourierClient identity) {
     this(parcels, assignments, identity, 10);
@@ -286,6 +296,34 @@ public class DispatchService {
       assignments.cancel(parcelId, subject);
       return null;
     });
+  }
+
+  public long countOngoingDeliveries(UUID courierId) {
+    if (courierId == null) {
+      throw new DispatchException(HttpStatus.BAD_REQUEST, "INVALID_COURIER_ID", "Courier ID is required.");
+    }
+    List<UUID> uncompleted = assignments.findUncompletedParcelIdsForCourier(courierId);
+    if (uncompleted.isEmpty()) {
+      return 0L;
+    }
+    if (parcelStatusClient == null) {
+      return uncompleted.size();
+    }
+    try {
+      var statuses = parcelStatusClient.getParcelStatuses(uncompleted);
+      long ongoing = 0L;
+      for (UUID parcelId : uncompleted) {
+        var parcel = statuses.get(parcelId);
+        String status = parcel != null ? parcel.getStatus() : null;
+        if (status == null || !TERMINAL_PARCEL_STATUSES.contains(status.trim().toUpperCase(Locale.ROOT))) {
+          ongoing++;
+        }
+      }
+      return ongoing;
+    } catch (RuntimeException ex) {
+      throw new DispatchException(HttpStatus.SERVICE_UNAVAILABLE, "DELIVERY_STATUS_UNAVAILABLE",
+          "Could not verify courier's active delivery statuses.");
+    }
   }
 
   private static void validateSubject(String subject) {

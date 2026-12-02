@@ -293,4 +293,22 @@ class DispatchQueueControllerTest {
         .andExpect(jsonPath("$[1].eligible").value(false))
         .andExpect(jsonPath("$[1].ineligibilityReason").value("Workload limit reached (10/10)"));
   }
+
+  @Test void activeDeliveriesRequiresDispatcherViewAndReturnsCount() throws Exception {
+    var courierUuid = java.util.UUID.fromString(COURIER);
+    when(assignments.findUncompletedParcelIdsForCourier(courierUuid))
+        .thenReturn(java.util.List.of(java.util.UUID.fromString(PARCEL)));
+
+    mvc.perform(get("/api/v1/dispatch/couriers/" + COURIER + "/active-deliveries")
+        .with(jwt().jwt(token -> token.claim("permissions", java.util.List.of("DISPATCH_VIEW")))
+            .authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.courierId").value(COURIER))
+        .andExpect(jsonPath("$.activeDeliveries").value(1))
+        .andExpect(jsonPath("$.hasOngoingDeliveries").value(true));
+
+    mvc.perform(get("/api/v1/dispatch/couriers/" + COURIER + "/active-deliveries")
+        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_COURIER"))))
+        .andExpect(status().isForbidden());
+  }
 }

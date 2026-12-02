@@ -313,6 +313,26 @@ class DispatchServiceTest {
     assertThat(byName.get("Eve").ineligibilityReason()).isEqualTo("Account suspended");
   }
 
+  @Test void countOngoingDeliveriesExcludesCompletedAndTerminalParcels() {
+    UUID activeParcel = UUID.randomUUID();
+    UUID deliveredParcel = UUID.randomUUID();
+    when(assignments.findUncompletedParcelIdsForCourier(courierId)).thenReturn(List.of(activeParcel, deliveredParcel));
+
+    var statusClient = mock(com.zentro.dispatchcourier.courier.service.ParcelStatusClient.class);
+    when(statusClient.getParcelStatuses(List.of(activeParcel, deliveredParcel))).thenReturn(Map.of(
+        activeParcel, com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder()
+            .setParcelId(activeParcel.toString()).setStatus("OUT_FOR_DELIVERY").build(),
+        deliveredParcel, com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder()
+            .setParcelId(deliveredParcel.toString()).setStatus("DELIVERED").build()
+    ));
+    service.setParcelStatusClient(statusClient);
+
+    assertThat(service.countOngoingDeliveries(courierId)).isEqualTo(1L);
+
+    when(assignments.findUncompletedParcelIdsForCourier(courierId)).thenReturn(List.of());
+    assertThat(service.countOngoingDeliveries(courierId)).isZero();
+  }
+
   private static void assertCode(Runnable operation, String code) {
     assertThatThrownBy(operation::run).isInstanceOfSatisfying(DispatchException.class,
         ex -> assertThat(ex.code()).isEqualTo(code));

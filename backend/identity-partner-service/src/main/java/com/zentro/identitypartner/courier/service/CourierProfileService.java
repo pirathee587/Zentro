@@ -5,7 +5,9 @@ import com.zentro.identitypartner.courier.dto.CourierProfile;
 
 import com.zentro.identitypartner.courier.dto.CourierGrpcResponse;
 import com.zentro.identitypartner.courier.dto.UpdateCourierProfileRequest;
+import com.zentro.identitypartner.user.audit.UserAdminAuditRecord;
 import com.zentro.identitypartner.user.dto.UserProfile;
+import com.zentro.identitypartner.user.repository.UserAdminAuditRepository;
 import com.zentro.identitypartner.user.service.UserProfileService;
 import com.zentro.identitypartner.user.validation.UserInputRules;
 import java.sql.ResultSet;
@@ -46,6 +48,18 @@ public class CourierProfileService {
   private final UserProfileService profiles;
   private final com.zentro.identitypartner.user.service.KeycloakAdminService keycloakAdmin;
   private final com.zentro.identitypartner.email.EmailSenderService emailSender;
+  private DispatchCourierClient dispatchClient;
+  private UserAdminAuditRepository audit;
+
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  public void setDispatchClient(DispatchCourierClient dispatchClient) {
+    this.dispatchClient = dispatchClient;
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  public void setAudit(UserAdminAuditRepository audit) {
+    this.audit = audit;
+  }
 
   public CourierProfileService(JdbcTemplate jdbc, UserProfileService profiles) {
     this(jdbc, profiles, null, null);
@@ -107,7 +121,7 @@ public class CourierProfileService {
     }
     try {
       return jdbc.queryForObject(
-          PROFILE_SELECT + " WHERE u.id = ? OR cp.id = ?",
+          PROFILE_SELECT + " WHERE (u.id = ? OR cp.id = ?) AND cp.deleted_at IS NULL",
           (rs, rowNum) -> mapRow(rs),
           courierId, courierId);
     } catch (EmptyResultDataAccessException e) {
@@ -148,7 +162,7 @@ public class CourierProfileService {
                cp.updated_at
           FROM identity.app_user u
           INNER JOIN identity.courier_profile cp ON cp.app_user_id = u.id
-         WHERE 1=1
+         WHERE cp.deleted_at IS NULL
         """);
 
     List<Object> params = new ArrayList<>();
@@ -327,6 +341,68 @@ public class CourierProfileService {
     }
 
     return getByCourierId(appUserId);
+  }
+
+  /**
+   * Soft-deletes (archives) a courier profile while preserving historical delivery and audit records
+   * and keeping the associated app_user (customer/merchant) account intact.
+   * Blocks deletion if the courier has ongoing deliveries in S3.
+   */
+  @Transactional
+  public void deleteCourier(UUID courierId, Jwt actor) {
+    if (actor == null || !UserProfileService.roles(actor).contains("DISPATCHER")) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only dispatchers can delete couriers.");
+    }
+    CourierProfile existing = getByCourierId(courierId);
+    if (dispatchClient == null) {
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+          "Unable to verify courier active deliveries. Please try again later.");
+    }
+    long ongoing = dispatchClient.countOngoingDeliveries(existing.id(), actor.getTokenValue());
+    if (ongoing > 0) {
+      String label = existing.name() != null && !existing.name().isBlank() ? existing.name() : existing.email();
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Cannot delete courier " + label + " while they have " + ongoing + " ongoing "
+              + (ongoing == 1 ? "delivery" : "deliveries") + ". Reassign or complete active deliveries first.");
+    }
+
+    int updated = jdbc.update("""
+        UPDATE identity.courier_profile
+           SET is_active = false,
+               deleted_at = now(),
+               deleted_by_subject = ?,
+               updated_at = now()
+         WHERE id = ? AND deleted_at IS NULL
+        """, actor.getSubject(), existing.id());
+    if (updated == 0) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Courier profile not found: " + courierId);
+    }
+
+    if (keycloakAdmin != null) {
+      String subject = jdbc.query(
+          "SELECT keycloak_subject FROM identity.app_user WHERE id = ?",
+          (rs, rowNum) -> rs.getString("keycloak_subject"),
+          existing.userId()).stream().findFirst().orElse(null);
+      if (subject != null && !subject.isBlank()) {
+        keycloakAdmin.removeRealmRole(subject, "COURIER");
+      }
+    }
+
+    if (audit != null) {
+      UserProfile actorUser = profiles.current(actor);
+      audit.insert(new UserAdminAuditRecord(
+          actorUser.id(),
+          actor.getSubject(),
+          existing.userId(),
+          UserAdminAuditRecord.Action.PROFILE_UPDATED,
+          List.of("courierProfileArchived"),
+          existing.accountStatus(),
+          existing.accountStatus(),
+          "Courier profile archived by dispatcher"));
+    }
+
+    log.info("Archived courier profile: courierProfileId={} userId={} actorSubject={}",
+        existing.id(), existing.userId(), actor.getSubject());
   }
 
   private static String generateTempPassword() {

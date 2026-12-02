@@ -120,6 +120,20 @@ public class AssignmentRepository {
     return count != null ? count : 0L;
   }
 
+  public List<UUID> findUncompletedParcelIdsForCourier(UUID courierProfileId) {
+    if (courierProfileId == null) return List.of();
+    return jdbc.query("""
+        SELECT a.parcel_id
+          FROM dispatch.delivery_assignment a
+          LEFT JOIN dispatch.proof_of_delivery p ON p.parcel_id = a.parcel_id
+         WHERE a.courier_profile_id = ?
+           AND a.assignment_status <> 'REJECTED'
+           AND COALESCE(p.completion_state, '') <> 'COMPLETED'
+        """,
+        (row, index) -> row.getObject("parcel_id", UUID.class),
+        courierProfileId);
+  }
+
   /** Unique parcel key is the arbiter even when two independent requests race. */
   public Assignment insert(UUID parcelId, IdentityCourierClient.Courier courier, String subject) {
     return transactions.execute(status -> {

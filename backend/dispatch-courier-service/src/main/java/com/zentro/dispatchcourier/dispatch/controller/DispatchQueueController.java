@@ -98,6 +98,15 @@ public class DispatchQueueController {
     return assignments == null ? List.of() : assignments.findAll();
   }
 
+  public record CourierActiveDeliveries(UUID courierId, long activeDeliveries, boolean hasOngoingDeliveries) {}
+
+  @GetMapping("/couriers/{courierId}/active-deliveries")
+  @PreAuthorize("hasRole('DISPATCHER') and @dispatchPermissions.has(authentication, 'DISPATCH_VIEW')")
+  public CourierActiveDeliveries activeDeliveries(@PathVariable("courierId") UUID courierId) {
+    long count = service.countOngoingDeliveries(courierId);
+    return new CourierActiveDeliveries(courierId, count, count > 0);
+  }
+
   public record PublicAssignmentSummary(UUID parcelId, String assignmentStatus, String courierName,
       String courierPhone, String courierVehicle, String courierZone,
       java.time.Instant assignedAt, java.time.Instant respondedAt) {}

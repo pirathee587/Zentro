@@ -285,6 +285,40 @@ public class KeycloakAdminService {
     }
   }
 
+  public void removeRealmRole(String userId, String roleName) {
+    if (userId == null || userId.isBlank() || roleName == null || roleName.isBlank()) {
+      return;
+    }
+    try {
+      String token = fetchAdminToken();
+      String roleJson = fetchRoleJson(roleName, token);
+      if (roleJson == null) {
+        log.warn("Role {} not found in Keycloak realm during role removal", roleName);
+        return;
+      }
+      String mappingUrl = adminUrl + "/admin/realms/" + urlEncode(realm)
+          + "/users/" + urlEncode(userId) + "/role-mappings/realm";
+      HttpRequest request = HttpRequest.newBuilder()
+          .uri(URI.create(mappingUrl))
+          .timeout(Duration.ofSeconds(6))
+          .header("Authorization", "Bearer " + token)
+          .header("Content-Type", "application/json")
+          .method("DELETE", HttpRequest.BodyPublishers.ofString("[" + roleJson + "]"))
+          .build();
+      HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() == 404) {
+        return;
+      }
+      if (response.statusCode() < 200 || response.statusCode() >= 300) {
+        log.warn("Failed to remove role {} from user {}: HTTP {}", roleName, userId, response.statusCode());
+      } else {
+        log.info("Removed realm role {} from user {}", roleName, userId);
+      }
+    } catch (Exception ex) {
+      log.warn("Failed to remove role {} from Keycloak user {}: {}", roleName, userId, ex.getMessage());
+    }
+  }
+
   private String fetchRoleJson(String roleName, String token) throws Exception {
     HttpRequest request = HttpRequest.newBuilder()
         .uri(URI.create(adminUrl + "/admin/realms/" + urlEncode(realm) + "/roles/" + urlEncode(roleName)))

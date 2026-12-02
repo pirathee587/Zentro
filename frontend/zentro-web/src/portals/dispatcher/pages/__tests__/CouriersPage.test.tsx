@@ -218,4 +218,72 @@ describe('CouriersPage (Dispatcher Portal)', () => {
     expect(await screen.findByText('No applications match these filters.')).toBeInTheDocument();
     expect(screen.getAllByRole('main')).toHaveLength(1);
   });
+
+  it('deletes a courier after confirmation, prevents duplicate submits and refreshes lists', async () => {
+    vi.spyOn(courierAdminApi, 'listCouriersAdmin').mockResolvedValue(mockCouriers);
+    let resolveDelete!: () => void;
+    const deleteSpy = vi
+      .spyOn(courierAdminApi, 'deleteCourierAdmin')
+      .mockImplementation(() => new Promise<void>((resolve) => { resolveDelete = resolve; }));
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={mockDispatcherAuth as never}>
+          <MemoryRouter>
+            <CouriersPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Nimal Fernando' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Nimal Fernando');
+
+    const confirmBtn = screen.getByRole('button', { name: 'Delete Courier' });
+    fireEvent.click(confirmBtn);
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => expect(deleteSpy).toHaveBeenCalledTimes(1));
+    expect(deleteSpy).toHaveBeenCalledWith('cp-2', 'mock-dispatcher-token');
+
+    resolveDelete();
+
+    expect(
+      await screen.findByText('Courier Nimal Fernando has been removed from active dispatch.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['dispatcher', 'couriers'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['dispatcher', 'workload'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['dispatcher', 'eligible-couriers'] });
+  });
+
+  it('displays error and keeps modal open when deletion is blocked by active deliveries', async () => {
+    vi.spyOn(courierAdminApi, 'listCouriersAdmin').mockResolvedValue(mockCouriers);
+    vi.spyOn(courierAdminApi, 'deleteCourierAdmin').mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          message:
+            'Cannot delete courier Kamal Silva while they have 2 ongoing deliveries. Reassign or complete active deliveries first.',
+        },
+      },
+    });
+
+    renderComponent();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Kamal Silva' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Kamal Silva');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Courier' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Cannot delete courier Kamal Silva while they have 2 ongoing deliveries',
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 });
