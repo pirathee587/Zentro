@@ -304,31 +304,37 @@ function DeliveryHistory() {
 
 function IntegrationGuide() {
   return (
-    <section className="sd-card mw-card mw-guide" aria-labelledby="webhook-guide-heading">
-      <h2 id="webhook-guide-heading" className="sd-card-title">Integration guide</h2>
-      <p className="mw-muted">
-        Webhooks push delivery updates to your server. Each request is a JSON <code>POST</code> signed with your endpoint&apos;s
-        signing secret (separate from your API key). Match events to your orders with <code>aggregateId</code> (the order
-        <code> id</code> returned when you created it) or <code>payload.trackingRef</code>.
-      </p>
+    <details className="sd-card mw-card mw-guide mw-guide-details">
+      <summary className="mw-guide-summary">
+        <span>Integration guide</span>
+        <span className="mw-guide-summary-meta">Events, HMAC-SHA256 verification &amp; retry policy</span>
+      </summary>
+      <div className="mw-guide-content" aria-labelledby="webhook-guide-heading">
+        <h2 id="webhook-guide-heading" className="sr-only">Integration guide</h2>
+        <p className="mw-muted">
+          Webhooks push delivery updates to your server. Each request is a JSON <code>POST</code> signed with your endpoint&apos;s
+          signing secret (separate from your API key). Match events to your orders with <code>aggregateId</code> (the order
+          <code> id</code> returned when you created it) or <code>payload.trackingRef</code>.
+        </p>
 
-      <div className="mw-guide-grid">
-        <div>
-          <h3 className="mw-subheading">Events</h3>
-          <ul className="mw-list">{WEBHOOK_EVENTS.map(event => <li key={event.name}><code>{event.name}</code> — {event.description}</li>)}</ul>
+        <div className="mw-guide-grid">
+          <div>
+            <h3 className="mw-subheading">Events</h3>
+            <ul className="mw-list">{WEBHOOK_EVENTS.map(event => <li key={event.name}><code>{event.name}</code> — {event.description}</li>)}</ul>
+          </div>
+          <div>
+            <h3 className="mw-subheading">Headers</h3>
+            <ul className="mw-list">{WEBHOOK_HEADERS.map(header => <li key={header.name}><code>{header.name}</code> — {header.description}</li>)}</ul>
+          </div>
         </div>
-        <div>
-          <h3 className="mw-subheading">Headers</h3>
-          <ul className="mw-list">{WEBHOOK_HEADERS.map(header => <li key={header.name}><code>{header.name}</code> — {header.description}</li>)}</ul>
-        </div>
+
+        <CodeBlock label="Example body" code={WEBHOOK_PAYLOAD_EXAMPLE} />
+        <CodeBlock label="Verify the signature (Node.js)" code={SIGNATURE_VERIFICATION_NODE} />
+
+        <h3 className="mw-subheading">Acknowledgement and retries</h3>
+        <ul className="mw-list">{RETRY_POLICY.map(rule => <li key={rule}>{rule}</li>)}</ul>
       </div>
-
-      <CodeBlock label="Example body" code={WEBHOOK_PAYLOAD_EXAMPLE} />
-      <CodeBlock label="Verify the signature (Node.js)" code={SIGNATURE_VERIFICATION_NODE} />
-
-      <h3 className="mw-subheading">Acknowledgement and retries</h3>
-      <ul className="mw-list">{RETRY_POLICY.map(rule => <li key={rule}>{rule}</li>)}</ul>
-    </section>
+    </details>
   );
 }
 
@@ -341,11 +347,11 @@ export function WebhooksPage() {
           <p className="sd-page-subtitle">Receive signed delivery updates on your server and review every delivery attempt.</p>
         </div>
       </div>
-      <div className="mw-layout">
+      <div className="mw-stack">
         <EndpointCard />
+        <DeliveryHistory />
         <IntegrationGuide />
       </div>
-      <DeliveryHistory />
     </main>
   );
 }

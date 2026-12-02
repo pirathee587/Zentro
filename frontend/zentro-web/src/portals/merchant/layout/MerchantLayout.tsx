@@ -96,8 +96,8 @@ export function MerchantLayout() {
               )}
             </Button>
 
-            {/* Notifications button */}
-            <NotificationBell portal="MERCHANT" />
+            {/* Notifications button (only for approved MERCHANT role) */}
+            {user?.roles.includes('MERCHANT') && <NotificationBell portal="MERCHANT" />}
 
             {/* User profile dropdown button */}
             <div

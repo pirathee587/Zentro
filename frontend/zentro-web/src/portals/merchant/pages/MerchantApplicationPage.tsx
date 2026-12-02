@@ -122,8 +122,8 @@ export function MerchantApplicationPage() {
 
   if (status === 'PENDING') {
     const businessName = application.data?.businessName || form.businessName;
-    const businessRegNo = form.businessRegNo;
-    const contactPhone = form.contactPhone;
+    const businessRegNo = application.data?.businessRegNo || form.businessRegNo;
+    const contactPhone = application.data?.contactPhone || form.contactPhone;
 
     return (
       <section className="auth-card merchant-application-card" aria-labelledby="status-heading">
@@ -198,7 +198,7 @@ export function MerchantApplicationPage() {
     return <section className="auth-card merchant-application-card">
       <span className="eyebrow">ACCOUNT STATUS</span>
       <h1>Your merchant account is suspended.</h1>
-      <p>{application.data?.rejectionReason || 'Your merchant account has been suspended by a dispatcher.'}</p>
+      <p>{application.data?.suspensionReason || application.data?.rejectionReason || 'Your merchant account has been suspended by a dispatcher.'}</p>
       <EmptyState message="Please contact a dispatcher to reinstate your merchant access." />
     </section>;
   }

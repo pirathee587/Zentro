@@ -75,7 +75,12 @@ public class KeycloakMerchantRoleSyncer {
   }
 
   public void syncByAppUserId(UUID appUserId, boolean grantMerchantRole) {
-    if (appUserId == null || adminPassword == null || adminPassword.isBlank()) {
+    if (appUserId == null) {
+      return;
+    }
+    if (adminPassword == null || adminPassword.isBlank()) {
+      log.warn("Keycloak admin password is blank; skipping MERCHANT role sync for appUserId={} (granted={})",
+          appUserId, grantMerchantRole);
       return;
     }
     try {
@@ -92,8 +97,12 @@ public class KeycloakMerchantRoleSyncer {
   }
 
   public void syncBySubject(String keycloakSubject, boolean grantMerchantRole) {
-    if (keycloakSubject == null || keycloakSubject.isBlank()
-        || adminPassword == null || adminPassword.isBlank()) {
+    if (keycloakSubject == null || keycloakSubject.isBlank()) {
+      return;
+    }
+    if (adminPassword == null || adminPassword.isBlank()) {
+      log.warn("Keycloak admin password is blank; skipping MERCHANT role sync for subject={} (granted={})",
+          keycloakSubject, grantMerchantRole);
       return;
     }
     try {

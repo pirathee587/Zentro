@@ -159,35 +159,41 @@ export function ApiKeysPage() {
         </section>
       </div>
 
-      <section className="sd-card mw-card mw-guide" aria-labelledby="api-guide-heading">
-        <h2 id="api-guide-heading" className="sd-card-title">Integration guide</h2>
-        <dl className="mw-facts">
-          <div><dt>Base URL</dt><dd className="mw-code">{API_BASE_URL}</dd></div>
-          <div><dt>Authentication</dt><dd><code>X-API-Key: &lt;your key&gt;</code> from your server only</dd></div>
-          <div><dt>Content type</dt><dd><code>application/json</code></dd></div>
-          <div><dt>Idempotency</dt><dd>Send your own order number as <code>externalOrderRef</code> (max 100 characters). Retrying with the same value never creates a second delivery.</dd></div>
-        </dl>
+      <details className="sd-card mw-card mw-guide mw-guide-details">
+        <summary className="mw-guide-summary">
+          <span>Integration guide</span>
+          <span className="mw-guide-summary-meta">cURL examples, headers &amp; response codes</span>
+        </summary>
+        <div className="mw-guide-content" aria-labelledby="api-guide-heading">
+          <h2 id="api-guide-heading" className="sr-only">Integration guide</h2>
+          <dl className="mw-facts">
+            <div><dt>Base URL</dt><dd className="mw-code">{API_BASE_URL}</dd></div>
+            <div><dt>Authentication</dt><dd><code>X-API-Key: &lt;your key&gt;</code> from your server only</dd></div>
+            <div><dt>Content type</dt><dd><code>application/json</code></dd></div>
+            <div><dt>Idempotency</dt><dd>Send your own order number as <code>externalOrderRef</code> (max 100 characters). Retrying with the same value never creates a second delivery.</dd></div>
+          </dl>
 
-        <CodeBlock label="Create a delivery order — POST /api/v1/merchant/orders" code={CREATE_ORDER_CURL} />
-        <div className="mw-guide-grid">
-          <CodeBlock label="List recent orders — GET /api/v1/merchant/orders?limit=1..100" code={LIST_ORDERS_CURL} />
-          <CodeBlock label="One order — GET /api/v1/merchant/orders/{id}" code={GET_ORDER_CURL} />
-        </div>
-        <CodeBlock label="Public tracking and status history (no key needed)" code={TRACKING_CURL} />
+          <CodeBlock label="Create a delivery order — POST /api/v1/merchant/orders" code={CREATE_ORDER_CURL} />
+          <div className="mw-guide-grid">
+            <CodeBlock label="List recent orders — GET /api/v1/merchant/orders?limit=1..100" code={LIST_ORDERS_CURL} />
+            <CodeBlock label="One order — GET /api/v1/merchant/orders/{id}" code={GET_ORDER_CURL} />
+          </div>
+          <CodeBlock label="Public tracking and status history (no key needed)" code={TRACKING_CURL} />
 
-        <div className="mw-guide-grid">
-          <div>
-            <h3 className="mw-subheading">Responses</h3>
-            <ul className="mw-list">{RESPONSE_CODES.map(([code, text]) => <li key={code}><code>{code}</code> — {text}</li>)}</ul>
-          </div>
-          <div>
-            <h3 className="mw-subheading">Parcel statuses</h3>
-            <p className="mw-muted">{PARCEL_STATUSES.join(' → ').replace('→ FAILED', '· FAILED')}</p>
-            <p className="mw-muted">Phone numbers use Sri Lankan format (+94XXXXXXXXX or 0XXXXXXXXX). Weight is 0.1–20 kg.
-              Use Webhooks for automatic status updates instead of polling.</p>
+          <div className="mw-guide-grid">
+            <div>
+              <h3 className="mw-subheading">Responses</h3>
+              <ul className="mw-list">{RESPONSE_CODES.map(([code, text]) => <li key={code}><code>{code}</code> — {text}</li>)}</ul>
+            </div>
+            <div>
+              <h3 className="mw-subheading">Parcel statuses</h3>
+              <p className="mw-muted">{PARCEL_STATUSES.join(' → ').replace('→ FAILED', '· FAILED')}</p>
+              <p className="mw-muted">Phone numbers use Sri Lankan format (+94XXXXXXXXX or 0XXXXXXXXX). Weight is 0.1–20 kg.
+                Use Webhooks for automatic status updates instead of polling.</p>
+            </div>
           </div>
         </div>
-      </section>
+      </details>
 
       {confirmation && <ConfirmDialog copy={CONFIRMATION_COPY[confirmation]} dismiss={() => setConfirmation(null)} confirm={confirm} />}
     </main>

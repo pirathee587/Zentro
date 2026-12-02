@@ -23,14 +23,14 @@ const auth: Auth = {
   loading: false,
 };
 
-function renderApplicationPage() {
+function renderApplicationPage(initialEntry = '/merchant/register-business') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <AuthContext.Provider value={auth}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/merchant/register-business']}>
+        <MemoryRouter initialEntries={[initialEntry]}>
           <Routes>
-            <Route path="/merchant/status" element={<h1>Merchant status opened</h1>} />
+            <Route path="/merchant/status" element={initialEntry === '/merchant/status' ? <MerchantApplicationPage /> : <h1>Merchant status opened</h1>} />
             <Route path="*" element={<MerchantApplicationPage />} />
           </Routes>
         </MemoryRouter>
@@ -72,5 +72,17 @@ describe('MerchantApplicationPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a phone number with 9 to 15 digits.');
     expect(createMerchantApplication).not.toHaveBeenCalled();
+  });
+
+  it('displays the backend suspensionReason when the merchant account is suspended', async () => {
+    vi.mocked(getMerchantApplication).mockResolvedValueOnce({
+      businessName: 'Good Things',
+      status: 'SUSPENDED',
+      suspensionReason: 'Unverified business registration document.',
+    });
+    renderApplicationPage('/merchant/status');
+
+    expect(await screen.findByText('Your merchant account is suspended.')).toBeInTheDocument();
+    expect(screen.getByText('Unverified business registration document.')).toBeInTheDocument();
   });
 });

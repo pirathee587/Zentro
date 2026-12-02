@@ -121,4 +121,20 @@ class MerchantApplicationServiceTest {
           org.assertj.core.api.Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         });
   }
+
+  @Test
+  void currentRepairsMissingKeycloakMerchantRoleWhenApproved() {
+    KeycloakMerchantRoleSyncer syncer = org.mockito.Mockito.mock(KeycloakMerchantRoleSyncer.class);
+    MerchantApplicationService syncService = new MerchantApplicationService(jdbc, profiles, syncer);
+    MerchantApplication approved = new MerchantApplication(
+        UUID.randomUUID(), userId, "Example Shop", "BR-100", "0771234567", "APPROVED", null, null,
+        OffsetDateTime.now(), OffsetDateTime.now());
+    when(profiles.current(jwt)).thenReturn(user);
+    when(jdbc.queryForObject(anyString(), any(RowMapper.class), eq(userId))).thenReturn(approved);
+
+    MerchantApplication result = syncService.current(jwt);
+
+    org.assertj.core.api.Assertions.assertThat(result.status()).isEqualTo("APPROVED");
+    org.mockito.Mockito.verify(syncer).syncBySubject("subject", true);
+  }
 }

@@ -5,10 +5,13 @@ export type MerchantApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'S
 
 export type MerchantApplication = {
   businessName: string;
+  businessRegNo?: string | null;
+  contactPhone?: string | null;
   status: MerchantApplicationStatus;
   createdAt?: string;
   reviewedAt?: string | null;
-  rejectionReason?: string;
+  rejectionReason?: string | null;
+  suspensionReason?: string | null;
 };
 
 export type CreateMerchantApplicationRequest = {
@@ -196,9 +199,15 @@ export function createMerchantApplication(
 export function getMerchantApiKey(auth: MerchantApiAuth) {
   return withMerchantAuth(auth, async (token) => {
     try {
-      return (await apiClient.get<MerchantApiKeyMetadata>(MERCHANT_API_KEY_PATH, authorization(token, auth.signal))).data;
+      const data = (
+        await apiClient.get<MerchantApiKeyMetadata | '' | null>(
+          MERCHANT_API_KEY_PATH,
+          authorization(token, auth.signal),
+        )
+      ).data;
+      // Spring returns 200 with an empty body ("") when no key exists; 404 is also treated as no key.
+      return data && typeof data === 'object' ? data : null;
     } catch (error) {
-      // The identity service uses 404 when an approved merchant has not issued a key yet.
       if (axios.isAxiosError(error) && error.response?.status === 404) return null;
       throw error;
     }

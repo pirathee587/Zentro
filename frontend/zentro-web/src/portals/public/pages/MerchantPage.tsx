@@ -7,7 +7,7 @@ export function MerchantPage() {
     if (user.roles.includes('MERCHANT') || user.merchantStatus === 'APPROVED') {
       return <Navigate to="/merchant/dashboard" replace />;
     }
-    if (user.merchantStatus === 'PENDING' || user.merchantStatus === 'REJECTED') {
+    if (user.merchantStatus === 'PENDING' || user.merchantStatus === 'REJECTED' || user.merchantStatus === 'SUSPENDED') {
       return <Navigate to="/merchant/status" replace />;
     }
     return <Navigate to="/merchant/register-business" replace />;
