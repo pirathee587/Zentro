@@ -1,0 +1,108 @@
+name: Patched Kafka candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the scanned candidate to GHCR after the kafka-publication review
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TRIVY_IMAGE: ${{ vars.RELEASE_TRIVY_IMAGE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate the approved Trivy image
+        run: |
+          set -euo pipefail
+          [[ "$TRIVY_IMAGE" =~ ^(docker.io/)?aquasec/trivy@sha256:[a-f0-9]{64}$ ]]
+      - name: Build, test and scan the patched Kafka candidate
+        run: |
+          set -euo pipefail
+          mkdir -p release-scans
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag="$registry/kafka:candidate-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false --pull --load \
+            --metadata-file release-scans/kafka.build.json \
+            -f infra/compose/production/candidates/kafka.Dockerfile \
+            -t "$tag" infra/compose/production/candidates
+          bash infra/compose/production/test-infrastructure-image.sh kafka "$tag"
+          docker image inspect "$tag" --format '{{.Id}}' > release-scans/kafka.image-id
+          docker image save "$tag" -o release-scans/kafka.image.tar
+          sha256sum release-scans/kafka.image.tar > release-scans/kafka.image.tar.sha256
+          scan=(docker run --rm -v "$PWD/release-scans:/reports" -v zentro-trivy-cache:/root/.cache/trivy "$TRIVY_IMAGE")
+          "${scan[@]}" image --timeout 15m --input /reports/kafka.image.tar \
+            --format cyclonedx --output /reports/kafka.sbom.json
+          "${scan[@]}" image --timeout 15m --input /reports/kafka.image.tar --scanners vuln \
+            --severity HIGH,CRITICAL --exit-code 1 --format json --output /reports/kafka.vulnerabilities.json
+          jq -e --arg image "$(cat release-scans/kafka.image-id)" \
+            '.Metadata.ImageID == $image' release-scans/kafka.vulnerabilities.json >/dev/null
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: patched-kafka-candidate
+          path: release-scans/kafka.*
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: candidate
+    runs-on: ubuntu-latest
+    environment: kafka-publication
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: patched-kafka-candidate
+          path: release-scans
+      - name: Publish the reviewed candidate by immutable digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release-scans
+          sha256sum -c kafka.image.tar.sha256
+          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length == 0' \
+            kafka.vulnerabilities.json >/dev/null
+          image_id="$(cat kafka.image-id)"
+          [[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]
+          docker load -i kafka.image.tar
+          docker image inspect "$image_id" --format '{{.Id}}' | grep -Fx "$image_id"
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag="$registry/kafka:candidate-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker image tag "$image_id" "$tag"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$tag"
+          docker buildx imagetools inspect "$tag" --raw > kafka.published-manifest.json
+          digest="$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -er .digest)"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "sha256:$(sha256sum kafka.published-manifest.json | cut -d' ' -f1)" == "$digest" ]]
+          [[ "$(jq -er '.config.digest' kafka.published-manifest.json)" == "$image_id" ]]
+          printf '%s/kafka@%s\n' "$registry" "$digest" | tee kafka.image
+          {
+            echo '### Patched Kafka publication'
+            echo
+            echo 'Copy this digest into `infra/compose/production/candidates/kafka.image` in a reviewed follow-up PR:'
+            echo
+            printf '`%s/kafka@%s`\n' "$registry" "$digest"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: patched-kafka-publication
+          path: |
+            release-scans/kafka.image
+            release-scans/kafka.published-manifest.json
+          retention-days: 7
+          if-no-files-found: error

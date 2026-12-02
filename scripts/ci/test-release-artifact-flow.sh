@@ -9,12 +9,14 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 yq -o=json '.' .github/workflows/production.yml > "$work/production.json"
 yq -o=json '.' .github/workflows/image-security.yml > "$work/image-security.json"
+yq -o=json '.' .github/workflows/kafka-candidate.yml > "$work/kafka-candidate.json"
 
-python3 -I - "$work/production.json" "$work/image-security.json" <<'PY'
+python3 -I - "$work/production.json" "$work/image-security.json" "$work/kafka-candidate.json" <<'PY'
 import json, re, sys
 
 production = json.load(open(sys.argv[1]))
 scan = json.load(open(sys.argv[2]))
+kafka_candidate = json.load(open(sys.argv[3]))
 jobs = production["jobs"]
 failures = []
 
@@ -119,6 +121,33 @@ check("publish still keeps existing commit tags and checks digest and scanned co
 pin = open("infra/compose/production/candidates/kafka.image").read()
 check("candidates/kafka.image is one registry manifest digest",
       re.fullmatch(r"ghcr\.io/pirathee587/zentro/kafka@sha256:[a-f0-9]{64}\n", pin) is not None)
+candidate_jobs = kafka_candidate["jobs"]
+candidate_steps = candidate_jobs["candidate"]["steps"]
+candidate_build = next(step for step in candidate_steps
+                       if step.get("name") == "Build, test and scan the patched Kafka candidate")
+publish_job = candidate_jobs["publish"]
+publish_script = next(step["run"] for step in publish_job["steps"]
+                      if step.get("name") == "Publish the reviewed candidate by immutable digest")
+check("patched Kafka publication is manual and defaults off",
+      set(kafka_candidate["on"]) == {"workflow_dispatch"}
+      and kafka_candidate["on"]["workflow_dispatch"]["inputs"]["publish"]["default"] is False)
+check("Kafka candidate builds the existing patched Dockerfile and runs the fixture",
+      "infra/compose/production/candidates/kafka.Dockerfile" in candidate_build["run"]
+      and 'test-infrastructure-image.sh kafka "$tag"' in candidate_build["run"])
+check("Kafka candidate uses the approved Trivy pin and HIGH/CRITICAL gate",
+      "(docker.io/)?aquasec/trivy@sha256:" in candidate_steps[1]["run"]
+      and "--severity HIGH,CRITICAL --exit-code 1" in candidate_build["run"])
+check("Kafka publication requires explicit opt-in and its protected environment",
+      "inputs.publish" in publish_job["if"] and "refs/heads/main" in publish_job["if"]
+      and publish_job["environment"] == "kafka-publication"
+      and publish_job["needs"] == "candidate")
+check("Kafka publication revalidates scan output and records the digest-pinned manifest",
+      "sha256sum -c kafka.image.tar.sha256" in publish_script
+      and "kafka.vulnerabilities.json" in publish_script
+      and "kafka.published-manifest.json" in publish_script
+      and "kafka.image" in publish_script)
+check("production Compose keeps webhooks disabled",
+      'WEBHOOKS_ENABLED: "false"' in open("infra/compose/production/compose.yml").read())
 
 if failures:
     sys.exit(f"{len(failures)} release artifact check(s) failed")

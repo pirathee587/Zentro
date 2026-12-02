@@ -8,6 +8,7 @@ on:
       - 'infra/compose/production/**'
       - '.dockerignore'
       - '.github/workflows/image-security.yml'
+      - '.github/workflows/kafka-candidate.yml'
       - '.github/workflows/production.yml'
       - 'scripts/ci/test-release-artifact-flow.sh'
   workflow_call:
