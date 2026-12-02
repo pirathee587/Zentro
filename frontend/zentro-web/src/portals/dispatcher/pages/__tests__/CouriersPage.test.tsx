@@ -286,4 +286,38 @@ describe('CouriersPage (Dispatcher Portal)', () => {
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
+
+  it('closes Add Courier modal and shows creation success even if post-creation refresh fails', async () => {
+    const listSpy = vi
+      .spyOn(courierAdminApi, 'listCouriersAdmin')
+      .mockResolvedValueOnce(mockCouriers);
+    vi.spyOn(adminApi, 'createCourier').mockResolvedValue({
+      id: 'cp-3',
+      userId: 'usr-3',
+      email: 'new.courier@gmail.com',
+      name: 'New Courier',
+      phone: null,
+      active: true,
+      accountStatus: 'ACTIVE',
+      assignedZone: 'Colombo Central',
+      vehicleType: 'MOTORCYCLE',
+    });
+
+    renderComponent();
+    expect(await screen.findByText('Kamal Silva')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add Courier/i }));
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'New Courier' } });
+    fireEvent.change(screen.getByLabelText(/Courier Real Gmail/i), {
+      target: { value: 'new.courier@gmail.com' },
+    });
+
+    listSpy.mockRejectedValueOnce(new Error('Temporary refresh error'));
+    fireEvent.click(screen.getByRole('button', { name: /Create Courier & Send Password/i }));
+
+    expect(
+      await screen.findByText(/Courier created! Temporary credentials sent to new\.courier@gmail\.com/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Add New Courier' })).not.toBeInTheDocument();
+  });
 });

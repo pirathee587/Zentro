@@ -540,8 +540,17 @@ export function CouriersPage() {
                     `Courier created! Temporary credentials sent to ${courierEmail}. Keycloak will require them to set their password on first sign-in.`,
                   );
                   setActionError(null);
-                  await queryClient.invalidateQueries({ queryKey: ['dispatcher', 'couriers'] });
-                  await queryClient.invalidateQueries({ queryKey: ['dispatcher', 'workload'] });
+                  try {
+                    await Promise.all([
+                      queryClient.invalidateQueries({ queryKey: ['dispatcher', 'couriers'] }),
+                      queryClient.invalidateQueries({ queryKey: ['dispatcher', 'workload'] }),
+                      queryClient.invalidateQueries({ queryKey: ['dispatcher', 'eligible-couriers'] }),
+                    ]);
+                  } catch {
+                    setActionError(
+                      'Courier was created, but refreshing the directory failed. Please refresh to view the updated list.',
+                    );
+                  }
                 }}
               />
             )}

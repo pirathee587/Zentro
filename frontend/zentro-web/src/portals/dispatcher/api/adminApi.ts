@@ -83,8 +83,19 @@ export type CourierProfile = {
   vehicleType: string | null;
 };
 
-export async function createCourier(request: CreateCourierRequest): Promise<CourierProfile> {
-  return (await apiClient.post<CourierProfile>('/api/v1/admin/couriers', request)).data;
+export async function createCourier(request: CreateCourierRequest): Promise<CourierProfile | null> {
+  const response = await apiClient.post<CourierProfile | undefined>(
+    '/api/v1/admin/couriers',
+    request,
+    {
+      timeout: 30000,
+      validateStatus: (status) => status === 200 || status === 201 || status === 204,
+    },
+  );
+  if (response.status === 204 || !response.data) {
+    return null;
+  }
+  return response.data;
 }
 
 // ─── Merchant management ───────────────────────────────────────────────────────

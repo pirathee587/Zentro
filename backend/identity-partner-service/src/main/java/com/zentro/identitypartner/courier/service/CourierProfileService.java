@@ -306,7 +306,11 @@ public class CourierProfileService {
     }
     String email = request.email().trim().toLowerCase();
     String name = request.name().trim();
-    String phone = request.phone() == null ? null : request.phone().trim();
+    String phone = clean(request.phone());
+
+    jdbc.queryForList(
+        "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+        "identity.courier.email:" + email);
 
     List<UUID> existingIds = jdbc.queryForList(
         "SELECT id FROM identity.app_user WHERE LOWER(email) = ?",
@@ -323,16 +327,22 @@ public class CourierProfileService {
     String tempPassword = generateTempPassword();
     String keycloakSubject = keycloakAdmin.createCourierUser(email, name, phone, tempPassword);
 
-    UUID appUserId = jdbc.queryForObject("""
-        INSERT INTO identity.app_user (keycloak_subject, email, display_name, phone, account_status)
-        VALUES (?, ?, ?, ?, 'ACTIVE')
-        RETURNING id
-        """, UUID.class, keycloakSubject, email, name, phone);
+    UUID appUserId;
+    try {
+      appUserId = jdbc.queryForObject("""
+          INSERT INTO identity.app_user (keycloak_subject, email, display_name, phone, account_status)
+          VALUES (?, ?, ?, ?, 'ACTIVE')
+          RETURNING id
+          """, UUID.class, keycloakSubject, email, name, phone);
 
-    jdbc.update("""
-        INSERT INTO identity.courier_profile (app_user_id, is_active, assigned_zone, vehicle_type)
-        VALUES (?, true, ?, ?)
-        """, appUserId, clean(request.assignedZone()), clean(request.vehicleType()));
+      jdbc.update("""
+          INSERT INTO identity.courier_profile (app_user_id, is_active, assigned_zone, vehicle_type)
+          VALUES (?, true, ?, ?)
+          """, appUserId, clean(request.assignedZone()), clean(request.vehicleType()));
+    } catch (RuntimeException ex) {
+      keycloakAdmin.deleteUser(keycloakSubject);
+      throw ex;
+    }
 
     try {
       emailSender.sendCourierInvite(email, name, tempPassword);

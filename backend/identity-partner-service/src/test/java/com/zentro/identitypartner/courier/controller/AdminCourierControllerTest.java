@@ -13,6 +13,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -418,6 +419,29 @@ class AdminCourierControllerTest {
           .andExpect(status().isNoContent());
 
       verify(courierService).deleteCourier(eq(COURIER_ID), any());
+    }
+
+    @Test
+    void createCourierReturns201AndValidatesVehicleTypeAndDuplicateEmail() throws Exception {
+      OffsetDateTime now = OffsetDateTime.now();
+      when(courierService.createCourierByAdmin(any(), any())).thenReturn(
+          new CourierProfile(COURIER_ID, USER_ID, "new@zentro.lk", "New Courier", "+94771234567", true, "ACTIVE", "Colombo Central", "MOTORCYCLE", now, now)
+      );
+
+      mvc.perform(post("/api/v1/admin/couriers")
+          .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER")))
+          .contentType("application/json")
+          .content("{\"name\":\"New Courier\",\"email\":\"new@zentro.lk\",\"phone\":\"+94771234567\",\"assignedZone\":\"Colombo Central\",\"vehicleType\":\"MOTORCYCLE\"}"))
+          .andExpect(status().isCreated())
+          .andExpect(jsonPath("$.email").value("new@zentro.lk"));
+
+      mvc.perform(post("/api/v1/admin/couriers")
+          .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER")))
+          .contentType("application/json")
+          .content("{\"name\":\"New Courier\",\"email\":\"new@zentro.lk\",\"vehicleType\":\"THREE_WHEELER\"}"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.fieldErrors.vehicleType").exists());
     }
   }
 }
