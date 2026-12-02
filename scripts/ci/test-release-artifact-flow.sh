@@ -127,7 +127,7 @@ candidate_build = next(step for step in candidate_steps
                        if step.get("name") == "Build, test and scan the patched Kafka candidate")
 publish_job = candidate_jobs["publish"]
 publish_script = next(step["run"] for step in publish_job["steps"]
-                      if step.get("name") == "Publish the reviewed candidate by immutable digest")
+                      if step.get("name") == "Publish with a unique run tag and verify the immutable digest")
 check("patched Kafka publication is manual and defaults off",
       set(kafka_candidate["on"]) == {"workflow_dispatch"}
       and kafka_candidate["on"]["workflow_dispatch"]["inputs"]["publish"]["default"] is False)

@@ -67,7 +67,7 @@ jobs:
         with:
           name: patched-kafka-candidate
           path: release-scans
-      - name: Publish the reviewed candidate by immutable digest
+      - name: Publish with a unique run tag and verify the immutable digest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
