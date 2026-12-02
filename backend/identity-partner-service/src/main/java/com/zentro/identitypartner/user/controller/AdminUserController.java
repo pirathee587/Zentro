@@ -34,8 +34,9 @@ public class AdminUserController {
   @GetMapping
   public List<UserProfile> listUsers(
       @RequestParam(name = "status", required = false) String status,
-      @RequestParam(name = "search", required = false) String search) {
-    return profiles.listUsers(status, search);
+      @RequestParam(name = "search", required = false) String search,
+      @RequestParam(name = "userOnly", defaultValue = "false") boolean userOnly) {
+    return userOnly ? profiles.listUsers(status, search, true) : profiles.listUsers(status, search);
   }
 
   @GetMapping("/{userId}")

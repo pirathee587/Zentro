@@ -311,4 +311,67 @@ describe('UsersPage', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByLabelText('Display name')).toHaveValue('Unsaved name');
   });
+
+  it('shows only customer and merchant accounts, excludes courier/dispatcher/multi-role accounts and omits Add Courier button', async () => {
+    let capturedUrl = '';
+    server.use(
+      http.get('*/api/v1/admin/users', ({ request }) => {
+        capturedUrl = request.url;
+        return HttpResponse.json([
+          ...USERS,
+          {
+            id: 'user-3',
+            email: 'courier@example.com',
+            name: 'Courier Only',
+            phone: null,
+            enabled: true,
+            accountStatus: 'ACTIVE',
+            merchantStatus: null,
+            roles: ['COURIER'],
+          },
+          {
+            id: 'user-4',
+            email: 'dispatcher@example.com',
+            name: 'Dispatcher Only',
+            phone: null,
+            enabled: true,
+            accountStatus: 'ACTIVE',
+            merchantStatus: null,
+            roles: ['DISPATCHER'],
+          },
+          {
+            id: 'user-5',
+            email: 'multi-courier@example.com',
+            name: 'Customer Courier',
+            phone: null,
+            enabled: true,
+            accountStatus: 'ACTIVE',
+            merchantStatus: null,
+            roles: ['CUSTOMER', 'COURIER'],
+          },
+          {
+            id: 'user-6',
+            email: 'multi-dispatcher@example.com',
+            name: 'Merchant Dispatcher',
+            phone: null,
+            enabled: true,
+            accountStatus: 'ACTIVE',
+            merchantStatus: 'APPROVED',
+            roles: ['MERCHANT', 'DISPATCHER'],
+          },
+        ]);
+      }),
+    );
+
+    renderUsersPage();
+    expect(await screen.findByText('Alice')).toBeInTheDocument();
+    expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(screen.getByText('2 accounts')).toBeInTheDocument();
+    expect(screen.queryByText('Courier Only')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dispatcher Only')).not.toBeInTheDocument();
+    expect(screen.queryByText('Customer Courier')).not.toBeInTheDocument();
+    expect(screen.queryByText('Merchant Dispatcher')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\+ Add Courier/i })).not.toBeInTheDocument();
+    expect(new URL(capturedUrl).searchParams.get('userOnly')).toBe('true');
+  });
 });

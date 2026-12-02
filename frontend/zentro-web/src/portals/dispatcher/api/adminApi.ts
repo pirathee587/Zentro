@@ -37,12 +37,14 @@ export type AdminUpdateUserRequest = {
 export type ListUsersParams = {
   status?: string;
   search?: string;
+  userOnly?: boolean;
 };
 
 export async function listUsers(params: ListUsersParams = {}, signal?: AbortSignal): Promise<AdminUserProfile[]> {
   const searchParams = new URLSearchParams();
   if (params.status) searchParams.set('status', params.status);
   if (params.search) searchParams.set('search', params.search);
+  if (params.userOnly) searchParams.set('userOnly', 'true');
   const query = searchParams.toString();
   const url = `/api/v1/admin/users${query ? `?${query}` : ''}`;
   return (await apiClient.get<AdminUserProfile[]>(url, { signal })).data;

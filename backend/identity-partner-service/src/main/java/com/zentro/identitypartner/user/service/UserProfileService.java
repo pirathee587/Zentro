@@ -13,8 +13,10 @@ import com.zentro.identitypartner.user.validation.UserInputRules;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,11 +39,26 @@ public class UserProfileService {
        WHERE u.keycloak_subject = ?
       """;
 
+  private static final List<String> PORTAL_ROLES = List.of("CUSTOMER", "MERCHANT", "COURIER", "DISPATCHER");
+  private static final Set<String> EXCLUDED_USERS_TAB_ROLES = Set.of("COURIER", "DISPATCHER");
+
+  private record ListedUserRow(
+      UUID id,
+      String keycloakSubject,
+      String email,
+      String name,
+      String phone,
+      String accountStatus,
+      String merchantStatus,
+      boolean hasCourierProfile) {}
+
   private static final String PROFILE_BY_ID_SQL = """
       SELECT u.id, u.keycloak_subject, u.email, u.display_name, u.phone, u.account_status,
-             COALESCE(m.status, '') AS merchant_status
+             COALESCE(m.status, '') AS merchant_status,
+             (cp.id IS NOT NULL) AS has_courier_profile
         FROM identity.app_user u
         LEFT JOIN identity.merchant_application m ON m.app_user_id = u.id
+        LEFT JOIN identity.courier_profile cp ON cp.app_user_id = u.id AND cp.deleted_at IS NULL
        WHERE u.id = ?
       """;
 
@@ -144,7 +161,14 @@ public class UserProfileService {
   @Transactional(readOnly = true)
   public UserProfile getById(UUID id) {
     try {
-      return jdbc.queryForObject(PROFILE_BY_ID_SQL, (rs, rowNum) -> mapRow(rs, List.of()), id);
+      return jdbc.queryForObject(PROFILE_BY_ID_SQL, (rs, rowNum) -> {
+        ListedUserRow row = mapListedRow(rs);
+        Set<String> kcRoles = keycloakAdmin != null
+            ? keycloakAdmin.fetchRealmRolesForUser(row.keycloakSubject())
+            : Set.of();
+        List<String> resolvedRoles = resolveUserRoles(row.merchantStatus(), row.hasCourierProfile(), kcRoles);
+        return toUserProfile(row, resolvedRoles);
+      }, id);
     } catch (EmptyResultDataAccessException e) {
       throw new UserNotFoundException();
     }
@@ -193,16 +217,26 @@ public class UserProfileService {
    */
   @Transactional(readOnly = true)
   public List<UserProfile> listUsers(String status, String search) {
+    return listUsers(status, search, false);
+  }
+
+  @Transactional(readOnly = true)
+  public List<UserProfile> listUsers(String status, String search, boolean excludeCourierAndDispatcher) {
     String statusFilter = UserInputRules.statusFilter(status);
     String searchText = UserInputRules.search(search);
     StringBuilder sql = new StringBuilder("""
         SELECT u.id, u.keycloak_subject, u.email, u.display_name, u.phone, u.account_status,
-               COALESCE(m.status, '') AS merchant_status
+               COALESCE(m.status, '') AS merchant_status,
+               (cp.id IS NOT NULL) AS has_courier_profile
           FROM identity.app_user u
           LEFT JOIN identity.merchant_application m ON m.app_user_id = u.id
+          LEFT JOIN identity.courier_profile cp ON cp.app_user_id = u.id AND cp.deleted_at IS NULL
          WHERE 1=1
         """);
     List<Object> params = new ArrayList<>();
+    if (excludeCourierAndDispatcher) {
+      sql.append(" AND cp.id IS NULL");
+    }
     if (statusFilter != null) {
       sql.append(" AND u.account_status = ?");
       params.add(statusFilter);
@@ -214,7 +248,25 @@ public class UserProfileService {
       params.add(term);
     }
     sql.append(" ORDER BY u.created_at DESC");
-    return jdbc.query(sql.toString(), (rs, rowNum) -> mapRow(rs, List.of()), params.toArray());
+    List<ListedUserRow> rows = jdbc.query(sql.toString(), (rs, rowNum) -> mapListedRow(rs), params.toArray());
+    if (rows.isEmpty()) {
+      return List.of();
+    }
+
+    Map<String, Set<String>> kcRolesBySubject = keycloakAdmin != null
+        ? keycloakAdmin.fetchUserRealmRolesBySubject()
+        : Map.of();
+
+    List<UserProfile> result = new ArrayList<>(rows.size());
+    for (ListedUserRow row : rows) {
+      Set<String> kcRoles = kcRolesBySubject.get(row.keycloakSubject());
+      List<String> resolvedRoles = resolveUserRoles(row.merchantStatus(), row.hasCourierProfile(), kcRoles);
+      if (excludeCourierAndDispatcher && resolvedRoles.stream().anyMatch(EXCLUDED_USERS_TAB_ROLES::contains)) {
+        continue;
+      }
+      result.add(toUserProfile(row, resolvedRoles));
+    }
+    return List.copyOf(result);
   }
 
   /**
@@ -374,6 +426,61 @@ public class UserProfileService {
     } catch (EmptyResultDataAccessException e) {
       throw new UserNotFoundException();
     }
+  }
+
+  private static ListedUserRow mapListedRow(ResultSet rs) throws SQLException {
+    return new ListedUserRow(
+        rs.getObject("id", UUID.class),
+        rs.getString("keycloak_subject"),
+        rs.getString("email"),
+        rs.getString("display_name"),
+        rs.getString("phone"),
+        rs.getString("account_status"),
+        rs.getString("merchant_status"),
+        rs.getBoolean("has_courier_profile"));
+  }
+
+  private static List<String> resolveUserRoles(String merchantStatus, boolean hasCourierProfile, Set<String> kcRoles) {
+    Set<String> merged = new LinkedHashSet<>();
+    if (kcRoles != null) {
+      for (String role : kcRoles) {
+        if (role != null) {
+          String upper = role.trim().toUpperCase(java.util.Locale.ROOT);
+          if (PORTAL_ROLES.contains(upper)) {
+            merged.add(upper);
+          }
+        }
+      }
+    }
+    if (hasCourierProfile) {
+      merged.add("COURIER");
+    }
+    if ("APPROVED".equalsIgnoreCase(merchantStatus)) {
+      merged.add("MERCHANT");
+    }
+    if (merged.isEmpty() && !hasCourierProfile) {
+      merged.add("CUSTOMER");
+    }
+    return PORTAL_ROLES.stream().filter(merged::contains).toList();
+  }
+
+  private static UserProfile toUserProfile(ListedUserRow row, List<String> roles) {
+    String merchantStatus = row.merchantStatus();
+    if (roles != null && roles.contains("MERCHANT")) {
+      merchantStatus = "APPROVED";
+    }
+    String status = row.accountStatus();
+    if (status == null || status.isBlank()) status = "ACTIVE";
+    boolean enabled = "ACTIVE".equalsIgnoreCase(status);
+    return new UserProfile(
+        row.id(),
+        row.email(),
+        row.name(),
+        row.phone(),
+        enabled,
+        status,
+        merchantStatus == null || merchantStatus.isBlank() ? null : merchantStatus,
+        roles);
   }
 
   private UserProfile mapRow(ResultSet rs, List<String> roles) throws SQLException {

@@ -9,8 +9,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class KeycloakAdminService {
   private static final Logger log = LoggerFactory.getLogger(KeycloakAdminService.class);
+  private static final List<String> PORTAL_ROLES = List.of("CUSTOMER", "MERCHANT", "COURIER", "DISPATCHER");
 
   private final ObjectMapper objectMapper;
   private final HttpClient httpClient;
@@ -82,6 +87,88 @@ public class KeycloakAdminService {
       }
       if (users.size() < 100) return List.copyOf(subjects);
     }
+  }
+
+  /**
+   * Fetches portal realm role memberships from Keycloak keyed by Keycloak user subject ID.
+   * Returns an empty map if admin credentials are not configured or Keycloak is unreachable.
+   */
+  public Map<String, Set<String>> fetchUserRealmRolesBySubject() {
+    Map<String, Set<String>> rolesBySubject = new HashMap<>();
+    if (adminPassword == null || adminPassword.isBlank()) {
+      return rolesBySubject;
+    }
+    try {
+      String token = fetchAdminToken();
+      for (String role : PORTAL_ROLES) {
+        for (int first = 0; ; first += 100) {
+          HttpRequest request = HttpRequest.newBuilder()
+              .uri(URI.create(adminUrl + "/admin/realms/" + urlEncode(realm)
+                  + "/roles/" + urlEncode(role) + "/users?first=" + first + "&max=100"))
+              .timeout(Duration.ofSeconds(6))
+              .header("Authorization", "Bearer " + token)
+              .GET()
+              .build();
+          HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+          if (response.statusCode() == 404) {
+            break;
+          }
+          if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            log.warn("Keycloak role lookup returned HTTP {} for role={}", response.statusCode(), role);
+            break;
+          }
+          JsonNode users = objectMapper.readTree(response.body());
+          if (!users.isArray()) {
+            break;
+          }
+          for (JsonNode user : users) {
+            String subject = user.path("id").asText("");
+            if (!subject.isBlank()) {
+              rolesBySubject.computeIfAbsent(subject, ignored -> new LinkedHashSet<>()).add(role);
+            }
+          }
+          if (users.size() < 100) {
+            break;
+          }
+        }
+      }
+    } catch (Exception ex) {
+      log.warn("Could not fetch Keycloak user realm roles: {}", ex.getMessage());
+    }
+    return rolesBySubject;
+  }
+
+  public Set<String> fetchRealmRolesForUser(String keycloakSubject) {
+    Set<String> roles = new LinkedHashSet<>();
+    if (keycloakSubject == null || keycloakSubject.isBlank()
+        || adminPassword == null || adminPassword.isBlank()) {
+      return roles;
+    }
+    try {
+      String token = fetchAdminToken();
+      HttpRequest request = HttpRequest.newBuilder()
+          .uri(URI.create(adminUrl + "/admin/realms/" + urlEncode(realm)
+              + "/users/" + urlEncode(keycloakSubject) + "/role-mappings/realm"))
+          .timeout(Duration.ofSeconds(6))
+          .header("Authorization", "Bearer " + token)
+          .GET()
+          .build();
+      HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() >= 200 && response.statusCode() < 300) {
+        JsonNode arr = objectMapper.readTree(response.body());
+        if (arr.isArray()) {
+          for (JsonNode roleNode : arr) {
+            String name = roleNode.path("name").asText("").trim().toUpperCase(Locale.ROOT);
+            if (PORTAL_ROLES.contains(name)) {
+              roles.add(name);
+            }
+          }
+        }
+      }
+    } catch (Exception ex) {
+      log.warn("Could not fetch Keycloak realm roles for user {}: {}", keycloakSubject, ex.getMessage());
+    }
+    return roles;
   }
 
   public boolean userExistsByEmail(String email) {

@@ -203,11 +203,13 @@ describe('CouriersPage (Dispatcher Portal)', () => {
     vi.spyOn(adminApi, 'listMerchantApplications').mockResolvedValue([]);
     renderComponent();
     const couriers = screen.getByRole('tab', { name: 'Couriers' });
+    expect(screen.getByRole('button', { name: /\+ Add Courier/i })).toBeInTheDocument();
     fireEvent.keyDown(couriers, { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'Users' })).toHaveFocus();
     expect(
       await screen.findByRole('heading', { name: 'User management', level: 2 }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\+ Add Courier/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole('main')).toHaveLength(1);
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Users' }), {
       key: 'ArrowRight',
@@ -215,6 +217,7 @@ describe('CouriersPage (Dispatcher Portal)', () => {
     expect(
       await screen.findByRole('heading', { name: 'Merchant applications', level: 2 }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\+ Add Courier/i })).not.toBeInTheDocument();
     expect(await screen.findByText('No applications match these filters.')).toBeInTheDocument();
     expect(screen.getAllByRole('main')).toHaveLength(1);
   });

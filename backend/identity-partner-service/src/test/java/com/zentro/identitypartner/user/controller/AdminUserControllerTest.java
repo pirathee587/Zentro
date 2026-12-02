@@ -279,5 +279,24 @@ class AdminUserControllerTest {
       assertFalse(body.contains("accessToken"));
       assertFalse(body.contains("refreshToken"));
     }
+
+    @Test
+    void dispatcherCanRequestUserOnlyFilteredList() throws Exception {
+      when(profiles.listUsers(eq("ACTIVE"), eq("nina"), eq(true))).thenReturn(List.of(
+          new UserProfile(TARGET_USER_ID, "nina@zentro.com", "Nina Merchant", "0771234567", true, "ACTIVE", "APPROVED", List.of("CUSTOMER", "MERCHANT"))
+      ));
+
+      mvc.perform(get("/api/v1/admin/users")
+          .param("status", "ACTIVE")
+          .param("search", "nina")
+          .param("userOnly", "true")
+          .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER"))))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$[0].roles[0]").value("CUSTOMER"))
+          .andExpect(jsonPath("$[0].roles[1]").value("MERCHANT"))
+          .andExpect(jsonPath("$[0].merchantStatus").value("APPROVED"));
+
+      verify(profiles).listUsers(eq("ACTIVE"), eq("nina"), eq(true));
+    }
   }
 }

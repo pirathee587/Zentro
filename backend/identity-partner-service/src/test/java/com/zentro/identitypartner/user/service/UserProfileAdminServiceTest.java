@@ -309,4 +309,50 @@ class UserProfileAdminServiceTest {
     assertThat(String.valueOf(query.getArguments()[0])).contains("ESCAPE");
     assertThat(params(query)).contains("SUSPENDED", "%50\\%\\_off%");
   }
+
+  @Test
+  @DisplayName("listUsers resolves real roles and excludes Courier and Dispatcher accounts (including multi-role) when userOnly=true")
+  void listUsersResolvesRolesAndExcludesCouriersAndDispatchers() throws Exception {
+    KeycloakAdminService kc = mock(KeycloakAdminService.class);
+    UserProfileService serviceWithKc = new UserProfileService(jdbc, audit, null, kc);
+
+    UUID customerId = UUID.randomUUID();
+    UUID merchantId = UUID.randomUUID();
+    UUID courierId = UUID.randomUUID();
+    UUID multiCourierId = UUID.randomUUID();
+    UUID multiDispatcherId = UUID.randomUUID();
+
+    when(kc.fetchUserRealmRolesBySubject()).thenReturn(Map.of(
+        "sub-cust", java.util.Set.of("CUSTOMER"),
+        "sub-merch", java.util.Set.of("CUSTOMER", "MERCHANT"),
+        "sub-cour", java.util.Set.of("COURIER"),
+        "sub-multi-cour", java.util.Set.of("CUSTOMER", "COURIER"),
+        "sub-multi-disp", java.util.Set.of("MERCHANT", "DISPATCHER")
+    ));
+
+    when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(inv -> {
+      RowMapper<?> mapper = inv.getArgument(1);
+      java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+      when(rs.getObject("id", UUID.class)).thenReturn(customerId, merchantId, courierId, multiCourierId, multiDispatcherId);
+      when(rs.getString("keycloak_subject")).thenReturn("sub-cust", "sub-merch", "sub-cour", "sub-multi-cour", "sub-multi-disp");
+      when(rs.getString("email")).thenReturn("c@test.com", "m@test.com", "cour@test.com", "mc@test.com", "md@test.com");
+      when(rs.getString("display_name")).thenReturn("Cust", "Merch", "Cour", "MultiCour", "MultiDisp");
+      when(rs.getString("phone")).thenReturn(null);
+      when(rs.getString("account_status")).thenReturn("ACTIVE");
+      when(rs.getString("merchant_status")).thenReturn("", "APPROVED", "", "", "APPROVED");
+      when(rs.getBoolean("has_courier_profile")).thenReturn(false, false, true, false, false);
+      return List.of(
+          mapper.mapRow(rs, 0),
+          mapper.mapRow(rs, 1),
+          mapper.mapRow(rs, 2),
+          mapper.mapRow(rs, 3),
+          mapper.mapRow(rs, 4));
+    });
+
+    List<UserProfile> filtered = serviceWithKc.listUsers(null, null, true);
+    assertThat(filtered).extracting(UserProfile::email).containsExactly("c@test.com", "m@test.com");
+    assertThat(filtered.get(0).roles()).containsExactly("CUSTOMER");
+    assertThat(filtered.get(1).roles()).containsExactly("CUSTOMER", "MERCHANT");
+    assertThat(filtered.get(1).merchantStatus()).isEqualTo("APPROVED");
+  }
 }
