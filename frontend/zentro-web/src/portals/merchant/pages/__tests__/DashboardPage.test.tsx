@@ -49,7 +49,7 @@ describe('DashboardPage orders', () => {
     mockUseMerchantOrdersQuery.mockReturnValue({ isLoading: false, isError: false, isSuccess: true, data: [] });
     renderDashboard();
     expect(screen.getByText('No orders yet.')).toBeInTheDocument();
-    expect(screen.getByText(/LKR\s?0\.00/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/LKR\s?0\.00/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Orders this month')).toBeInTheDocument();
     expect(screen.getByText('Delivered this month')).toBeInTheDocument();
     expect(screen.queryByText(/billing summary API is required/i)).not.toBeInTheDocument();

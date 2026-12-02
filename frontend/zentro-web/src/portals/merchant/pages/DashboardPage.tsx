@@ -29,6 +29,12 @@ function currentBillingMonth() {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+function formatReportingPeriod(month: string) {
+  const [year, m] = month.split('-').map(Number);
+  const date = new Date(Date.UTC(year, (m || 1) - 1, 1));
+  return `${date.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })} (UTC)`;
+}
+
 export function DashboardPage() {
   const { user } = useAuth();
   const location = useLocation();
@@ -100,6 +106,8 @@ export function DashboardPage() {
     );
   }
 
+  const reportingMonth = currentBillingMonth();
+  const reportingPeriodLabel = formatReportingPeriod(reportingMonth);
   const businessName = application.data?.businessName || 'Merchant';
   const orderList = orders.data ?? [];
   const totalOrders = summary.data?.totalOrders ?? 0;
@@ -127,6 +135,16 @@ export function DashboardPage() {
           ? 'Active'
           : 'Revoked';
 
+  const formattedMonthlyFee = billing.isLoading
+    ? 'Loading…'
+    : billing.isError
+      ? 'Unavailable'
+      : billing.isSuccess
+        ? billing.data.currency
+          ? new Intl.NumberFormat(undefined, { style: 'currency', currency: billing.data.currency }).format(billing.data.quotedFeeTotal)
+          : `${new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(billing.data.quotedFeeTotal)} (currency unavailable)`
+        : 'Unavailable';
+
   return (
     <main className="sd-page-container" aria-label="Merchant Dashboard">
       <div className="sd-page-header">
@@ -134,27 +152,37 @@ export function DashboardPage() {
           <h1 className="sd-page-title">Welcome back, {businessName}</h1>
           <div className="sd-title-badges-row">
             <span className="sd-badge-approved">Approved merchant</span>
-            <span className="sd-title-mode-text">API v1</span>
-          </div>
-        </div>
-
-        <div className="sd-header-stats-group">
-          <div className="sd-header-stat">
-            <span className="sd-stat-number">{summary.isSuccess ? totalOrders : '—'}</span>
-            <span className="sd-stat-label">Orders this month</span>
-          </div>
-          <div className="sd-header-stat">
-            <span className="sd-stat-number">
-              {summary.isSuccess ? `${deliveredPercentage}%` : '—'}
-            </span>
-            <span className="sd-stat-label">Delivered this month</span>
-          </div>
-          <div className="sd-header-stat">
-            <span className="sd-stat-number">{summary.isSuccess ? failedOrders : '—'}</span>
-            <span className="sd-stat-label">Failed this month</span>
+            <span className="sd-title-mode-text">API v1 · Reporting period: {reportingPeriodLabel}</span>
           </div>
         </div>
       </div>
+
+      <section className="sd-metrics-grid" aria-label="Monthly summary">
+        <div className="sd-metric-card">
+          <span className="sd-metric-label">Orders this month</span>
+          <span className="sd-metric-value">{summary.isSuccess ? totalOrders : '—'}</span>
+          <span className="sd-metric-hint">{reportingPeriodLabel}</span>
+        </div>
+        <div className="sd-metric-card">
+          <span className="sd-metric-label">Delivered this month</span>
+          <span className="sd-metric-value">{summary.isSuccess ? `${deliveredPercentage}%` : '—'}</span>
+          <span className="sd-metric-hint">
+            {summary.isSuccess ? `${deliveredOrders} of ${totalOrders} orders` : 'Summary unavailable'}
+          </span>
+        </div>
+        <div className="sd-metric-card">
+          <span className="sd-metric-label">Failed this month</span>
+          <span className="sd-metric-value">{summary.isSuccess ? failedOrders : '—'}</span>
+          <span className="sd-metric-hint">Requires review or retry</span>
+        </div>
+        <div className="sd-metric-card">
+          <span className="sd-metric-label">Quoted fees this month</span>
+          <span className="sd-metric-value">{formattedMonthlyFee}</span>
+          <span className="sd-metric-hint">
+            {billing.isSuccess ? `${billing.data.orderCount} ${billing.data.orderCount === 1 ? 'order' : 'orders'}` : 'Billing summary'}
+          </span>
+        </div>
+      </section>
 
       <div className="sd-grid-2col" style={{ gap: 24 }}>
         <section className="sd-card" aria-labelledby="recent-orders-heading">

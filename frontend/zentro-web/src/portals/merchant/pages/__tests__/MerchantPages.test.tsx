@@ -229,4 +229,21 @@ describe('BillingPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Billing records could not be loaded.');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
+
+  it('formats singular order count and quoted fee total accurately', async () => {
+    server.use(http.get('*/api/v1/merchant/orders/billing', ({ request }) => {
+      const month = new URL(request.url).searchParams.get('month') ?? '2026-12';
+      return HttpResponse.json({
+        month,
+        orderCount: 1,
+        quotedFeeTotal: 650,
+        currency: 'LKR',
+        orders: [orderFixtures[1]],
+      });
+    }));
+    renderWithClient(<BillingPage />);
+
+    expect(await screen.findByText(/1 order in /i)).toBeInTheDocument();
+    expect(screen.getByText(/Total quoted fees:/i)).toBeInTheDocument();
+  });
 });

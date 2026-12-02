@@ -91,7 +91,7 @@ describe('merchant API', () => {
     expect(apiClient.delete).toHaveBeenCalledWith('/api/v1/merchants/api-key', expect.any(Object));
   });
 
-  it('treats API-key 404 as no key while preserving authorization errors', async () => {
+  it('treats API-key 404 and HTTP 200 empty body as no key while preserving authorization errors', async () => {
     const notFound = Object.assign(new Error('Not Found'), {
       isAxiosError: true,
       response: { status: 404 },
@@ -100,8 +100,12 @@ describe('merchant API', () => {
       isAxiosError: true,
       response: { status: 403 },
     });
-    vi.mocked(apiClient.get).mockRejectedValueOnce(notFound).mockRejectedValueOnce(forbidden);
+    vi.mocked(apiClient.get)
+      .mockRejectedValueOnce(notFound)
+      .mockResolvedValueOnce({ data: '' } as never)
+      .mockRejectedValueOnce(forbidden);
 
+    await expect(getMerchantApiKey(auth)).resolves.toBeNull();
     await expect(getMerchantApiKey(auth)).resolves.toBeNull();
     await expect(getMerchantApiKey(auth)).rejects.toBe(forbidden);
   });

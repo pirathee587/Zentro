@@ -90,7 +90,13 @@ export function useEnableMerchantWebhookMutation() {
 }
 export function useDisableMerchantWebhookMutation() {
   const { user, refreshAccessToken } = useAuth(); const client = useQueryClient();
-  return useMutation({ mutationFn: () => disableMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }), onSuccess: () => client.invalidateQueries({ queryKey: merchantQueryKeys.webhook(user?.id) }) });
+  return useMutation({
+    mutationFn: () => disableMerchantWebhook({ accessToken: user?.accessToken, refreshAccessToken }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: merchantQueryKeys.webhook(user?.id) });
+      void client.invalidateQueries({ queryKey: merchantQueryKeys.webhookDeliveries(user?.id) });
+    },
+  });
 }
 export function useRotateMerchantWebhookSecretMutation() {
   const { user, refreshAccessToken } = useAuth(); const client = useQueryClient();

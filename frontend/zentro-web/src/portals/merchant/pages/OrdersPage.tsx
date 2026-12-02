@@ -56,7 +56,7 @@ export function OrdersPage() {
     [orders, filter, search],
   );
 
-  const active = orders.find((o) => o.id === selected) ?? shown[0];
+  const active = shown.find((o) => o.id === selected) ?? shown[0];
 
   return (
     <main className="sd-page-container merchant-orders-page" aria-label="Merchant Orders">
@@ -167,9 +167,9 @@ export function OrdersPage() {
               </div>
             )}
 
-            {orders.length >= 50 && (
+            {orders.length > 0 && (
               <p className="sd-cell-mute" style={{ marginTop: 12, fontSize: 12 }}>
-                Showing up to 50 recent orders. This list is not a complete history.
+                Showing {shown.length} of {orders.length} loaded orders (API returns up to 50 most recent orders).
               </p>
             )}
           </>
