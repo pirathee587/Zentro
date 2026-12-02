@@ -71,15 +71,28 @@ public class MerchantApplicationService {
   public MerchantApplication current(Jwt jwt) {
     UserProfile user = profiles.current(jwt);
     try {
-      return jdbc.queryForObject("""
+      MerchantApplication application = jdbc.queryForObject("""
           SELECT id, app_user_id, business_name, business_reg_no, contact_phone, status,
                  rejection_reason, suspension_reason, created_at, reviewed_at
             FROM identity.merchant_application
            WHERE app_user_id = ?
           """, ROW_MAPPER, user.id());
+      if (application != null && "APPROVED".equals(application.status()) && roleSyncer != null && !hasMerchantRole(jwt)) {
+        roleSyncer.syncBySubject(jwt.getSubject(), true);
+      }
+      return application;
     } catch (EmptyResultDataAccessException missing) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No merchant application exists for this account.");
     }
+  }
+
+  private static boolean hasMerchantRole(Jwt jwt) {
+    if (jwt == null) return false;
+    Object realmAccess = jwt.getClaims().get("realm_access");
+    if (realmAccess instanceof java.util.Map<?, ?> map && map.get("roles") instanceof java.util.Collection<?> roles) {
+      return roles.stream().anyMatch("MERCHANT"::equals);
+    }
+    return false;
   }
 
   // ─────────────────────────────────────────────────────────────────────────
