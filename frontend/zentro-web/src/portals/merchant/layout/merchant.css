@@ -1608,3 +1608,407 @@ html[data-theme="dark"] .sd-billing-summary-bar {
   background: #222221;
   border-color: rgba(255, 255, 255, 0.1);
 }
+
+/* ==========================================================================
+   Merchant dashboard — same visual language as the Dispatcher dashboard
+   ========================================================================== */
+.merchant-dash {
+  padding-top: 28px;
+  padding-bottom: 48px;
+  --mdash-highlight: linear-gradient(120deg, #fff5c8, #fffdf3);
+  --mdash-highlight-border: #e8dba2;
+  --mdash-highlight-ink: #232528;
+  --mdash-highlight-muted: #665a35;
+  --mdash-icon-bg: var(--z-orange-soft, #fff0e4);
+  --mdash-icon-ink: var(--z-orange-strong, #ff6418);
+  --mdash-positive: #32805a;
+  --mdash-muted-dot: #90908b;
+  --mdash-th: var(--bg1, #f5f5f1);
+}
+
+.merchant-dash .merchant-dash-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.merchant-dash .merchant-dash-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--mute, #686868);
+}
+
+.merchant-dash h1 {
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  margin: 8px 0;
+  font-weight: 600;
+  color: var(--ink, #232528);
+  overflow-wrap: anywhere;
+}
+
+.merchant-dash .merchant-dash-heading p {
+  margin: 0;
+  color: var(--mute, #686868);
+  font-size: 14px;
+}
+
+.merchant-dash .merchant-dash-heading > .sd-badge-approved {
+  flex-shrink: 0;
+}
+
+.merchant-dash .merchant-dash-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.merchant-dash .merchant-dash-metric {
+  min-width: 0;
+  background: var(--card, #fff);
+  border: 1px solid var(--line, #e2e2dd);
+  border-radius: 20px;
+  padding: 22px 24px;
+  box-shadow: 0 4px 18px rgba(35, 37, 40, 0.04);
+  color: var(--ink, #232528);
+}
+
+.merchant-dash .merchant-dash-metric:first-child {
+  background: var(--mdash-highlight);
+  border-color: var(--mdash-highlight-border);
+  color: var(--mdash-highlight-ink);
+}
+
+.merchant-dash .merchant-dash-metric > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.merchant-dash .merchant-dash-metric-icon {
+  display: inline-flex;
+  padding: 11px;
+  border-radius: 13px;
+  background: var(--mdash-icon-bg);
+  color: var(--mdash-icon-ink);
+}
+
+.merchant-dash .merchant-dash-metric > strong {
+  display: block;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  margin: 14px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.merchant-dash .merchant-dash-metric > strong.merchant-dash-unavailable {
+  font-size: 25px;
+  letter-spacing: -0.02em;
+  min-height: 51px;
+  display: flex;
+  align-items: center;
+}
+
+.merchant-dash .merchant-dash-metric p {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 0;
+  font-size: 12px;
+  color: var(--mute, #686868);
+}
+
+.merchant-dash .merchant-dash-metric:first-child p {
+  color: var(--mdash-highlight-muted);
+}
+
+.merchant-dash .merchant-dash-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mdash-positive);
+  flex-shrink: 0;
+}
+
+.merchant-dash .merchant-dash-dot.is-muted {
+  background: var(--mdash-muted-dot);
+}
+
+.merchant-dash .merchant-dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+
+.merchant-dash .merchant-dash-panel {
+  min-width: 0;
+  padding: 24px;
+  border-radius: 20px;
+}
+
+.merchant-dash .merchant-dash-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 22px;
+}
+
+.merchant-dash .merchant-dash-panel-heading h2 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin: 0;
+  color: var(--ink, #232528);
+}
+
+.merchant-dash .merchant-dash-panel-heading p,
+.merchant-dash .merchant-dash-muted,
+.merchant-dash .merchant-dash-footnote {
+  font-size: 12px;
+  color: var(--mute, #686868);
+  margin: 5px 0 0;
+}
+
+.merchant-dash .merchant-dash-panel-heading a {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  white-space: nowrap;
+  padding-top: 3px;
+}
+
+.merchant-dash .merchant-dash-muted { margin-top: 14px; }
+
+.merchant-dash .merchant-dash-footnote {
+  border-top: 1px solid var(--line, #eeeeea);
+  padding-top: 14px;
+  margin-top: 12px;
+  line-height: 1.6;
+}
+
+.merchant-dash .merchant-dash-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--mute, #686868);
+  font-size: 13px;
+}
+
+.merchant-dash .merchant-dash-state strong { color: var(--ink, #232528); font-size: 14px; }
+.merchant-dash .merchant-dash-state p { margin: 0; }
+
+.merchant-dash .merchant-dash-table-scroll { overflow-x: auto; }
+
+.merchant-dash .merchant-dash-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink, #232528);
+}
+
+.merchant-dash .merchant-dash-table th {
+  padding: 11px 10px;
+  background: var(--mdash-th);
+  color: var(--mute, #686868);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.merchant-dash .merchant-dash-table th:first-child { border-radius: 10px 0 0 10px; }
+.merchant-dash .merchant-dash-table th:last-child { border-radius: 0 10px 10px 0; }
+
+.merchant-dash .merchant-dash-table td {
+  padding: 15px 10px;
+  border-bottom: 1px solid var(--line, #eeeeea);
+  vertical-align: middle;
+}
+
+.merchant-dash .merchant-dash-table tbody tr:last-child td { border-bottom: 0; }
+.merchant-dash .merchant-dash-reference { white-space: nowrap; font-weight: 600; }
+
+.merchant-dash .merchant-dash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.merchant-dash .merchant-dash-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line, #eeeeea);
+  font-size: 13px;
+  color: var(--ink, #232528);
+  min-width: 0;
+}
+
+.merchant-dash .merchant-dash-list li:last-child { border-bottom: 0; }
+.merchant-dash .merchant-dash-list li > span:first-child { color: var(--mute, #686868); }
+.merchant-dash .merchant-dash-list li > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.merchant-dash .merchant-dash-list small { font-size: 11px; color: var(--mute, #686868); }
+
+.merchant-dash .merchant-dash-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.merchant-dash .merchant-dash-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.merchant-dash .merchant-dash-fees {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line, #eeeeea);
+}
+
+.merchant-dash .merchant-dash-fees span { font-size: 13px; font-weight: 600; color: var(--ink, #232528); }
+.merchant-dash .merchant-dash-fees p { margin: 4px 0 0; font-size: 12px; color: var(--mute, #686868); }
+.merchant-dash .merchant-dash-fees strong { font-size: 20px; font-weight: 600; color: var(--ink, #232528); white-space: nowrap; }
+.merchant-dash .merchant-dash-panel > .sd-btn-pill-light { margin-top: 12px; }
+
+.merchant-dash :is(button, a):focus-visible {
+  outline: 2px solid var(--ink, #232528);
+  outline-offset: 4px;
+}
+
+@media (max-width: 1100px) {
+  .merchant-dash .merchant-dash-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+  .merchant-dash .merchant-dash-heading { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .merchant-dash .merchant-dash-metrics { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .merchant-dash .merchant-dash-metric { padding: 18px 20px; }
+  .merchant-dash .merchant-dash-metric > strong { font-size: 36px; margin: 10px 0; }
+  .merchant-dash .merchant-dash-panel { padding: 18px; }
+  .merchant-dash .merchant-dash-panel-heading { flex-direction: column; gap: 8px; }
+  .merchant-dash .merchant-dash-fees { flex-direction: column; align-items: flex-start; }
+}
+
+html[data-theme="dark"] .merchant-dash {
+  --mdash-highlight: #facc15;
+  --mdash-highlight-border: #facc15;
+  --mdash-highlight-ink: #171717;
+  --mdash-highlight-muted: #403500;
+  --mdash-icon-bg: #3a2a1f;
+  --mdash-icon-ink: #ffb27a;
+  --mdash-positive: #86efac;
+  --mdash-muted-dot: #a3a3a3;
+  --mdash-th: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="dark"] .merchant-dash .merchant-dash-metric {
+  background: var(--card);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .merchant-dash .merchant-dash-metric:first-child {
+  background: var(--mdash-highlight);
+  border-color: var(--mdash-highlight-border);
+}
+
+html[data-theme="dark"] .merchant-dash .merchant-dash-metric:first-child .merchant-dash-metric-icon {
+  background: rgba(23, 23, 23, 0.12);
+  color: #171717;
+}
+
+html[data-theme="dark"] .merchant-dash .merchant-dash-metric:first-child .merchant-dash-dot {
+  background: #166534;
+}
+
+html[data-theme="dark"] .merchant-dash :is(button, a):focus-visible {
+  outline-color: #facc15;
+}
+
+/* Orders status filters: neutral by default, only the selected filter is orange. Scoped above the
+   unscoped courier/dispatcher .sd-filter-pill rules, which load into the same document. */
+.merchant-portal .merchant-status-filters .sd-filter-pill {
+  background: transparent;
+  color: var(--mute, #686868);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 34px;
+}
+
+.merchant-portal .merchant-status-filters .sd-filter-pill:hover:not(.is-active) {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--ink, #1f1f1f);
+}
+
+.merchant-portal .merchant-status-filters .sd-filter-pill.is-active {
+  background: var(--n3-accent, #ff7a2f);
+  border-color: var(--n3-accent, #ff7a2f);
+  color: #171717;
+  font-weight: 600;
+}
+
+.merchant-portal .merchant-status-filters .sd-filter-pill:focus-visible {
+  outline: 2px solid var(--portal-focus, #ff7a2f);
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] .merchant-portal .merchant-status-filters .sd-filter-pill {
+  background: transparent;
+  border-color: transparent;
+  color: #d4d4d4;
+}
+
+html[data-theme="dark"] .merchant-portal .merchant-status-filters .sd-filter-pill:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .merchant-portal .merchant-status-filters .sd-filter-pill.is-active {
+  background: var(--n3-accent, #ff7a2f);
+  border-color: var(--n3-accent, #ff7a2f);
+  color: #171717;
+}
+
+@media (max-width: 560px) {
+  /* One scrollable row instead of wrapping a lone filter onto a second line. */
+  .merchant-portal .merchant-status-filters { display: flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .merchant-portal .merchant-status-filters .sd-filter-pill { flex: 0 0 auto; white-space: nowrap; padding: 7px 12px; }
+}
+
+/* API keys: one card, readable width */
+.mw-single {
+  max-width: 760px;
+  margin-block-end: 24px;
+}

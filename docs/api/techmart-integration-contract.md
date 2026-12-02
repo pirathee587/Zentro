@@ -157,5 +157,6 @@ The event does **not** carry `externalOrderRef` — look it up from the stored `
 ## 5. Not yet confirmed
 
 - TechMart's receiver URL: to be registered after TechMart implements it.
-- Production webhook delivery requires the SwiftDrop operator to enable it (`WEBHOOKS_ENABLED=true` and a
-  `WEBHOOK_SECRET_KEY` on the notification service); see the deployment notes in [merchant-webhooks.md](merchant-webhooks.md#configuration).
+- Production webhook delivery is switched on by the SwiftDrop operator (`WEBHOOKS_ENABLED=true` in the notification
+  service's `secrets/s5.env`, with the existing `WEBHOOK_SECRET_KEY`); see [merchant-webhooks.md](merchant-webhooks.md#configuration).
+  When it is first enabled, events from the last 48 hours are delivered, so de-duplicate on `X-SwiftDrop-Event-Id`.

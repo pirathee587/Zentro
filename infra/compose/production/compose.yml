@@ -118,13 +118,15 @@ services:
     environment:
       <<: *app-env
       NOTIFICATIONS_CONSUMER_ENABLED: "true"
-      WEBHOOKS_ENABLED: "false"
+      # WEBHOOKS_ENABLED is read from secrets/s5.env; the application default is false (delivery off).
       IDENTITY_GRPC_HOST: identity-partner-service
       DISPATCH_GRPC_HOST: dispatch-courier-service
       PARCEL_GRPC_HOST: parcel-pricing-service
     healthcheck:
       <<: *probe
-      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8085/actuator/health]
+      # Readiness, not the aggregate: the "webhooks" component is DOWN while a merchant endpoint fails, and a
+      # merchant's receiver must never mark S5 unhealthy or roll back a release.
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8085/actuator/health/readiness]
 
   kafka:
     <<: *runtime

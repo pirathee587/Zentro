@@ -85,11 +85,13 @@ export function OrdersPage() {
 
         {query.isSuccess && (
           <>
-            <div className="sd-filter-pills" role="tablist" aria-label="Filter orders">
+            <div className="sd-filter-pills merchant-status-filters" role="tablist" aria-label="Filter orders">
               {['All', 'Created', 'In progress', 'Delivered', 'Failed'].map((f) => (
+                // Secondary variant: the default primary fill would paint every filter orange, not only the selected one.
                 <Button
                   key={f}
                   type="button"
+                  variant="secondary"
                   role="tab"
                   aria-selected={filter === f}
                   className={`sd-filter-pill ${filter === f ? 'is-active' : ''}`}

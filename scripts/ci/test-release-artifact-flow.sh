@@ -10,8 +10,10 @@ trap 'rm -rf -- "$work"' EXIT
 yq -o=json '.' .github/workflows/production.yml > "$work/production.json"
 yq -o=json '.' .github/workflows/image-security.yml > "$work/image-security.json"
 yq -o=json '.' .github/workflows/kafka-candidate.yml > "$work/kafka-candidate.json"
+yq -o=json 'explode(.)' infra/compose/production/compose.yml > "$work/production-compose.json"
 
-python3 -I - "$work/production.json" "$work/image-security.json" "$work/kafka-candidate.json" <<'PY'
+python3 -I - "$work/production.json" "$work/image-security.json" "$work/kafka-candidate.json" \
+  "$work/production-compose.json" <<'PY'
 import json, re, sys
 
 production = json.load(open(sys.argv[1]))
@@ -146,8 +148,17 @@ check("Kafka publication revalidates scan output and records the digest-pinned m
       and "kafka.vulnerabilities.json" in publish_script
       and "kafka.published-manifest.json" in publish_script
       and "kafka.image" in publish_script)
-check("production Compose keeps webhooks disabled",
-      'WEBHOOKS_ENABLED: "false"' in open("infra/compose/production/compose.yml").read())
+production_compose = json.load(open(sys.argv[4]))
+s5_service = production_compose["services"]["notification-integration-service"]
+check("production Compose leaves webhook delivery to secrets/s5.env (never forced on)",
+      "WEBHOOKS_ENABLED" not in s5_service["environment"]
+      and s5_service["env_file"] == "./secrets/s5.env")
+check("webhook delivery defaults to off when WEBHOOKS_ENABLED is unset",
+      "${WEBHOOKS_ENABLED:false}" in open(
+          "backend/notification-integration-service/src/main/resources/application.yml").read()
+      and "\nWEBHOOKS_ENABLED=false\n" in open("backend/notification-integration-service/.env.example").read())
+check("S5 health gate uses readiness so failing merchant endpoints cannot fail a release",
+      s5_service["healthcheck"]["test"][-1] == "http://127.0.0.1:8085/actuator/health/readiness")
 
 if failures:
     sys.exit(f"{len(failures)} release artifact check(s) failed")
