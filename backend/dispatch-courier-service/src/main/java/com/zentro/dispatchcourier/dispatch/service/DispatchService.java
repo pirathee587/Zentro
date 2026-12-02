@@ -1,6 +1,7 @@
 package com.zentro.dispatchcourier.dispatch.service;
 
 import com.zentro.dispatchcourier.courier.service.IdentityCourierClient;
+import com.zentro.dispatchcourier.courier.service.ParcelStatusClient;
 import com.zentro.dispatchcourier.dispatch.repository.AssignmentRepository;
 import com.zentro.dispatchcourier.exception.DispatchException;
 import java.time.LocalDate;
@@ -22,11 +23,24 @@ public class DispatchService {
   public record Workload(List<CourierWorkload> items, long total, boolean overloadConfigured) {}
   public record CourierWorkload(UUID courierId, UUID userId, String name, boolean active,
                                String accountStatus, long assignmentCount, Availability availability) {}
+  public record AssignmentCourier(UUID id, UUID userId, String email, String name, String phone,
+                                 Boolean active, String accountStatus, String assignedZone, String vehicleType,
+                                 long assignmentCount, Integer maxWorkload, Availability availability,
+                                 boolean eligible, String ineligibilityReason) {}
   public enum Availability { AVAILABLE, UNAVAILABLE }
+  private static final java.util.Set<String> TERMINAL_PARCEL_STATUSES =
+      java.util.Set.of("DELIVERED", "FAILED", "CANCELLED");
+
   private final ParcelSource parcels;
   private final AssignmentRepository assignments;
   private final IdentityCourierClient identity;
   private final int maxCourierWorkload;
+  private ParcelStatusClient parcelStatusClient;
+
+  @Autowired(required = false)
+  public void setParcelStatusClient(ParcelStatusClient parcelStatusClient) {
+    this.parcelStatusClient = parcelStatusClient;
+  }
 
   public DispatchService(ParcelSource parcels, AssignmentRepository assignments, IdentityCourierClient identity) {
     this(parcels, assignments, identity, 10);
@@ -89,6 +103,71 @@ public class DispatchService {
           .filter(courier -> isServiceAreaEligible(courier, parcel))
           .toList();
     });
+  }
+
+  public List<AssignmentCourier> assignmentCouriers(UUID parcelId, String token) {
+    if (assignments.exists(parcelId)) throw DispatchException.assigned();
+    return parcels.inspectEligibleParcel(parcelId, token, parcel -> {
+      if (parcel == null || !parcelId.equals(parcel.parcelId())) throw invalidSource();
+      var counts = assignments.assignmentCounts();
+      Integer maxLimit = maxCourierWorkload > 0 ? maxCourierWorkload : null;
+      return identity.listAll(token).stream()
+          .map(courier -> {
+            long count = courier.id() != null ? counts.getOrDefault(courier.id(), 0L) : 0L;
+            String reason = ineligibilityReason(courier, parcel, count);
+            boolean isEligible = reason == null;
+            Availability avail = eligible(courier) ? Availability.AVAILABLE : Availability.UNAVAILABLE;
+            return new AssignmentCourier(
+                courier.id(),
+                courier.userId(),
+                clean(courier.email()),
+                clean(courier.name()),
+                clean(courier.phone()),
+                Boolean.TRUE.equals(courier.active()),
+                courier.accountStatus(),
+                clean(courier.assignedZone()),
+                clean(courier.vehicleType()),
+                count,
+                maxLimit,
+                avail,
+                isEligible,
+                reason);
+          })
+          .sorted(Comparator.comparing(AssignmentCourier::eligible).reversed()
+              .thenComparing(AssignmentCourier::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+              .thenComparing(AssignmentCourier::email, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+              .thenComparing(AssignmentCourier::id, Comparator.nullsLast(Comparator.naturalOrder())))
+          .toList();
+    });
+  }
+
+  private String ineligibilityReason(IdentityCourierClient.Courier courier, ParcelSource.Parcel parcel, long count) {
+    if (courier == null) {
+      return "Courier profile unavailable";
+    }
+    if (!"ACTIVE".equalsIgnoreCase(courier.accountStatus())) {
+      String status = courier.accountStatus() == null || courier.accountStatus().isBlank()
+          ? "inactive"
+          : courier.accountStatus().trim().toLowerCase(Locale.ROOT);
+      return "Account " + status;
+    }
+    if (!Boolean.TRUE.equals(courier.active())) {
+      return "Courier profile inactive";
+    }
+    if (!isServiceAreaEligible(courier, parcel)) {
+      String zone = courier.assignedZone() != null && !courier.assignedZone().isBlank()
+          ? courier.assignedZone().trim()
+          : "unassigned";
+      return "Outside delivery zone (" + zone + ")";
+    }
+    if (maxCourierWorkload > 0 && count >= maxCourierWorkload) {
+      return "Workload limit reached (" + count + "/" + maxCourierWorkload + ")";
+    }
+    return null;
+  }
+
+  private static String clean(String value) {
+    return value == null || value.isBlank() ? null : value.trim();
   }
 
   public static boolean isServiceAreaEligible(IdentityCourierClient.Courier courier, ParcelSource.Parcel parcel) {
@@ -217,6 +296,34 @@ public class DispatchService {
       assignments.cancel(parcelId, subject);
       return null;
     });
+  }
+
+  public long countOngoingDeliveries(UUID courierId) {
+    if (courierId == null) {
+      throw new DispatchException(HttpStatus.BAD_REQUEST, "INVALID_COURIER_ID", "Courier ID is required.");
+    }
+    List<UUID> uncompleted = assignments.findUncompletedParcelIdsForCourier(courierId);
+    if (uncompleted.isEmpty()) {
+      return 0L;
+    }
+    if (parcelStatusClient == null) {
+      return uncompleted.size();
+    }
+    try {
+      var statuses = parcelStatusClient.getParcelStatuses(uncompleted);
+      long ongoing = 0L;
+      for (UUID parcelId : uncompleted) {
+        var parcel = statuses.get(parcelId);
+        String status = parcel != null ? parcel.getStatus() : null;
+        if (status == null || !TERMINAL_PARCEL_STATUSES.contains(status.trim().toUpperCase(Locale.ROOT))) {
+          ongoing++;
+        }
+      }
+      return ongoing;
+    } catch (RuntimeException ex) {
+      throw new DispatchException(HttpStatus.SERVICE_UNAVAILABLE, "DELIVERY_STATUS_UNAVAILABLE",
+          "Could not verify courier's active delivery statuses.");
+    }
   }
 
   private static void validateSubject(String subject) {

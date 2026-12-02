@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,5 +62,13 @@ public class AdminCourierController {
       @PathVariable("courierId") UUID courierId,
       @Valid @RequestBody UpdateCourierProfileRequest request) {
     return courierService.updateCourierProfile(courierId, request);
+  }
+
+  @DeleteMapping("/{courierId}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void deleteCourier(
+      @PathVariable("courierId") UUID courierId,
+      @AuthenticationPrincipal Jwt actor) {
+    courierService.deleteCourier(courierId, actor);
   }
 }

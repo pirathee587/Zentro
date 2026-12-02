@@ -262,4 +262,53 @@ class DispatchQueueControllerTest {
         .andExpect(jsonPath("$.code").value("COURIER_INELIGIBLE"));
     verify(assignments, never()).insert(any(), any(), any());
   }
+
+  @Test void eligibleCouriersWithIncludeIneligibleReturnsAllCouriersWithReasons() throws Exception {
+    var parcelId = java.util.UUID.fromString(PARCEL);
+    var eligibleId = java.util.UUID.fromString(COURIER);
+    var overloadedId = java.util.UUID.fromString("33333333-3333-4333-8333-333333333333");
+    var parcel = new ParcelSource.Parcel(parcelId, "TEST", "Colombo", "Kandy", java.time.Instant.now());
+    doAnswer(call -> {
+      java.util.function.Function<ParcelSource.Parcel, Object> action = call.getArgument(2);
+      return action.apply(parcel);
+    }).when(source).inspectEligibleParcel(any(), anyString(), any());
+    var eligibleCourier = new IdentityCourierClient.Courier(eligibleId, java.util.UUID.randomUUID(),
+        "eligible@test.com", "Eligible Courier", "+94111", true, "ACTIVE", "Kandy", "MOTORCYCLE");
+    var overloadedCourier = new IdentityCourierClient.Courier(overloadedId, java.util.UUID.randomUUID(),
+        "full@test.com", "Full Courier", "+94222", true, "ACTIVE", "Kandy", "VAN");
+    when(identity.listAll(anyString())).thenReturn(java.util.List.of(eligibleCourier, overloadedCourier));
+    when(assignments.assignmentCounts()).thenReturn(java.util.Map.of(eligibleId, 3L, overloadedId, 10L));
+
+    mvc.perform(get("/api/v1/dispatch/eligible-couriers")
+        .param("parcelId", PARCEL)
+        .param("includeIneligible", "true")
+        .with(jwt().jwt(token -> token.claim("permissions", java.util.List.of("DISPATCH_VIEW")))
+            .authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].name").value("Eligible Courier"))
+        .andExpect(jsonPath("$[0].eligible").value(true))
+        .andExpect(jsonPath("$[0].assignmentCount").value(3))
+        .andExpect(jsonPath("$[0].maxWorkload").value(10))
+        .andExpect(jsonPath("$[1].name").value("Full Courier"))
+        .andExpect(jsonPath("$[1].eligible").value(false))
+        .andExpect(jsonPath("$[1].ineligibilityReason").value("Workload limit reached (10/10)"));
+  }
+
+  @Test void activeDeliveriesRequiresDispatcherViewAndReturnsCount() throws Exception {
+    var courierUuid = java.util.UUID.fromString(COURIER);
+    when(assignments.findUncompletedParcelIdsForCourier(courierUuid))
+        .thenReturn(java.util.List.of(java.util.UUID.fromString(PARCEL)));
+
+    mvc.perform(get("/api/v1/dispatch/couriers/" + COURIER + "/active-deliveries")
+        .with(jwt().jwt(token -> token.claim("permissions", java.util.List.of("DISPATCH_VIEW")))
+            .authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.courierId").value(COURIER))
+        .andExpect(jsonPath("$.activeDeliveries").value(1))
+        .andExpect(jsonPath("$.hasOngoingDeliveries").value(true));
+
+    mvc.perform(get("/api/v1/dispatch/couriers/" + COURIER + "/active-deliveries")
+        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_COURIER"))))
+        .andExpect(status().isForbidden());
+  }
 }

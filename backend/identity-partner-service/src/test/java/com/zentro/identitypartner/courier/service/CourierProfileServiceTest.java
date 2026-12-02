@@ -258,5 +258,64 @@ class CourierProfileServiceTest {
         .isInstanceOf(InvalidUserInputException.class)
         .hasMessage("Invalid status: must be ACTIVE, DISABLED or SUSPENDED.");
   }
+
+  @Test
+  void deleteCourierArchivesProfileAndPreservesUserWhenNoOngoingDeliveries() {
+    var keycloak = mock(com.zentro.identitypartner.user.service.KeycloakAdminService.class);
+    var dispatchClient = mock(DispatchCourierClient.class);
+    var auditRepo = mock(com.zentro.identitypartner.user.repository.UserAdminAuditRepository.class);
+    var serviceWithDeps = new CourierProfileService(jdbc, profiles, keycloak, null);
+    serviceWithDeps.setDispatchClient(dispatchClient);
+    serviceWithDeps.setAudit(auditRepo);
+
+    Jwt actor = mock(Jwt.class);
+    when(actor.getClaims()).thenReturn(Map.of("realm_access", Map.of("roles", List.of("DISPATCHER"))));
+    when(actor.getSubject()).thenReturn("dispatcher-sub");
+    when(actor.getTokenValue()).thenReturn("dispatcher-jwt");
+
+    OffsetDateTime now = OffsetDateTime.now();
+    CourierProfile existing = new CourierProfile(PROFILE_ID, USER_ID, "courier@zentro.lk", "Kamal Silva", "+9477", true, "ACTIVE", "Colombo", "VAN", now, now);
+    when(jdbc.queryForObject(anyString(), any(RowMapper.class), eq(PROFILE_ID), eq(PROFILE_ID))).thenReturn(existing);
+    when(dispatchClient.countOngoingDeliveries(PROFILE_ID, "dispatcher-jwt")).thenReturn(0L);
+    when(jdbc.update(anyString(), eq("dispatcher-sub"), eq(PROFILE_ID))).thenReturn(1);
+    when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID))).thenReturn(List.of("courier-kc-sub"));
+    UserProfile actorProfile = new UserProfile(UUID.randomUUID(), "disp@zentro.lk", "Dispatcher", null, true, "ACTIVE", null, List.of("DISPATCHER"));
+    when(profiles.current(actor)).thenReturn(actorProfile);
+
+    serviceWithDeps.deleteCourier(PROFILE_ID, actor);
+
+    verify(jdbc).update(org.mockito.ArgumentMatchers.contains("deleted_at = now()"), eq("dispatcher-sub"), eq(PROFILE_ID));
+    verify(keycloak).removeRealmRole("courier-kc-sub", "COURIER");
+    verify(keycloak, org.mockito.Mockito.never()).deleteUser(anyString());
+    verify(auditRepo).insert(any());
+  }
+
+  @Test
+  void deleteCourierBlockedWhenOngoingDeliveriesExist() {
+    var keycloak = mock(com.zentro.identitypartner.user.service.KeycloakAdminService.class);
+    var dispatchClient = mock(DispatchCourierClient.class);
+    var serviceWithDeps = new CourierProfileService(jdbc, profiles, keycloak, null);
+    serviceWithDeps.setDispatchClient(dispatchClient);
+
+    Jwt actor = mock(Jwt.class);
+    when(actor.getClaims()).thenReturn(Map.of("realm_access", Map.of("roles", List.of("DISPATCHER"))));
+    when(actor.getTokenValue()).thenReturn("dispatcher-jwt");
+
+    OffsetDateTime now = OffsetDateTime.now();
+    CourierProfile existing = new CourierProfile(PROFILE_ID, USER_ID, "courier@zentro.lk", "Kamal Silva", "+9477", true, "ACTIVE", "Colombo", "VAN", now, now);
+    when(jdbc.queryForObject(anyString(), any(RowMapper.class), eq(PROFILE_ID), eq(PROFILE_ID))).thenReturn(existing);
+    when(dispatchClient.countOngoingDeliveries(PROFILE_ID, "dispatcher-jwt")).thenReturn(2L);
+
+    assertThatThrownBy(() -> serviceWithDeps.deleteCourier(PROFILE_ID, actor))
+        .isInstanceOf(ResponseStatusException.class)
+        .satisfies(ex -> {
+          ResponseStatusException rse = (ResponseStatusException) ex;
+          assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+          assertThat(rse.getReason()).contains("ongoing deliveries");
+        });
+
+    verify(jdbc, org.mockito.Mockito.never()).update(anyString(), any(), any());
+    verify(keycloak, org.mockito.Mockito.never()).removeRealmRole(anyString(), anyString());
+  }
 }
 

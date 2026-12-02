@@ -8,13 +8,50 @@ import { createCourier } from '../api/adminApi';
 
 export interface AddCourierModalProps {
   onClose: () => void;
-  onCreated: (email: string) => void;
+  onCreated: (email: string) => void | Promise<void>;
+}
+
+function extractCreateCourierError(err: unknown): string {
+  if (!axios.isAxiosError(err)) {
+    return 'Failed to create courier. Please check details and try again.';
+  }
+  const status = err.response?.status;
+  const data = err.response?.data as
+    | { detail?: string; message?: string; fieldErrors?: Record<string, string> }
+    | undefined;
+  if (status === 409) {
+    return (
+      (typeof data?.detail === 'string' && data.detail.trim()) ||
+      (typeof data?.message === 'string' && data.message.trim()) ||
+      'A user or courier with this email address already exists in the system.'
+    );
+  }
+  if (data?.fieldErrors && typeof data.fieldErrors === 'object') {
+    const fieldMsgs = Object.values(data.fieldErrors).filter(
+      (value): value is string => typeof value === 'string' && value.trim().length > 0,
+    );
+    if (fieldMsgs.length > 0) {
+      return fieldMsgs.join(' ');
+    }
+  }
+  if (status === 400 || status === 422) {
+    return (
+      (typeof data?.detail === 'string' && data.detail.trim()) ||
+      (typeof data?.message === 'string' && data.message.trim()) ||
+      'Please check the courier details and try again.'
+    );
+  }
+  return friendlyApiError(
+    err,
+    (typeof data?.detail === 'string' && data.detail.trim()) ||
+      (typeof data?.message === 'string' && data.message.trim()) ||
+      'Failed to create courier. Please check details and try again.',
+  );
 }
 
 export function AddCourierModal({ onClose, onCreated }: AddCourierModalProps) {
   const dialog = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialog, onClose);
-
+  const submittingRef = useRef(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -23,37 +60,56 @@ export function AddCourierModal({ onClose, onCreated }: AddCourierModalProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useDialogFocus(dialog, () => {
+    if (!loading && !submittingRef.current) onClose();
+  });
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current || loading) return;
+
     setError('');
-    if (!name.trim()) {
-      setError('Please enter courier name.');
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+
+    if (trimmedName.length < 2) {
+      setError('Courier name must be at least 2 characters.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Please enter a valid Gmail / email address.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (trimmedPhone && !/^\+?[0-9]{9,15}$/.test(trimmedPhone)) {
+      setError('Phone must be a valid phone number (9-15 digits, optional leading +).');
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
+    let createdEmail = trimmedEmail.toLowerCase();
     try {
-      await createCourier({
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        phone: phone.trim() || undefined,
+      const created = await createCourier({
+        name: trimmedName,
+        email: createdEmail,
+        phone: trimmedPhone || undefined,
         assignedZone,
         vehicleType,
       });
-      onCreated(email.trim());
-    } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.status === 409) {
-        setError('A user or courier with this email address already exists in the system.');
-      } else {
-        setError(friendlyApiError(err, 'Failed to create courier. Please check details and try again.'));
+      if (created?.email) {
+        createdEmail = created.email;
       }
-    } finally {
+    } catch (err) {
+      setError(extractCreateCourierError(err));
+      submittingRef.current = false;
       setLoading(false);
+      return;
     }
+
+    submittingRef.current = false;
+    setLoading(false);
+    void onCreated(createdEmail);
   };
 
   return createPortal(
@@ -84,7 +140,7 @@ export function AddCourierModal({ onClose, onCreated }: AddCourierModalProps) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="staff-edit-panel-body">
+        <form onSubmit={handleSubmit} noValidate className="staff-edit-panel-body">
           <div className="staff-field">
             <label htmlFor="courier-name">Full Name *</label>
             <input
@@ -146,9 +202,9 @@ export function AddCourierModal({ onClose, onCreated }: AddCourierModalProps) {
             <select id="courier-vehicle" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
               <option value="MOTORCYCLE">Motorcycle</option>
               <option value="VAN">Van</option>
-              <option value="THREE_WHEELER">Three-Wheeler</option>
               <option value="CAR">Car</option>
               <option value="BICYCLE">Bicycle</option>
+              <option value="TRUCK">Truck</option>
             </select>
           </div>
 

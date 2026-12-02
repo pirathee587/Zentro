@@ -70,6 +70,7 @@ services:
       <<: *app-env
       KEYCLOAK_ADMIN_URL: http://keycloak:8080/auth
       APP_BASE_URL: ${FRONTEND_ORIGIN:?set FRONTEND_ORIGIN}
+      DISPATCH_SERVICE_BASE_URL: http://dispatch-courier-service:8083
     healthcheck:
       <<: *probe
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8081/actuator/health]

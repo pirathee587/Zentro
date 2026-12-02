@@ -7,6 +7,7 @@ export interface ActionConfirmDialogProps {
   confirmLabel: string;
   isDestructive?: boolean;
   isPending?: boolean;
+  error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -18,6 +19,7 @@ export function ActionConfirmDialog({
   confirmLabel,
   isDestructive = false,
   isPending = false,
+  error = null,
   onConfirm,
   onCancel,
 }: ActionConfirmDialogProps) {
@@ -48,9 +50,14 @@ export function ActionConfirmDialog({
         </div>
 
         <div className="staff-modal-body">
-          <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: 'var(--espresso)' }}>
+          <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: 'var(--ink)' }}>
             {message}
           </p>
+          {error && (
+            <div className="courier-alert is-error" role="alert" style={{ marginTop: 12 }}>
+              {error}
+            </div>
+          )}
         </div>
 
         <div className="staff-modal-footer">
@@ -64,8 +71,7 @@ export function ActionConfirmDialog({
           </button>
           <button
             type="button"
-            className={`staff-review-button ${isDestructive ? '' : 'is-approve'}`}
-            style={isDestructive ? { borderColor: 'var(--err)', color: 'var(--err)' } : undefined}
+            className={`staff-review-button ${isDestructive ? 'is-reject' : 'is-approve'}`}
             onClick={onConfirm}
             disabled={isPending}
           >

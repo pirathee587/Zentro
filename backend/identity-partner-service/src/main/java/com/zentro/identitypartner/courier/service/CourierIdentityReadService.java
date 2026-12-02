@@ -29,7 +29,7 @@ public class CourierIdentityReadService {
       row = jdbc.queryForObject("""
           SELECT u.id AS user_id, cp.id AS profile_id, cp.is_active, u.account_status
           FROM identity.app_user u
-          LEFT JOIN identity.courier_profile cp ON cp.app_user_id = u.id
+          LEFT JOIN identity.courier_profile cp ON cp.app_user_id = u.id AND cp.deleted_at IS NULL
           WHERE u.keycloak_subject = ?
           """, (rs, index) -> new Row(rs.getObject("user_id", UUID.class),
               rs.getObject("profile_id", UUID.class), rs.getObject("is_active", Boolean.class),

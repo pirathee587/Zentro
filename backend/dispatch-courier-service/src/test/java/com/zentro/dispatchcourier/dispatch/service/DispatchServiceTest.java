@@ -284,6 +284,55 @@ class DispatchServiceTest {
     assertThat(eligible).containsExactly(c1, c5);
   }
 
+  @Test void assignmentCouriersIncludesIneligibleWithReasonsAndWorkloadMetadata() {
+    var c1 = new IdentityCourierClient.Courier(UUID.randomUUID(), UUID.randomUUID(), "a@test.com", "Alice", "+94111", true, "ACTIVE", "Kandy", "MOTORCYCLE");
+    var c2 = new IdentityCourierClient.Courier(UUID.randomUUID(), UUID.randomUUID(), "b@test.com", "Bob", "+94222", true, "ACTIVE", "Colombo", "VAN");
+    var c3 = new IdentityCourierClient.Courier(UUID.randomUUID(), UUID.randomUUID(), "c@test.com", "Charlie", "+94333", true, "ACTIVE", "Kandy", "CAR");
+    var c4 = new IdentityCourierClient.Courier(UUID.randomUUID(), UUID.randomUUID(), "d@test.com", "Diana", "+94444", false, "ACTIVE", "Kandy", "BIKE");
+    var c5 = new IdentityCourierClient.Courier(UUID.randomUUID(), UUID.randomUUID(), "e@test.com", "Eve", "+94555", true, "SUSPENDED", "Kandy", "BIKE");
+
+    when(identity.listAll("token")).thenReturn(List.of(c5, c4, c3, c2, c1));
+    when(assignments.assignmentCounts()).thenReturn(Map.of(c3.id(), 10L, c1.id(), 4L));
+
+    var candidates = service.assignmentCouriers(parcelId, "token");
+    assertThat(candidates).hasSize(5);
+    assertThat(candidates.get(0).name()).isEqualTo("Alice");
+    assertThat(candidates.get(0).eligible()).isTrue();
+    assertThat(candidates.get(0).assignmentCount()).isEqualTo(4L);
+    assertThat(candidates.get(0).maxWorkload()).isEqualTo(10);
+    assertThat(candidates.get(0).ineligibilityReason()).isNull();
+
+    var byName = candidates.stream().collect(java.util.stream.Collectors.toMap(DispatchService.AssignmentCourier::name, c -> c));
+    assertThat(byName.get("Bob").eligible()).isFalse();
+    assertThat(byName.get("Bob").ineligibilityReason()).isEqualTo("Outside delivery zone (Colombo)");
+    assertThat(byName.get("Charlie").eligible()).isFalse();
+    assertThat(byName.get("Charlie").ineligibilityReason()).isEqualTo("Workload limit reached (10/10)");
+    assertThat(byName.get("Diana").eligible()).isFalse();
+    assertThat(byName.get("Diana").ineligibilityReason()).isEqualTo("Courier profile inactive");
+    assertThat(byName.get("Eve").eligible()).isFalse();
+    assertThat(byName.get("Eve").ineligibilityReason()).isEqualTo("Account suspended");
+  }
+
+  @Test void countOngoingDeliveriesExcludesCompletedAndTerminalParcels() {
+    UUID activeParcel = UUID.randomUUID();
+    UUID deliveredParcel = UUID.randomUUID();
+    when(assignments.findUncompletedParcelIdsForCourier(courierId)).thenReturn(List.of(activeParcel, deliveredParcel));
+
+    var statusClient = mock(com.zentro.dispatchcourier.courier.service.ParcelStatusClient.class);
+    when(statusClient.getParcelStatuses(List.of(activeParcel, deliveredParcel))).thenReturn(Map.of(
+        activeParcel, com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder()
+            .setParcelId(activeParcel.toString()).setStatus("OUT_FOR_DELIVERY").build(),
+        deliveredParcel, com.zentro.contracts.parcel.v1.ParcelResponse.newBuilder()
+            .setParcelId(deliveredParcel.toString()).setStatus("DELIVERED").build()
+    ));
+    service.setParcelStatusClient(statusClient);
+
+    assertThat(service.countOngoingDeliveries(courierId)).isEqualTo(1L);
+
+    when(assignments.findUncompletedParcelIdsForCourier(courierId)).thenReturn(List.of());
+    assertThat(service.countOngoingDeliveries(courierId)).isZero();
+  }
+
   private static void assertCode(Runnable operation, String code) {
     assertThatThrownBy(operation::run).isInstanceOfSatisfying(DispatchException.class,
         ex -> assertThat(ex.code()).isEqualTo(code));

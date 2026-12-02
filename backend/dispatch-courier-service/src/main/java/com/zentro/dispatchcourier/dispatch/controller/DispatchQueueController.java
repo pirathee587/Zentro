@@ -51,8 +51,12 @@ public class DispatchQueueController {
 
   @GetMapping("/eligible-couriers")
   @PreAuthorize("hasRole('DISPATCHER') and @dispatchPermissions.has(authentication, 'DISPATCH_VIEW')")
-  public List<IdentityCourierClient.Courier> couriers(@AuthenticationPrincipal Jwt jwt,
-      @RequestParam(name = "parcelId") UUID parcelId) {
+  public List<?> couriers(@AuthenticationPrincipal Jwt jwt,
+      @RequestParam(name = "parcelId") UUID parcelId,
+      @RequestParam(name = "includeIneligible", defaultValue = "false") boolean includeIneligible) {
+    if (includeIneligible) {
+      return service.assignmentCouriers(parcelId, jwt.getTokenValue());
+    }
     return service.couriers(parcelId, jwt.getTokenValue());
   }
 
@@ -92,6 +96,15 @@ public class DispatchQueueController {
   @PreAuthorize("hasRole('DISPATCHER') and @dispatchPermissions.has(authentication, 'DISPATCH_VIEW')")
   public List<AssignmentRepository.Assignment> listAssignments() {
     return assignments == null ? List.of() : assignments.findAll();
+  }
+
+  public record CourierActiveDeliveries(UUID courierId, long activeDeliveries, boolean hasOngoingDeliveries) {}
+
+  @GetMapping("/couriers/{courierId}/active-deliveries")
+  @PreAuthorize("hasRole('DISPATCHER') and @dispatchPermissions.has(authentication, 'DISPATCH_VIEW')")
+  public CourierActiveDeliveries activeDeliveries(@PathVariable("courierId") UUID courierId) {
+    long count = service.countOngoingDeliveries(courierId);
+    return new CourierActiveDeliveries(courierId, count, count > 0);
   }
 
   public record PublicAssignmentSummary(UUID parcelId, String assignmentStatus, String courierName,

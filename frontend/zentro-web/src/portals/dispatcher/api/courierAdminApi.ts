@@ -59,3 +59,16 @@ export async function updateCourierAdmin(
   });
   return res.data;
 }
+
+/**
+ * Soft-deletes (archives) a courier profile while preserving historical delivery records
+ * and keeping the associated user account intact.
+ */
+export async function deleteCourierAdmin(
+  courierId: string,
+  token?: string
+): Promise<void> {
+  await apiClient.delete(`/api/v1/admin/couriers/${courierId}`, {
+    ...withBearerToken(token),
+  });
+}

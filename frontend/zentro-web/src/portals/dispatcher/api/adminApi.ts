@@ -37,12 +37,14 @@ export type AdminUpdateUserRequest = {
 export type ListUsersParams = {
   status?: string;
   search?: string;
+  userOnly?: boolean;
 };
 
 export async function listUsers(params: ListUsersParams = {}, signal?: AbortSignal): Promise<AdminUserProfile[]> {
   const searchParams = new URLSearchParams();
   if (params.status) searchParams.set('status', params.status);
   if (params.search) searchParams.set('search', params.search);
+  if (params.userOnly) searchParams.set('userOnly', 'true');
   const query = searchParams.toString();
   const url = `/api/v1/admin/users${query ? `?${query}` : ''}`;
   return (await apiClient.get<AdminUserProfile[]>(url, { signal })).data;
@@ -83,8 +85,19 @@ export type CourierProfile = {
   vehicleType: string | null;
 };
 
-export async function createCourier(request: CreateCourierRequest): Promise<CourierProfile> {
-  return (await apiClient.post<CourierProfile>('/api/v1/admin/couriers', request)).data;
+export async function createCourier(request: CreateCourierRequest): Promise<CourierProfile | null> {
+  const response = await apiClient.post<CourierProfile | undefined>(
+    '/api/v1/admin/couriers',
+    request,
+    {
+      timeout: 30000,
+      validateStatus: (status) => status === 200 || status === 201 || status === 204,
+    },
+  );
+  if (response.status === 204 || !response.data) {
+    return null;
+  }
+  return response.data;
 }
 
 // ─── Merchant management ───────────────────────────────────────────────────────

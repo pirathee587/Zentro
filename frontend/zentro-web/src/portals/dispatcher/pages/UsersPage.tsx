@@ -14,7 +14,12 @@ import {
   type AdminUserProfile,
   type AdminUpdateUserRequest,
 } from '../api/adminApi';
-import { AddCourierModal } from '../components/AddCourierModal';
+
+const EXCLUDED_USER_ROLES = new Set(['COURIER', 'DISPATCHER']);
+
+function isCustomerOrMerchantAccount(user: AdminUserProfile): boolean {
+  return !user.roles.some((role) => EXCLUDED_USER_ROLES.has(role.trim().toUpperCase()));
+}
 
 // ─── Query key ─────────────────────────────────────────────────────────────────
 const usersKey = (status: string, search: string) =>
@@ -42,6 +47,7 @@ function MerchantStatusBadge({ status }: { status: string | null }) {
     APPROVED: 'staff-badge-active',
     PENDING: 'staff-badge-pending',
     REJECTED: 'staff-badge-disabled',
+    SUSPENDED: 'staff-badge-suspended',
   };
   return (
     <span className={`staff-badge ${map[status] ?? 'staff-badge-unknown'}`}>
@@ -355,7 +361,6 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [liveSearch, setLiveSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<AdminUserProfile | null>(null);
   const [userToDelete, setUserToDelete] = useState<AdminUserProfile | null>(null);
-  const [isAddCourierOpen, setIsAddCourierOpen] = useState(false);
   const [bannerNotice, setBannerNotice] = useState('');
 
   const usersQuery = useQuery({
@@ -366,10 +371,13 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
         {
           status: statusFilter || undefined,
           search: liveSearch || undefined,
+          userOnly: true,
         },
         signal,
       ),
   });
+
+  const visibleUsers = (usersQuery.data ?? []).filter(isCustomerOrMerchantAccount);
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -383,16 +391,13 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
           <div>
             <span className="staff-eyebrow">DISPATCH DESK</span>
             <Heading id="users-heading">User management</Heading>
-            <p>View and manage registered user accounts.</p>
+            <p>View and manage customer and merchant user accounts.</p>
           </div>
-          <button
-            type="button"
-            className="staff-review-button is-approve"
-            style={{ fontWeight: 600, padding: '10px 18px' }}
-            onClick={() => setIsAddCourierOpen(true)}
-          >
-            + Add Courier
-          </button>
+          {!usersQuery.isPending && !usersQuery.isError && (
+            <span className="staff-role-pill" aria-live="polite">
+              {visibleUsers.length} {visibleUsers.length === 1 ? 'account' : 'accounts'}
+            </span>
+          )}
         </div>
 
         {bannerNotice && (
@@ -476,7 +481,7 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
             <div className="staff-error" role="alert">
               {friendlyApiError(usersQuery.error, 'Could not load users. Please try again.')}
             </div>
-          ) : !usersQuery.data?.length ? (
+          ) : !visibleUsers.length ? (
             <div className="staff-empty">No users match the current filter.</div>
           ) : (
             <div className="staff-user-table" role="table" aria-label="Users">
@@ -490,7 +495,7 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
                 </div>
               </div>
               <div role="rowgroup">
-                {usersQuery.data.map((u) => {
+                {visibleUsers.map((u) => {
                   const isSelf = u.id === currentUser?.userId || (Boolean(currentUser?.email) && u.email.toLowerCase() === currentUser?.email?.toLowerCase());
                   return (
                     <div className="staff-user-row" key={u.id} role="row">
@@ -565,18 +570,6 @@ export function UsersPage({ embedded = false }: { embedded?: boolean } = {}) {
           onSaved={() => {
             setSelectedUser(null);
             setBannerNotice('User updated successfully.');
-          }}
-        />
-      )}
-
-      {/* Add Courier Modal */}
-      {isAddCourierOpen && (
-        <AddCourierModal
-          onClose={() => setIsAddCourierOpen(false)}
-          onCreated={(courierEmail) => {
-            setIsAddCourierOpen(false);
-            setBannerNotice(`Courier created! Temporary login credentials have been sent to ${courierEmail}.`);
-            void queryClient.invalidateQueries({ queryKey: ['dispatcher', 'admin-users'] });
           }}
         />
       )}

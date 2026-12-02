@@ -2007,8 +2007,11 @@ html[data-theme="dark"] .merchant-portal .merchant-status-filters .sd-filter-pil
   .merchant-portal .merchant-status-filters .sd-filter-pill { flex: 0 0 auto; white-space: nowrap; padding: 7px 12px; }
 }
 
-/* API keys: one card, readable width */
+/* API keys: full available container width without mobile horizontal overflow */
 .mw-single {
-  max-width: 760px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin-block-end: 24px;
 }

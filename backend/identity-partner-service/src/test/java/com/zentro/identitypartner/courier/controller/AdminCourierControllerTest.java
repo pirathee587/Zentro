@@ -10,8 +10,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -401,6 +403,45 @@ class AdminCourierControllerTest {
           .andExpect(jsonPath("$.fieldErrors.phone").value("Phone must be a valid phone number (9-15 digits, optional leading +)"));
 
       verifyNoInteractions(courierService);
+    }
+
+    @Test
+    void dispatcherCanDeleteCourierWhenAllowedAndNonDispatchersAreRejected() throws Exception {
+      mvc.perform(delete("/api/v1/admin/couriers/" + COURIER_ID))
+          .andExpect(status().isUnauthorized());
+
+      mvc.perform(delete("/api/v1/admin/couriers/" + COURIER_ID)
+          .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_COURIER"))))
+          .andExpect(status().isForbidden());
+
+      mvc.perform(delete("/api/v1/admin/couriers/" + COURIER_ID)
+          .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER"))))
+          .andExpect(status().isNoContent());
+
+      verify(courierService).deleteCourier(eq(COURIER_ID), any());
+    }
+
+    @Test
+    void createCourierReturns201AndValidatesVehicleTypeAndDuplicateEmail() throws Exception {
+      OffsetDateTime now = OffsetDateTime.now();
+      when(courierService.createCourierByAdmin(any(), any())).thenReturn(
+          new CourierProfile(COURIER_ID, USER_ID, "new@zentro.lk", "New Courier", "+94771234567", true, "ACTIVE", "Colombo Central", "MOTORCYCLE", now, now)
+      );
+
+      mvc.perform(post("/api/v1/admin/couriers")
+          .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER")))
+          .contentType("application/json")
+          .content("{\"name\":\"New Courier\",\"email\":\"new@zentro.lk\",\"phone\":\"+94771234567\",\"assignedZone\":\"Colombo Central\",\"vehicleType\":\"MOTORCYCLE\"}"))
+          .andExpect(status().isCreated())
+          .andExpect(jsonPath("$.email").value("new@zentro.lk"));
+
+      mvc.perform(post("/api/v1/admin/couriers")
+          .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_DISPATCHER")))
+          .contentType("application/json")
+          .content("{\"name\":\"New Courier\",\"email\":\"new@zentro.lk\",\"vehicleType\":\"THREE_WHEELER\"}"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.fieldErrors.vehicleType").exists());
     }
   }
 }
