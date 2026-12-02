@@ -141,7 +141,7 @@ export function WorkloadPage() {
     return map;
   }, [profilesQuery.data]);
 
-  const items = workload.data?.items ?? [];
+  const items = useMemo(() => workload.data?.items ?? [], [workload.data?.items]);
   const totalCount = workload.data?.total ?? items.length;
   const availableCount = useMemo(
     () => items.filter((courier) => courier.availability === 'AVAILABLE').length,

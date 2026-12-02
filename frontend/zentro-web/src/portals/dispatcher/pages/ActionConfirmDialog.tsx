@@ -50,7 +50,7 @@ export function ActionConfirmDialog({
         </div>
 
         <div className="staff-modal-body">
-          <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: 'var(--ink, #1f1f1f)' }}>
+          <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: 'var(--ink)' }}>
             {message}
           </p>
           {error && (
