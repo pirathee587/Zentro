@@ -1959,6 +1959,124 @@ html[data-theme="dark"] .staff-modal {
   box-sizing: border-box;
 }
 
+/* Courier Workload page */
+@media (max-width: 600px) {
+  .staff-workload-page {
+    width: calc(100% - 32px);
+  }
+
+  .staff-workload-page .staff-hero {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
+
+.staff-workload-page .staff-filter-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.staff-workload-page :is(.staff-filter-input, .staff-filter-select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.staff-workload-page .staff-filter-bar > .staff-review-button {
+  margin-inline-start: auto;
+}
+
+.staff-workload-page .staff-courier-list {
+  display: grid;
+  gap: 16px;
+}
+
+.staff-workload-page .staff-courier-card {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.staff-workload-page .staff-courier-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.staff-workload-page .staff-courier-header > :first-child {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.staff-workload-page .staff-courier-header h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.staff-workload-page .staff-courier-header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.staff-workload-page .staff-courier-tags {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.staff-workload-page .courier-badge {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--sand);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.staff-workload-page .courier-badge.is-active {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.staff-workload-page .courier-badge.is-inactive {
+  color: var(--err);
+}
+
+.staff-workload-page .staff-courier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.staff-workload-page .staff-courier-cell {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.staff-workload-page .staff-courier-cell > span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 600px) {
+  .staff-workload-page .staff-courier-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Scoped dark theme support for the legacy queue, approvals and workload pages. */
 html[data-theme='dark'] :is(.staff-dispatch-queue, .staff-merchant-approvals, .staff-workload-page) {
   --ink: #f5f5f5;

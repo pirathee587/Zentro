@@ -28,7 +28,7 @@ function WorkloadCard({ courier }: { courier: CourierWorkload }) {
           <strong>{courier.assignmentCount}</strong>
         </div>
         <div className="staff-courier-cell">
-          <span>Account</span>
+          <span>Account status</span>
           <strong>{courier.accountStatus}</strong>
         </div>
         <div className="staff-courier-cell">
