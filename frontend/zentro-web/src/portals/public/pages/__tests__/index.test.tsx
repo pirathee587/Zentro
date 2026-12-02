@@ -31,7 +31,7 @@ describe('public landing page', () => {
         </Routes>
       </MemoryRouter>
     );
-    fireEvent.change(screen.getByLabelText('Tracking number'), { target: { value: 'ZTR-ABCDEFG234' } });
+    fireEvent.change(screen.getByLabelText('Tracking number'), { target: { value: 'zt-7k3qx9m2pa' } });
     fireEvent.click(screen.getByRole('button', { name: /track parcel/i }));
     expect(screen.getByText('Tracking route opened')).toBeInTheDocument();
   });

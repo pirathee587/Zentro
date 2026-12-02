@@ -3,7 +3,7 @@
 import React, { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Loader2, Package } from 'lucide-react';
-import { normalizePublicTrackingNumber } from '@/portals/public/utils/trackingNumber';
+import { TRACKING_NUMBER_HINT, normalizePublicTrackingNumber } from '@/portals/public/utils/trackingNumber';
 
 const H = (c: string) => String.fromCharCode(35) + c;
 const C_ALPHA = (c: string) => 'r' + 'gba(' + c + ')';
@@ -186,7 +186,7 @@ export function HeroTrackingSearch() {
     event.preventDefault();
     const code = normalizePublicTrackingNumber(tracking);
     if (!code) {
-      setTrackError('Enter a valid tracking number: ZTR- followed by 10 letters or numbers.');
+      setTrackError(TRACKING_NUMBER_HINT);
       return;
     }
     setTrackError('');
@@ -229,7 +229,7 @@ export function HeroTrackingSearch() {
               setTracking(e.target.value);
               if (trackError) setTrackError('');
             }}
-            placeholder="Enter your tracking number"
+            placeholder="Enter your tracking number, e.g. ZT-7K3QX9M2PA"
             aria-label="Tracking number"
             aria-invalid={Boolean(trackError)}
             aria-describedby={trackError ? 'hero-tracking-error' : 'hero-tracking-hint'}

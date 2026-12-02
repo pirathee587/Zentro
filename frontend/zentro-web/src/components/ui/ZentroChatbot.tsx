@@ -18,7 +18,7 @@ import { getAccessToken } from '@/shared/api/apiClient';
 import { useAuth } from '@/shared/auth/useAuth';
 import { getTracking } from '@/shared/domain/tracking/trackingApi';
 import { askAssistant } from '@/portals/customer/services/customerApi';
-import { normalizePublicTrackingNumber } from '@/portals/public/utils/trackingNumber';
+import { TRACKING_NUMBER_IN_TEXT, normalizePublicTrackingNumber } from '@/portals/public/utils/trackingNumber';
 
 const H = (c: string) => String.fromCharCode(35) + c;
 const C_ALPHA = (c: string) => 'r' + 'gba(' + c + ')';
@@ -56,7 +56,7 @@ function matchStaticFaq(query: string): { text: string; actionLabel?: string; ac
 
   if (q === 'track my parcel' || /\b(how.*track|track.*parcel|where.*parcel|tracking)\b/.test(q)) {
     return {
-      text: 'You can track any shipment without logging in. Enter your ZTR- tracking number (ZTR- followed by 10 letters or numbers) in the Track Your Shipment search bar on this page, paste your ZTR- number directly into this chat, or open the public tracking page.',
+      text: 'You can track any shipment without logging in. Enter your tracking number (ZT- followed by 10 letters or numbers, e.g. ZT-7K3QX9M2PA) in the Track Your Shipment search bar on this page, paste your tracking number directly into this chat, or open the public tracking page.',
       actionLabel: 'Open Public Tracking',
       actionPath: '/track',
     };
@@ -119,7 +119,7 @@ function matchStaticFaq(query: string): { text: string; actionLabel?: string; ac
 }
 
 function extractTrackingCode(text: string): string | undefined {
-  const match = text.match(/\bZTR-[A-Za-z0-9]{10}\b/i);
+  const match = text.match(TRACKING_NUMBER_IN_TEXT);
   if (match) {
     return normalizePublicTrackingNumber(match[0]);
   }
@@ -470,7 +470,7 @@ export function ZentroChatbot() {
     setIsTyping(true);
 
     try {
-      // 1. Check if the user entered a valid public tracking number (ZTR-XXXXXXXXXX)
+      // 1. Check if the user entered a valid public tracking number (ZT-XXXXXXXXXX)
       const trackingCode = extractTrackingCode(query);
       if (trackingCode) {
         try {
