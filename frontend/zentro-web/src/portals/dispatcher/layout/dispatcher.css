@@ -2155,3 +2155,219 @@ html[data-theme='dark'] .staff-workload-page .courier-badge {
 html[data-theme='dark'] .staff-workload-page .staff-courier-card {
   border-color: var(--line);
 }
+
+/* ==========================================================================
+   Assignment Modal (SwiftDrop)
+   ========================================================================== */
+.sd-assignment-modal {
+  width: min(100%, 580px);
+  border: 1px solid var(--line, #e2e2dd);
+  color: var(--ink, #1f1f1f);
+}
+
+.sd-assignment-modal .staff-modal-header {
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.sd-assignment-modal .staff-modal-header h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.sd-assignment-parcel {
+  background: var(--surface, #faf8f4);
+  border: 1px solid var(--line, #e2e2dd);
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.sd-assignment-parcel-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.sd-assignment-ref {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: #1f1f1f;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.sd-assignment-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink, #1f1f1f);
+}
+
+.sd-assignment-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mute, #686868);
+  line-height: 1.45;
+}
+
+.staff-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.sd-assignment-field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sd-assignment-field-header label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #1f1f1f);
+}
+
+.sd-assignment-counts {
+  font-size: 12px;
+  color: var(--mute, #686868);
+}
+
+.sd-assignment-select {
+  border-radius: 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--line, #d6d5cf);
+  background: var(--card, #ffffff);
+  color: var(--ink, #1f1f1f);
+  font-size: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sd-assignment-select:focus {
+  outline: none;
+  border-color: #f97316;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16);
+}
+
+.sd-assignment-select option:disabled {
+  color: #8c8c86;
+}
+
+.sd-assignment-preview {
+  margin-top: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface, #faf8f4);
+  border: 1px solid var(--line, #e2e2dd);
+}
+
+.sd-assignment-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.sd-assignment-preview-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.sd-assignment-preview-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px 14px;
+}
+
+.sd-assignment-preview-meta span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sd-assignment-preview-meta small {
+  font-size: 11px;
+  color: var(--mute, #686868);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sd-assignment-preview-meta strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #1f1f1f);
+  word-break: break-word;
+}
+
+.sd-assignment-status {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  color: var(--mute, #686868);
+}
+
+.sd-assignment-error-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fce8e6;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.sd-assignment-modal .staff-error {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fce8e6;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html[data-theme="dark"] .sd-assignment-modal {
+  background: #232322;
+  border-color: #3a3a38;
+  color: var(--ink, #f4f4f0);
+}
+
+html[data-theme="dark"] .sd-assignment-parcel,
+html[data-theme="dark"] .sd-assignment-preview {
+  background: #2c2c2a;
+  border-color: #3e3e3b;
+}
+
+html[data-theme="dark"] .sd-assignment-ref {
+  background: #f97316;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .sd-assignment-select {
+  background: #1c1c1b;
+  border-color: #464643;
+  color: #f4f4f0;
+}
+
+html[data-theme="dark"] .sd-assignment-error-box,
+html[data-theme="dark"] .sd-assignment-modal .staff-error {
+  background: #3d1c1c;
+  color: #fca5a5;
+}

@@ -138,4 +138,106 @@ describe('Dispatcher dashboard', () => {
       within(screen.getByRole('article', { name: 'Unassigned parcels' })).getByText('0'),
     ).toBeInTheDocument();
   });
+  it('displays eligible and disabled ineligible couriers without UUIDs and disambiguates identical names', async () => {
+    const c1 = '22222222-2222-4222-8222-222222222221';
+    const c2 = '22222222-2222-4222-8222-222222222222';
+    const c3 = '22222222-2222-4222-8222-222222222223';
+    vi.mocked(apiClient.get).mockImplementation(async (url) => {
+      if (url === '/api/v1/dispatch/queue') {
+        return { data: { items: [parcel], total: 1, matchingTotal: 1, complete: true } } as never;
+      }
+      if (url === '/api/v1/dispatch/workload') {
+        return { data: { items: [courier], total: 1, overloadConfigured: false } } as never;
+      }
+      if (url === '/api/v1/dispatch/eligible-couriers') {
+        return {
+          data: [
+            {
+              id: c1,
+              userId: parcelId,
+              email: 'pavithan.active@example.com',
+              name: 'Pushpanesan Pavithan',
+              phone: '+94771111111',
+              active: true,
+              accountStatus: 'ACTIVE',
+              assignedZone: 'Colombo Central',
+              vehicleType: 'MOTORCYCLE',
+              assignmentCount: 7,
+              maxWorkload: 10,
+              availability: 'AVAILABLE',
+              eligible: true,
+              ineligibilityReason: null,
+            },
+            {
+              id: c2,
+              userId: parcelId,
+              email: 'pavithan.full@example.com',
+              name: 'Pushpanesan Pavithan',
+              phone: '+94772222222',
+              active: true,
+              accountStatus: 'ACTIVE',
+              assignedZone: 'Colombo Central',
+              vehicleType: 'VAN',
+              assignmentCount: 10,
+              maxWorkload: 10,
+              availability: 'AVAILABLE',
+              eligible: false,
+              ineligibilityReason: 'Workload limit reached (10/10)',
+            },
+            {
+              id: c3,
+              userId: parcelId,
+              email: 'inactive@example.com',
+              name: 'Kirusigan',
+              phone: '+94773333333',
+              active: false,
+              accountStatus: 'ACTIVE',
+              assignedZone: 'Kandy',
+              vehicleType: 'CAR',
+              assignmentCount: 0,
+              maxWorkload: 10,
+              availability: 'UNAVAILABLE',
+              eligible: false,
+              ineligibilityReason: 'Courier profile inactive',
+            },
+          ],
+        } as never;
+      }
+      return { data: [] } as never;
+    });
+    vi.spyOn(apiClient, 'post').mockResolvedValue({ data: {} });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign LIVE-PARCEL' }));
+    const optActive = (await screen.findByRole('option', {
+      name: /pavithan\.active@example\.com/,
+    })) as HTMLOptionElement;
+    const optFull = screen.getByRole('option', {
+      name: /pavithan\.full@example\.com/,
+    }) as HTMLOptionElement;
+    const optInactive = screen.getByRole('option', {
+      name: /Kirusigan/,
+    }) as HTMLOptionElement;
+
+    expect(optActive.disabled).toBe(false);
+    expect(optActive.textContent).toContain('Colombo Central');
+    expect(optActive.textContent).toContain('7/10 assigned');
+    expect(optActive.textContent).not.toContain(c1);
+
+    expect(optFull.disabled).toBe(true);
+    expect(optFull.textContent).toContain('Workload limit reached (10/10)');
+    expect(optFull.textContent).not.toContain(c2);
+
+    expect(optInactive.disabled).toBe(true);
+    expect(optInactive.textContent).toContain('Courier profile inactive');
+    expect(optInactive.textContent).not.toContain(c3);
+
+    fireEvent.change(screen.getByLabelText('Courier'), { target: { value: c1 } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm assignment' }));
+    expect(await screen.findByText('Delivery assigned successfully.')).toBeInTheDocument();
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/v1/dispatch/assignments',
+      { parcelId, courierId: c1 },
+      expect.any(Object),
+    );
+  });
 });

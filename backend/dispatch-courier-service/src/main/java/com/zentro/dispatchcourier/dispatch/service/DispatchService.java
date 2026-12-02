@@ -22,6 +22,10 @@ public class DispatchService {
   public record Workload(List<CourierWorkload> items, long total, boolean overloadConfigured) {}
   public record CourierWorkload(UUID courierId, UUID userId, String name, boolean active,
                                String accountStatus, long assignmentCount, Availability availability) {}
+  public record AssignmentCourier(UUID id, UUID userId, String email, String name, String phone,
+                                 Boolean active, String accountStatus, String assignedZone, String vehicleType,
+                                 long assignmentCount, Integer maxWorkload, Availability availability,
+                                 boolean eligible, String ineligibilityReason) {}
   public enum Availability { AVAILABLE, UNAVAILABLE }
   private final ParcelSource parcels;
   private final AssignmentRepository assignments;
@@ -89,6 +93,71 @@ public class DispatchService {
           .filter(courier -> isServiceAreaEligible(courier, parcel))
           .toList();
     });
+  }
+
+  public List<AssignmentCourier> assignmentCouriers(UUID parcelId, String token) {
+    if (assignments.exists(parcelId)) throw DispatchException.assigned();
+    return parcels.inspectEligibleParcel(parcelId, token, parcel -> {
+      if (parcel == null || !parcelId.equals(parcel.parcelId())) throw invalidSource();
+      var counts = assignments.assignmentCounts();
+      Integer maxLimit = maxCourierWorkload > 0 ? maxCourierWorkload : null;
+      return identity.listAll(token).stream()
+          .map(courier -> {
+            long count = courier.id() != null ? counts.getOrDefault(courier.id(), 0L) : 0L;
+            String reason = ineligibilityReason(courier, parcel, count);
+            boolean isEligible = reason == null;
+            Availability avail = eligible(courier) ? Availability.AVAILABLE : Availability.UNAVAILABLE;
+            return new AssignmentCourier(
+                courier.id(),
+                courier.userId(),
+                clean(courier.email()),
+                clean(courier.name()),
+                clean(courier.phone()),
+                Boolean.TRUE.equals(courier.active()),
+                courier.accountStatus(),
+                clean(courier.assignedZone()),
+                clean(courier.vehicleType()),
+                count,
+                maxLimit,
+                avail,
+                isEligible,
+                reason);
+          })
+          .sorted(Comparator.comparing(AssignmentCourier::eligible).reversed()
+              .thenComparing(AssignmentCourier::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+              .thenComparing(AssignmentCourier::email, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+              .thenComparing(AssignmentCourier::id, Comparator.nullsLast(Comparator.naturalOrder())))
+          .toList();
+    });
+  }
+
+  private String ineligibilityReason(IdentityCourierClient.Courier courier, ParcelSource.Parcel parcel, long count) {
+    if (courier == null) {
+      return "Courier profile unavailable";
+    }
+    if (!"ACTIVE".equalsIgnoreCase(courier.accountStatus())) {
+      String status = courier.accountStatus() == null || courier.accountStatus().isBlank()
+          ? "inactive"
+          : courier.accountStatus().trim().toLowerCase(Locale.ROOT);
+      return "Account " + status;
+    }
+    if (!Boolean.TRUE.equals(courier.active())) {
+      return "Courier profile inactive";
+    }
+    if (!isServiceAreaEligible(courier, parcel)) {
+      String zone = courier.assignedZone() != null && !courier.assignedZone().isBlank()
+          ? courier.assignedZone().trim()
+          : "unassigned";
+      return "Outside delivery zone (" + zone + ")";
+    }
+    if (maxCourierWorkload > 0 && count >= maxCourierWorkload) {
+      return "Workload limit reached (" + count + "/" + maxCourierWorkload + ")";
+    }
+    return null;
+  }
+
+  private static String clean(String value) {
+    return value == null || value.isBlank() ? null : value.trim();
   }
 
   public static boolean isServiceAreaEligible(IdentityCourierClient.Courier courier, ParcelSource.Parcel parcel) {

@@ -51,8 +51,12 @@ public class DispatchQueueController {
 
   @GetMapping("/eligible-couriers")
   @PreAuthorize("hasRole('DISPATCHER') and @dispatchPermissions.has(authentication, 'DISPATCH_VIEW')")
-  public List<IdentityCourierClient.Courier> couriers(@AuthenticationPrincipal Jwt jwt,
-      @RequestParam(name = "parcelId") UUID parcelId) {
+  public List<?> couriers(@AuthenticationPrincipal Jwt jwt,
+      @RequestParam(name = "parcelId") UUID parcelId,
+      @RequestParam(name = "includeIneligible", defaultValue = "false") boolean includeIneligible) {
+    if (includeIneligible) {
+      return service.assignmentCouriers(parcelId, jwt.getTokenValue());
+    }
     return service.couriers(parcelId, jwt.getTokenValue());
   }
 
