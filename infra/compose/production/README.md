@@ -38,8 +38,236 @@ The SSE check requires a production-owner-approved tracking fixture and a root-o
 
 Prepare healthy Keycloak and running Caddy before application rollout. The devops operator should verify the Kafka data directory and cluster identity before deployment. The deploy script starts the approved Kafka service if needed and initializes missing approved topics idempotently. Its capacity check requires 8 GiB of free space on the production and Docker filesystems and 12 GiB of total RAM. The VM needs Docker Compose, Bash, curl, jq and flock. Verify an existing release before seeding its `images.env`. Leave `images.env` absent for a first app deployment. The deployment creates it after successful health checks and saves the former verified manifest as `images.previous.env` on subsequent releases.
 
-The manifest is six ordered dotenv entries named `GATEWAY_IMAGE`, `S1_IMAGE`, `S2_IMAGE`, `S3_IMAGE`, `S4_IMAGE` and `S5_IMAGE`. Each value is `ghcr.io/pirathee587/zentro/<service>@sha256:<64 lowercase hex characters>`. The publication job uploads it as `production-image-manifest`. The VM script keeps the last healthy manifest during candidate startup and verification. On pull failure the running release stays in place. On startup or release-check failure the script restores and verifies the previous apps, or stops the first candidate when there is no previous release. Database and Storage recovery remain owner-controlled.
-Releases do not rebuild Kafka. `candidates/kafka.image` pins the approved broker image by its GHCR registry manifest digest (not a Docker image ID). Every release verifies that the registry manifest hashes to that digest, pulls it by digest, runs the broker fixture test and the Trivy HIGH/CRITICAL scan on it, and publishes `kafka:<commit>` as a byte-for-byte registry copy of the same manifest. Ordinary releases therefore keep `KAFKA_IMAGE` unchanged, Compose does not recreate the broker, and the `ZENTRO_KAFKA_UPGRADE_REQUIRED` guard passes. Pull requests still build and test `candidates/kafka.Dockerfile`. Changing the pin is a Kafka upgrade: the guard blocks it on a populated broker, so plan it as a separate migration with a broker-data backup, compatibility validation and rollback to the previous digest.
+The production workflow publishes nine ordered digest-pinned entries: `GATEWAY_IMAGE`, `S1_IMAGE`–`S5_IMAGE`, `KAFKA_IMAGE`, `KEYCLOAK_IMAGE` and `CADDY_IMAGE`. The VM helper also accepts a six-entry application-only manifest for an already provisioned VM. The publication job uploads the full manifest as `production-image-manifest`. The VM script keeps the last healthy manifest during candidate startup and verification. On pull failure the running release stays in place. On startup or release-check failure the script restores and verifies the previous apps, or stops the first candidate when there is no previous release. Database and Storage recovery remain owner-controlled.
+
+### Patched Kafka publication and data-preserving cutover
+
+The existing `candidates/kafka.Dockerfile` supplies the patched Kafka 4.4.0 image. The **Patched Kafka candidate** workflow rebuilds that Dockerfile, runs the broker fixture and the pinned Trivy HIGH/CRITICAL gate, and uploads the exact tested image archive. Publication is a separate job, opt-in only, and waits for approval in the main-only `kafka-publication` environment. Configure that environment with an independent required reviewer, prevent self-review and disable bypass before using it. Do not use the published mutable candidate tag as a deployment reference: the workflow verifies its registry manifest and prints a `ghcr.io/.../kafka@sha256:...` pin.
+
+Run a build and scan from `main`; review the uploaded reports before requesting publication:
+
+```bash
+gh workflow run kafka-candidate.yml --ref main -f publish=false
+gh run list --workflow kafka-candidate.yml --limit 5
+gh run watch RUN_ID --exit-status
+gh run download RUN_ID --name patched-kafka-candidate --dir kafka-candidate-review
+```
+
+Only after reviewing the SBOM, vulnerability report, and successful fixture result, request the publication job. Its protected environment approval is the publication gate:
+
+```bash
+gh workflow run kafka-candidate.yml --ref main -f publish=true
+gh run list --workflow kafka-candidate.yml --limit 5
+gh run watch RUN_ID --exit-status
+gh run download RUN_ID --name patched-kafka-publication --dir kafka-publication
+cat kafka-publication/kafka.image
+```
+
+Copy that exact digest into `candidates/kafka.image` in a reviewed follow-up PR. S3 V9–V11 provide proof revisions and Earnings tables; application Flyway stays disabled and neither this workflow nor the application release runs migrations. Keep `WEBHOOKS_ENABLED=false`; do not activate webhook delivery as part of this release.
+
+Before any broker change, confirm the approved image was built from the same Kafka 4.4.0 release, record the current Kafka digest, cluster ID, topic names/configuration, committed consumer-group offsets, and each partition's latest end offset, and get an operator-approved maintenance window. Verify there are no Kafka clients outside the listed Compose services or stop them too. Stop if the Kafka data directory, cluster ID, migration state, backup recovery, or topic/group baseline is unclear. Do not reset offsets, delete/recreate topics, change retention, or replace the data directory as part of the forward cutover. The `kafka-get-offsets.sh` snapshots include internal topics; do not add `--exclude-internal-topics`.
+
+On the VM, use the staged Compose/release files and a separately mounted, approved backup destination. Gracefully stop all producers/consumers, then the broker; archive the complete KRaft data directory while Kafka is stopped. Keep the archive outside the VM/data-disk failure domain, protect it with mode `0600`, and verify its checksum and readability before proceeding:
+
+Run this and the following cutover commands from one root shell (`sudo -i`). Substitute the published digest and the approved off-host backup mount; do not proceed if that mount is unavailable.
+
+```bash
+cd /opt/zentro/infra/compose/production
+set -euo pipefail
+umask 077
+backup_root=/mnt/approved-backups/zentro-kafka
+new_kafka_image=ghcr.io/pirathee587/zentro/kafka@sha256:REPLACE_WITH_PUBLISHED_DIGEST
+[[ "$new_kafka_image" =~ ^ghcr\.io/pirathee587/zentro/kafka@sha256:[a-f0-9]{64}$ ]]
+mountpoint -q /mnt/approved-backups
+install -d -m 0700 "$backup_root"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+compose=(docker compose --env-file release.env --env-file images.env -f compose.yml)
+topic_state() {
+  awk '/PartitionCount:/ {
+    topic = partitions = replicas = configs = ""
+    for (i = 1; i <= NF; i++) {
+      if ($i == "Topic:") topic = $(i + 1)
+      else if ($i == "PartitionCount:") partitions = $(i + 1)
+      else if ($i == "ReplicationFactor:") replicas = $(i + 1)
+      else if ($i == "Configs:") for (j = i + 1; j <= NF; j++) configs = configs $j
+    }
+    print topic "\t" partitions "\t" replicas "\t" configs
+  }' "$1" | LC_ALL=C sort
+}
+group_offsets() {
+  awk 'NR > 1 && NF >= 4 && $1 != "GROUP" && $2 != "TOPIC" && $4 ~ /^(-|[0-9]+)$/ {
+    print $1 "\t" $2 "\t" $3 "\t" $4
+  }' "$1" | LC_ALL=C sort
+}
+"${compose[@]}" ps kafka
+kafka_id="$("${compose[@]}" ps -q kafka)"
+docker inspect --format 'configured={{.Config.Image}} image={{.Image}}' "$kafka_id"
+[[ "$(grep -c '^KAFKA_CLUSTER_ID=' release.env)" == 1 ]]
+awk -F= '$1 == "KAFKA_CLUSTER_ID" {print $2}' release.env > "$backup_root/cluster-id-$stamp.txt"
+"${compose[@]}" stop api-gateway identity-partner-service parcel-pricing-service \
+  dispatch-courier-service tracking-reporting-service notification-integration-service
+"${compose[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --list \
+  > "$backup_root/topics-$stamp.txt"
+"${compose[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --describe \
+  > "$backup_root/topic-details-$stamp.txt"
+"${compose[@]}" exec -T kafka kafka-consumer-groups --bootstrap-server kafka:9092 \
+  --all-groups --describe > "$backup_root/groups-$stamp.txt"
+"${compose[@]}" exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server kafka:9092 --time -1 | LC_ALL=C sort > "$backup_root/partition-ends-$stamp.txt"
+topic_state "$backup_root/topic-details-$stamp.txt" > "$backup_root/topic-state-$stamp.txt"
+group_offsets "$backup_root/groups-$stamp.txt" > "$backup_root/group-offsets-$stamp.txt"
+"${compose[@]}" stop kafka
+tar --numeric-owner --acls --xattrs -cpf "$backup_root/kafka-data-$stamp.tar" \
+  -C /opt/zentro/data/kafka .
+chmod 0600 "$backup_root/kafka-data-$stamp.tar" "$backup_root/topics-$stamp.txt" \
+  "$backup_root/topic-details-$stamp.txt" "$backup_root/groups-$stamp.txt" \
+  "$backup_root/cluster-id-$stamp.txt"
+sha256sum "$backup_root/kafka-data-$stamp.tar" | tee "$backup_root/kafka-data-$stamp.sha256"
+tar -tf "$backup_root/kafka-data-$stamp.tar" >/dev/null
+printf 'KAFKA_IMAGE=%s\n' "$new_kafka_image" > /run/zentro-kafka-candidate.env
+chmod 0600 /run/zentro-kafka-candidate.env
+candidate=(docker compose --env-file release.env --env-file images.env \
+  --env-file /run/zentro-kafka-candidate.env -f compose.yml)
+"${candidate[@]}" up -d --no-deps --wait --wait-timeout 180 kafka
+kafka_id="$("${candidate[@]}" ps -q kafka)"
+[[ "$(docker inspect --format '{{.State.Health.Status}}' "$kafka_id")" == healthy ]]
+"${candidate[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --list \
+  > "$backup_root/topics-after-$stamp.txt"
+diff -u "$backup_root/topics-$stamp.txt" "$backup_root/topics-after-$stamp.txt"
+"${candidate[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --describe \
+  > "$backup_root/topic-details-after-$stamp.txt"
+"${candidate[@]}" exec -T kafka kafka-consumer-groups --bootstrap-server kafka:9092 \
+  --all-groups --describe > "$backup_root/groups-after-$stamp.txt"
+"${candidate[@]}" exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server kafka:9092 --time -1 | LC_ALL=C sort > "$backup_root/partition-ends-after-$stamp.txt"
+topic_state "$backup_root/topic-details-after-$stamp.txt" > "$backup_root/topic-state-after-$stamp.txt"
+group_offsets "$backup_root/groups-after-$stamp.txt" > "$backup_root/group-offsets-after-$stamp.txt"
+diff -u "$backup_root/topic-state-$stamp.txt" "$backup_root/topic-state-after-$stamp.txt"
+diff -u "$backup_root/group-offsets-$stamp.txt" "$backup_root/group-offsets-after-$stamp.txt"
+diff -u "$backup_root/partition-ends-$stamp.txt" "$backup_root/partition-ends-after-$stamp.txt"
+"${candidate[@]}" exec -T kafka /opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-server kafka:9092 \
+  describe --status > "$backup_root/metadata-after-$stamp.txt"
+grep -F "ClusterId: $(cat "$backup_root/cluster-id-$stamp.txt")" \
+  "$backup_root/metadata-after-$stamp.txt"
+"${compose[@]}" start api-gateway identity-partner-service parcel-pricing-service \
+  dispatch-courier-service tracking-reporting-service notification-integration-service
+rm -f /run/zentro-kafka-candidate.env
+```
+
+If the candidate fails before applications resume, first roll back only the broker image using the same live data directory. Both images are Kafka 4.4.0; this avoids discarding records or committed offsets written after the backup. Stop if health or the saved topic/offset checks fail:
+
+```bash
+# Set these to the exact recorded values; do not use a mutable tag.
+old_kafka_image=ghcr.io/pirathee587/zentro/kafka@sha256:REPLACE_WITH_RECORDED_OLD_DIGEST
+backup_root=/mnt/approved-backups/zentro-kafka
+stamp=REPLACE_WITH_THE_CUTOVER_UTC_TIMESTAMP
+cd /opt/zentro/infra/compose/production
+set -euo pipefail
+rollback_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+[[ "$old_kafka_image" =~ ^ghcr\.io/pirathee587/zentro/kafka@sha256:[a-f0-9]{64}$ ]]
+compose=(docker compose --env-file release.env --env-file images.env -f compose.yml)
+topic_state() {
+  awk '/PartitionCount:/ {
+    topic = partitions = replicas = configs = ""
+    for (i = 1; i <= NF; i++) {
+      if ($i == "Topic:") topic = $(i + 1)
+      else if ($i == "PartitionCount:") partitions = $(i + 1)
+      else if ($i == "ReplicationFactor:") replicas = $(i + 1)
+      else if ($i == "Configs:") for (j = i + 1; j <= NF; j++) configs = configs $j
+    }
+    print topic "\t" partitions "\t" replicas "\t" configs
+  }' "$1" | LC_ALL=C sort
+}
+group_offsets() {
+  awk 'NR > 1 && NF >= 4 && $1 != "GROUP" && $2 != "TOPIC" && $4 ~ /^(-|[0-9]+)$/ {
+    print $1 "\t" $2 "\t" $3 "\t" $4
+  }' "$1" | LC_ALL=C sort
+}
+"${compose[@]}" stop kafka
+printf 'KAFKA_IMAGE=%s\n' "$old_kafka_image" > /run/zentro-kafka-rollback.env
+chmod 0600 /run/zentro-kafka-rollback.env
+rollback=(docker compose --env-file release.env --env-file images.env \
+  --env-file /run/zentro-kafka-rollback.env -f compose.yml)
+"${rollback[@]}" up -d --no-deps --wait --wait-timeout 180 kafka
+rollback_id="$("${rollback[@]}" ps -q kafka)"
+[[ "$(docker inspect --format '{{.State.Health.Status}}' "$rollback_id")" == healthy ]]
+"${rollback[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --list
+"${rollback[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --describe \
+  > "$backup_root/topic-details-rollback-$rollback_stamp.txt"
+"${rollback[@]}" exec -T kafka kafka-consumer-groups --bootstrap-server kafka:9092 \
+  --all-groups --describe > "$backup_root/groups-rollback-$rollback_stamp.txt"
+"${rollback[@]}" exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server kafka:9092 --time -1 | LC_ALL=C sort > "$backup_root/partition-ends-rollback-$rollback_stamp.txt"
+topic_state "$backup_root/topic-details-rollback-$rollback_stamp.txt" \
+  > "$backup_root/topic-state-rollback-$rollback_stamp.txt"
+group_offsets "$backup_root/groups-rollback-$rollback_stamp.txt" \
+  > "$backup_root/group-offsets-rollback-$rollback_stamp.txt"
+diff -u "$backup_root/topic-state-$stamp.txt" "$backup_root/topic-state-rollback-$rollback_stamp.txt"
+diff -u "$backup_root/group-offsets-$stamp.txt" "$backup_root/group-offsets-rollback-$rollback_stamp.txt"
+diff -u "$backup_root/partition-ends-$stamp.txt" "$backup_root/partition-ends-rollback-$rollback_stamp.txt"
+"${rollback[@]}" exec -T kafka /opt/kafka/bin/kafka-metadata-quorum.sh \
+  --bootstrap-server kafka:9092 describe --status > "$backup_root/metadata-rollback-$rollback_stamp.txt"
+grep -F "ClusterId: $(cat "$backup_root/cluster-id-$stamp.txt")" \
+  "$backup_root/metadata-rollback-$rollback_stamp.txt"
+"${compose[@]}" start api-gateway identity-partner-service parcel-pricing-service \
+  dispatch-courier-service tracking-reporting-service notification-integration-service
+rm -f /run/zentro-kafka-rollback.env
+```
+
+Do not restore the archive over a live data directory. Only if the current data directory cannot be read, and only with separate owner approval and no unreviewed writes since the snapshot, restore the verified archive while Kafka and all applications are stopped. Preserve the failed candidate directory for diagnosis, extract as root with numeric ownership, then verify the original cluster ID, topics and offsets before restarting anything:
+
+```bash
+backup_file=/mnt/approved-backups/zentro-kafka/kafka-data-REPLACE_WITH_UTC_TIMESTAMP.tar
+backup_hash_file=/mnt/approved-backups/zentro-kafka/kafka-data-REPLACE_WITH_UTC_TIMESTAMP.sha256
+backup_root=/mnt/approved-backups/zentro-kafka
+stamp=REPLACE_WITH_THE_SAME_UTC_TIMESTAMP
+old_kafka_image=ghcr.io/pirathee587/zentro/kafka@sha256:REPLACE_WITH_RECORDED_OLD_DIGEST
+set -euo pipefail
+[[ "$old_kafka_image" =~ ^ghcr\.io/pirathee587/zentro/kafka@sha256:[a-f0-9]{64}$ ]]
+sha256sum -c "$backup_hash_file"
+compose=(docker compose --env-file release.env --env-file images.env -f compose.yml)
+"${compose[@]}" stop api-gateway identity-partner-service parcel-pricing-service \
+  dispatch-courier-service tracking-reporting-service notification-integration-service kafka
+mv /opt/zentro/data/kafka "/opt/zentro/data/kafka.failed-$stamp"
+install -d -m 0750 /opt/zentro/data/kafka
+tar --numeric-owner --acls --xattrs -xpf "$backup_file" -C /opt/zentro/data/kafka
+printf 'KAFKA_IMAGE=%s\n' "$old_kafka_image" > /run/zentro-kafka-rollback.env
+chmod 0600 /run/zentro-kafka-rollback.env
+rollback=(docker compose --env-file release.env --env-file images.env \
+  --env-file /run/zentro-kafka-rollback.env -f compose.yml)
+"${rollback[@]}" up -d --no-deps --wait --wait-timeout 180 kafka
+rollback_id="$("${rollback[@]}" ps -q kafka)"
+[[ "$(docker inspect --format '{{.State.Health.Status}}' "$rollback_id")" == healthy ]]
+```
+
+In the same root shell, define the comparison helpers from the cutover block above, then compare the restored snapshot before restarting applications:
+
+```bash
+"${rollback[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --list \
+  > "$backup_root/topics-restored-$stamp.txt"
+diff -u "$backup_root/topics-$stamp.txt" "$backup_root/topics-restored-$stamp.txt"
+"${rollback[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --describe \
+  > "$backup_root/topic-details-restored-$stamp.txt"
+"${rollback[@]}" exec -T kafka kafka-consumer-groups --bootstrap-server kafka:9092 \
+  --all-groups --describe > "$backup_root/groups-restored-$stamp.txt"
+"${rollback[@]}" exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server kafka:9092 --time -1 | LC_ALL=C sort > "$backup_root/partition-ends-restored-$stamp.txt"
+topic_state "$backup_root/topic-details-restored-$stamp.txt" \
+  > "$backup_root/topic-state-restored-$stamp.txt"
+group_offsets "$backup_root/groups-restored-$stamp.txt" \
+  > "$backup_root/group-offsets-restored-$stamp.txt"
+diff -u "$backup_root/topic-state-$stamp.txt" "$backup_root/topic-state-restored-$stamp.txt"
+diff -u "$backup_root/group-offsets-$stamp.txt" "$backup_root/group-offsets-restored-$stamp.txt"
+diff -u "$backup_root/partition-ends-$stamp.txt" "$backup_root/partition-ends-restored-$stamp.txt"
+"${rollback[@]}" exec -T kafka /opt/kafka/bin/kafka-metadata-quorum.sh \
+  --bootstrap-server kafka:9092 describe --status > "$backup_root/metadata-restored-$stamp.txt"
+grep -F "ClusterId: $(cat "$backup_root/cluster-id-$stamp.txt")" \
+  "$backup_root/metadata-restored-$stamp.txt"
+```
+
+The archive preserves Kafka records, KRaft metadata and committed offsets at its recorded point; it does not replace the separate S3 migration backup/recovery process. Verify the restored image's data-directory ownership against the recorded VM state; if it differs, stop and have the operator restore the recorded ownership rather than guessing. Keep the old image digest and data archive until the patched broker and application release have passed their health, topic, consumer-group and courier/Earnings checks.
+
+Only after the separately approved S3 V9–V11 migration is applied and verified, and the approved Kafka cutover is complete, merge the reviewed pin PR. The merge's automatic Production release re-scans and publishes all nine digest-pinned images, then pauses at the protected `production` environment before the VM release. Review its reports and publication manifest; approve `production` only after confirming the VM runs the new Kafka digest, all S3 migration checks pass, and the feature flags are correct. The normal VM release helper then sees the candidate Kafka image already running, while its health-check rollback remains available. Leave frontend deployment off. If any approval or check is pending, do not approve the VM release.
 
 
 ## Approved workflow execution

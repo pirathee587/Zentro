@@ -89,6 +89,11 @@ of its full rows before and after. Use the same new table name for future S3 mig
 and retain all files from V9 onward. Keep runtime Flyway disabled. See [Flyway baseline
 behavior](https://documentation.red-gate.com/flyway/reference/commands/baseline).
 
+Courier proof-detail and Earnings deployment is blocked until this separately
+approved S3 V9–V11 migration is executed and verified. Neither the production
+workflow nor application startup applies it. Do not approve the backend release
+while the migration approval or any post-migration check is pending.
+
 Use this candidate on the sanitized isolated restore before seeking production
 approval. Supply the approved Flyway 11.7.2 connection profile and a directory
 containing **only** the three release S3 migrations V9–V11, verified against the
@@ -238,8 +243,9 @@ Keep the backup, validation reports and database passwords outside Git.
    active leases and reviews in `COMPLETION_PROCESSING`. Stop for DBA/operator review
    if any historical rows could be processed by the preserved settings. Perform no
    replay, offset reset, queue drain or worker activation under this release.
-3. After the approved Kafka cutover and pin update, use the verified release SHA
-   with both reviewer gates and keep frontend deployment off. Run `46726754488`
+3. Only after separately approved S3 V9–V11 has succeeded with the expected new
+   history, and after the approved Kafka cutover and pin update, use the verified
+   release SHA with both reviewer gates and keep frontend deployment off. Run `46726754488`
    has no eligible publication manifest. For a manual release that can reuse its
    manifest on a deployment retry, use a successful same-SHA publication-only run
    followed by a deploy-only run with its `publication_run_id`.
