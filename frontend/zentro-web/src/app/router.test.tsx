@@ -51,7 +51,8 @@ describe('portal routing', () => {
     expect(await screen.findByRole('heading', { name: /Welcome back/i }, { timeout: 15000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /User profile options/i }));
     // The customer account menu is an ARIA menu: Sign out is a menuitem, and it still logs the user out.
-    const signOut = screen.getByRole('menuitem', { name: /sign out/i });
+    // Wait for the menu: on slow CI runners the full app is still settling when the avatar is clicked.
+    const signOut = await screen.findByRole('menuitem', { name: /sign out/i }, { timeout: 5000 });
     try {
       fireEvent.click(signOut);
       await waitFor(() => expect(signoutRedirect).toHaveBeenCalled());
