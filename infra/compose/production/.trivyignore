@@ -1,0 +1,13 @@
+# Time-boxed Trivy exceptions for the PINNED Kafka image only (candidates/kafka.image).
+# image-security.yml passes this file to the Kafka scan alone; every other image keeps the strict scan.
+# Each entry expires on its own: after the date Trivy reports the CVE again and releases fail.
+# Proper fix: repin Kafka to a patched build of kafka.Dockerfile (a fresh build has none of these CVEs).
+
+# busybox, busybox-binsh, ssl_client 1.37.0-r31 -> 1.37.0-r32; pinned Kafka image, remove when Kafka is repinned
+CVE-2026-140044 exp:2026-12-16
+
+# libcrypto3, libssl3, openssl 3.5.9-r1 -> 3.5.9-r2; pinned Kafka image, remove when Kafka is repinned
+CVE-2026-124709 exp:2026-12-16
+
+# libcrypto3, libssl3, openssl 3.5.9-r1 -> 3.5.10-r0; pinned Kafka image, remove when Kafka is repinned
+CVE-2026-107494 exp:2026-12-16

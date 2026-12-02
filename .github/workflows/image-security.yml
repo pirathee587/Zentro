@@ -80,9 +80,16 @@ jobs:
           for i in "${!services[@]}"; do
             service="${services[i]}"
             docker image save "${tags[i]}" -o "$PWD/release-scans/image.tar"
-            scan=(docker run --rm -v "$PWD/release-scans:/reports" -v zentro-trivy-cache:/root/.cache/trivy "$TRIVY_IMAGE")
+            scan=(docker run --rm -v "$PWD/release-scans:/reports" -v zentro-trivy-cache:/root/.cache/trivy)
+            ignore=()
+            if [[ "$service" == kafka ]]; then
+              # Stopgap: time-boxed exceptions for the pinned Kafka image only (see the file). Other images stay strict.
+              scan+=(-v "$PWD/infra/compose/production/.trivyignore:/zentro/.trivyignore:ro")
+              ignore=(--ignorefile /zentro/.trivyignore)
+            fi
+            scan+=("$TRIVY_IMAGE")
             "${scan[@]}" image --timeout 15m --input /reports/image.tar --format cyclonedx --output "/reports/$service.sbom.json"
-            "${scan[@]}" image --timeout 15m --input /reports/image.tar --scanners vuln \
+            "${scan[@]}" image --timeout 15m --input /reports/image.tar --scanners vuln "${ignore[@]}" \
               --severity HIGH,CRITICAL --exit-code 1 --format json --output "/reports/$service.vulnerabilities.json" || failed=1
             manifest="$(jq -er '."containerimage.digest"' "release-scans/$service.build.json")"
             [[ "$manifest" =~ ^sha256:[a-f0-9]{64}$ ]]
