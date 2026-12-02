@@ -1,5 +1,6 @@
-import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { AlertTriangle, ArrowRight, CheckCircle2, Package } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 import { useAuth } from '@/shared/auth/useAuth';
 import { friendlyApiError } from '@/shared/api/apiClient';
@@ -29,10 +30,40 @@ function currentBillingMonth() {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-function formatReportingPeriod(month: string) {
-  const [year, m] = month.split('-').map(Number);
-  const date = new Date(Date.UTC(year, (m || 1) - 1, 1));
-  return `${date.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })} (UTC)`;
+function SummaryCard({ label, value, detail, icon: Icon, unavailable }: {
+  label: string; value: string; detail: string; icon: LucideIcon; unavailable: boolean;
+}) {
+  return (
+    <article className="merchant-dash-metric" aria-label={label}>
+      <div>
+        <span>{label}</span>
+        <span className="merchant-dash-metric-icon"><Icon size={22} aria-hidden="true" /></span>
+      </div>
+      <strong className={unavailable ? 'merchant-dash-unavailable' : ''}>{value}</strong>
+      <p>
+        <span className={`merchant-dash-dot ${unavailable ? 'is-muted' : ''}`} aria-hidden="true" />
+        {detail}
+      </p>
+    </article>
+  );
+}
+
+function PanelHeading({ id, title, description, link }: {
+  id: string; title: string; description: string; link?: { to: string; label: string };
+}) {
+  return (
+    <div className="merchant-dash-panel-heading">
+      <div>
+        <h2 id={id}>{title}</h2>
+        <p>{description}</p>
+      </div>
+      {link && (
+        <Link className="sd-text-link" to={link.to}>
+          {link.label} <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export function DashboardPage() {
@@ -106,8 +137,6 @@ export function DashboardPage() {
     );
   }
 
-  const reportingMonth = currentBillingMonth();
-  const reportingPeriodLabel = formatReportingPeriod(reportingMonth);
   const businessName = application.data?.businessName || 'Merchant';
   const orderList = orders.data ?? [];
   const totalOrders = summary.data?.totalOrders ?? 0;
@@ -124,6 +153,8 @@ export function DashboardPage() {
     { label: 'Created', count: createdOrders, className: 'sd-segment-created' },
     { label: 'Failed', count: failedOrders, className: 'sd-segment-failed' },
   ];
+  const summaryUnavailable = !summary.isSuccess;
+  const summaryDetail = (text: string) => summary.isLoading ? 'Loading order summary…' : summary.isError ? 'Summary unavailable' : text;
 
   const apiKeyLabel = key.isLoading
     ? 'Loading…'
@@ -146,94 +177,80 @@ export function DashboardPage() {
         : 'Unavailable';
 
   return (
-    <main className="sd-page-container" aria-label="Merchant Dashboard">
-      <div className="sd-page-header">
-        <div className="sd-page-title-group">
-          <h1 className="sd-page-title">Welcome back, {businessName}</h1>
-          <div className="sd-title-badges-row">
-            <span className="sd-badge-approved">Approved merchant</span>
-            <span className="sd-title-mode-text">API v1 · Reporting period: {reportingPeriodLabel}</span>
-          </div>
+    <main className="sd-page-container merchant-dash" aria-label="Merchant Dashboard">
+      <header className="merchant-dash-heading">
+        <div>
+          <span className="merchant-dash-eyebrow">SWIFTDROP MERCHANT</span>
+          <h1>Welcome back, {businessName}</h1>
+          <p>Your monthly overview of orders, delivery performance and integration health.</p>
         </div>
-      </div>
+        <span className="sd-badge-approved">Approved merchant</span>
+      </header>
 
-      <section className="sd-metrics-grid" aria-label="Monthly summary">
-        <div className="sd-metric-card">
-          <span className="sd-metric-label">Orders this month</span>
-          <span className="sd-metric-value">{summary.isSuccess ? totalOrders : '—'}</span>
-          <span className="sd-metric-hint">{reportingPeriodLabel}</span>
-        </div>
-        <div className="sd-metric-card">
-          <span className="sd-metric-label">Delivered this month</span>
-          <span className="sd-metric-value">{summary.isSuccess ? `${deliveredPercentage}%` : '—'}</span>
-          <span className="sd-metric-hint">
-            {summary.isSuccess ? `${deliveredOrders} of ${totalOrders} orders` : 'Summary unavailable'}
-          </span>
-        </div>
-        <div className="sd-metric-card">
-          <span className="sd-metric-label">Failed this month</span>
-          <span className="sd-metric-value">{summary.isSuccess ? failedOrders : '—'}</span>
-          <span className="sd-metric-hint">Requires review or retry</span>
-        </div>
-        <div className="sd-metric-card">
-          <span className="sd-metric-label">Quoted fees this month</span>
-          <span className="sd-metric-value">{formattedMonthlyFee}</span>
-          <span className="sd-metric-hint">
-            {billing.isSuccess ? `${billing.data.orderCount} ${billing.data.orderCount === 1 ? 'order' : 'orders'}` : 'Billing summary'}
-          </span>
-        </div>
+      <section className="merchant-dash-metrics" aria-label="Monthly summary">
+        <SummaryCard
+          label="Orders this month"
+          icon={Package}
+          value={summary.isSuccess ? totalOrders.toLocaleString() : summary.isLoading ? 'Loading…' : 'Unavailable'}
+          unavailable={summaryUnavailable}
+          detail={summaryDetail(`${inProgressOrders} in progress · ${createdOrders} awaiting pickup`)}
+        />
+        <SummaryCard
+          label="Delivered this month"
+          icon={CheckCircle2}
+          value={summary.isSuccess ? `${deliveredPercentage}%` : summary.isLoading ? 'Loading…' : 'Unavailable'}
+          unavailable={summaryUnavailable}
+          detail={summaryDetail(`${deliveredOrders} of ${totalOrders} orders delivered`)}
+        />
+        <SummaryCard
+          label="Failed this month"
+          icon={AlertTriangle}
+          value={summary.isSuccess ? failedOrders.toLocaleString() : summary.isLoading ? 'Loading…' : 'Unavailable'}
+          unavailable={summaryUnavailable}
+          detail={summaryDetail(failedOrders > 0 ? 'Requires review or retry' : 'No failed deliveries')}
+        />
       </section>
 
-      <div className="sd-grid-2col" style={{ gap: 24 }}>
-        <section className="sd-card" aria-labelledby="recent-orders-heading">
-          <div className="sd-card-header">
-            <h2 id="recent-orders-heading" className="sd-card-title">Recent orders</h2>
-            <Link to="/merchant/dashboard/orders" className="sd-text-link">View all</Link>
-          </div>
+      <div className="merchant-dash-grid">
+        <section className="sd-card merchant-dash-panel merchant-dash-wide" aria-labelledby="recent-orders-heading">
+          <PanelHeading id="recent-orders-heading" title="Recent orders"
+            description="The latest delivery orders created by your integration."
+            link={{ to: '/merchant/dashboard/orders', label: 'View all' }} />
 
           {orders.isLoading && (
-            <div className="merchant-orders-state" style={{ padding: 24, textAlign: 'center' }}>
+            <div className="merchant-dash-state">
               <Spinner label="Loading your orders" />
-              <p className="sd-cell-mute" style={{ marginTop: 8 }}>Loading your orders…</p>
+              <p>Loading your orders…</p>
             </div>
           )}
           {orders.isError && (
-            <div role="alert" style={{ padding: 20 }}>
-              <p className="sd-cell-mute">We could not load your orders. Please try again.</p>
-              <div style={{ marginTop: 12 }}>
-                <Button
-                  variant="secondary"
-                  className="sd-btn-pill-light"
-                  type="button"
-                  onClick={() => void orders.refetch()}
-                >
-                  Retry
-                </Button>
-              </div>
+            <div role="alert" className="merchant-dash-state">
+              <p>We could not load your orders. Please try again.</p>
+              <Button variant="secondary" className="sd-btn-pill-light" type="button" onClick={() => void orders.refetch()}>
+                Retry
+              </Button>
             </div>
           )}
           {orders.isSuccess && orderList.length === 0 && (
-            <div style={{ padding: 24, textAlign: 'center' }}>
-              <p className="sd-card-subtitle" style={{ fontSize: 14 }}>No orders yet.</p>
-              <span className="sd-cell-mute">
-                Orders created through your merchant integration will appear here.
-              </span>
+            <div className="merchant-dash-state">
+              <strong>No orders yet.</strong>
+              <p>Orders created through your merchant integration will appear here.</p>
             </div>
           )}
           {orders.isSuccess && orderList.length > 0 && (
-            <div className="sd-table-wrap">
-              <table className="sd-table" aria-label="Recent orders table">
+            <div className="merchant-dash-table-scroll">
+              <table className="merchant-dash-table" aria-label="Recent orders table">
                 <thead>
                   <tr>
-                    <th scope="col" style={{ width: '30%' }}>Order</th>
-                    <th scope="col" style={{ width: '36%' }}>Tracking reference</th>
-                    <th scope="col" style={{ width: '34%' }}>Status</th>
+                    <th scope="col">Order</th>
+                    <th scope="col">Tracking reference</th>
+                    <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {orderList.slice(0, 5).map((order) => (
                     <tr key={order.id}>
-                      <td className="sd-cell-bold">{order.externalOrderRef || order.id}</td>
+                      <td><strong className="merchant-dash-reference">{order.externalOrderRef || order.id}</strong></td>
                       <td>{order.trackingRef || '—'}</td>
                       <td>
                         <span
@@ -256,24 +273,21 @@ export function DashboardPage() {
           )}
         </section>
 
-        <section className="sd-card" aria-labelledby="integration-health-heading">
-          <div className="sd-card-header">
-            <h2 id="integration-health-heading" className="sd-card-title">Integration health</h2>
-          </div>
-          <div className="sd-health-list">
-            <div className="sd-health-row">
-              <span className="sd-health-label">API key</span>
-              <span className={key.data?.active === true ? 'sd-badge-dark' : 'sd-badge-coral'}>
-                {apiKeyLabel}
-              </span>
-            </div>
-            <div className="sd-health-row">
-              <span className="sd-health-label">Webhook endpoint</span>
-              <span className="sd-health-val-code">{webhook.isLoading ? 'Loading…' : webhook.isError ? 'Unavailable' : webhook.data ? webhook.data.url : 'Not configured'}</span>
-            </div>
+        <section className="sd-card merchant-dash-panel" aria-labelledby="integration-health-heading">
+          <PanelHeading id="integration-health-heading" title="Integration health"
+            description="API key and webhook endpoint status for your store." />
+          <ul className="merchant-dash-list">
+            <li>
+              <span>API key</span>
+              <span className={key.data?.active === true ? 'sd-badge-dark' : 'sd-badge-coral'}>{apiKeyLabel}</span>
+            </li>
+            <li>
+              <span>Webhook endpoint</span>
+              <span className="merchant-dash-code">{webhook.isLoading ? 'Loading…' : webhook.isError ? 'Unavailable' : webhook.data ? webhook.data.url : 'Not configured'}</span>
+            </li>
             {webhook.data && (
-              <div className="sd-health-row">
-                <span className="sd-health-label">Webhook status</span>
+              <li>
+                <span>Webhook status</span>
                 <span className={!webhook.data.active ? 'sd-badge-light'
                   : webhook.data.verificationStatus === 'VERIFIED' ? 'sd-badge-approved'
                   : webhook.data.verificationStatus === 'FAILED' ? 'sd-badge-coral' : 'sd-badge-yellow'}>
@@ -281,34 +295,30 @@ export function DashboardPage() {
                     : webhook.data.verificationStatus === 'VERIFIED' ? 'Enabled · Verified'
                     : webhook.data.verificationStatus === 'FAILED' ? 'Enabled · Verification failed' : 'Enabled · Not tested'}
                 </span>
-              </div>
+              </li>
             )}
-            <div className="sd-health-row">
-              <span className="sd-health-label">Deliveries succeeded</span>
-              <span className="sd-health-val">{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'SUCCEEDED').length : 'Unavailable'}</span>
-            </div>
-            <div className="sd-health-row">
-              <span className="sd-health-label">Retries exhausted</span>
-              <span className="sd-health-val">{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'FAILED').length : 'Unavailable'}</span>
-            </div>
-          </div>
-          <p className="sd-cell-mute" style={{ marginTop: 12 }}>
+            <li>
+              <span>Deliveries succeeded</span>
+              <strong>{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'SUCCEEDED').length : 'Unavailable'}</strong>
+            </li>
+            <li>
+              <span>Retries exhausted</span>
+              <strong>{webhookDeliveries.isSuccess && Array.isArray(webhookDeliveries.data?.items) ? webhookDeliveries.data.items.filter(item => item.status === 'FAILED').length : 'Unavailable'}</strong>
+            </li>
+          </ul>
+          <p className="merchant-dash-footnote">
             Delivery counts reflect the latest {webhookDeliveries.data?.items.length ?? 0} attempts returned by the API.
           </p>
-          <div style={{ display: 'flex', gap: 12, marginTop: 28, flexWrap: 'wrap' }}>
-            <Link to="/merchant/dashboard/api-keys" className="sd-btn-pill-light">
-              Manage API key
-            </Link>
-            <Link to="/merchant/dashboard/webhooks" className="sd-btn-pill-light">
-              Manage webhooks
-            </Link>
+          <div className="merchant-dash-actions">
+            <Link to="/merchant/dashboard/api-keys" className="sd-btn-pill-light">Manage API key</Link>
+            <Link to="/merchant/dashboard/webhooks" className="sd-btn-pill-light">Manage webhooks</Link>
           </div>
         </section>
 
-        <section className="sd-card" aria-labelledby="status-breakdown-heading">
-          <div className="sd-card-header">
-            <h2 id="status-breakdown-heading" className="sd-card-title">Orders by status</h2>
-          </div>
+        <section className="sd-card merchant-dash-panel merchant-dash-wide" aria-labelledby="status-breakdown-heading">
+          <PanelHeading id="status-breakdown-heading" title="Orders by status"
+            description="How this month's orders are distributed across delivery stages."
+            link={{ to: '/merchant/dashboard/billing', label: 'Open billing statement' }} />
           <div className="sd-segment-labels-row">
             <span>Delivered</span>
             <span>In progress</span>
@@ -317,13 +327,13 @@ export function DashboardPage() {
           </div>
           {summary.isLoading && <Spinner label="Loading order statuses" />}
           {summary.isError && (
-            <div role="alert">
-              <p className="sd-cell-mute">Could not load order statuses.</p>
-              <Button type="button" variant="secondary" onClick={() => void summary.refetch()}>Retry order summary</Button>
+            <div role="alert" className="merchant-dash-state">
+              <p>Could not load order statuses.</p>
+              <Button type="button" variant="secondary" className="sd-btn-pill-light" onClick={() => void summary.refetch()}>Retry order summary</Button>
             </div>
           )}
           {summary.isSuccess && totalOrders === 0 && (
-            <p className="sd-cell-mute" style={{ marginTop: 18 }}>No order status data yet.</p>
+            <p className="merchant-dash-muted">No order status data yet.</p>
           )}
           {summary.isSuccess && totalOrders > 0 && (
             <>
@@ -342,61 +352,51 @@ export function DashboardPage() {
                   );
                 })}
               </div>
-              <p className="sd-cell-mute" style={{ marginTop: 12 }}>
+              <p className="merchant-dash-muted">
                 Distribution for {totalOrders} order{totalOrders === 1 ? '' : 's'} this month.
               </p>
             </>
           )}
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 16 }}>
+          <div className="merchant-dash-fees">
             <div>
-              <div className="sd-card-subtitle" style={{ fontSize: 13 }}>
-                Quoted delivery fees this month
-              </div>
-              <Link
-                to="/merchant/dashboard/billing"
-                className="sd-text-link"
-                style={{ display: 'inline-block', marginTop: 6 }}
-              >
-                Open billing statement
-              </Link>
+              <span>Quoted delivery fees this month</span>
+              <p>
+                {billing.isError
+                  ? 'Could not load the monthly billing summary.'
+                  : billing.isSuccess && billing.data.orderCount === 0
+                    ? 'No quoted delivery fees recorded this month.'
+                    : billing.isSuccess
+                      ? `Quoted delivery fees from ${billing.data.orderCount} persisted ${billing.data.orderCount === 1 ? 'order' : 'orders'} this month.`
+                      : 'Quoted delivery fees from persisted orders this month.'}
+              </p>
             </div>
-            <span style={{ fontSize: 20, fontWeight: 600, color: 'var(--ink)' }}>
-              {billing.isLoading
-                ? 'Loading…'
-                : billing.isError
-                  ? 'Unavailable'
-                  : billing.isSuccess
-                    ? billing.data.currency
-                      ? new Intl.NumberFormat(undefined, { style: 'currency', currency: billing.data.currency }).format(billing.data.quotedFeeTotal)
-                      : `${new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(billing.data.quotedFeeTotal)} (currency unavailable)`
-                    : 'Unavailable'}
-            </span>
+            <strong>{formattedMonthlyFee}</strong>
           </div>
-          <p className="sd-cell-mute" style={{ marginTop: 8 }}>
-            {billing.isError
-              ? 'Could not load the monthly billing summary.'
-              : billing.isSuccess && billing.data.orderCount === 0
-                ? 'No quoted delivery fees recorded this month.'
-                : 'Quoted delivery fees from persisted orders this month.'}
-          </p>
-          {billing.isError && <Button type="button" variant="secondary" onClick={() => void billing.refetch()}>Retry billing summary</Button>}
+          {billing.isError && <Button type="button" variant="secondary" className="sd-btn-pill-light" onClick={() => void billing.refetch()}>Retry billing summary</Button>}
         </section>
 
-        <section className="sd-card sd-dark-card" aria-labelledby="webhook-deliveries-heading">
-          <div className="sd-card-header">
-            <h2 id="webhook-deliveries-heading" className="sd-card-title sd-dark-title">
-              Latest webhook deliveries
-            </h2>
-            <Link to="/merchant/dashboard/webhooks" className="sd-link-white">
-              All deliveries
-            </Link>
-          </div>
-          <div className="sd-webhook-event-list">
-            {webhookDeliveries.isLoading && <p>Loading delivery history…</p>}
-            {webhookDeliveries.isError && <p role="alert">Delivery history is unavailable.</p>}
-            {webhookDeliveries.isSuccess && webhookDeliveries.data.items.length === 0 && <p>No webhook delivery attempts yet.</p>}
-            {webhookDeliveries.data?.items.slice(0, 5).map(item => <div key={item.id} className="sd-webhook-event-row"><span>{item.eventType}</span><span>{item.status}</span><span>{item.attempts} attempts</span></div>)}
-          </div>
+        <section className="sd-card merchant-dash-panel" aria-labelledby="webhook-deliveries-heading">
+          <PanelHeading id="webhook-deliveries-heading" title="Latest webhook deliveries"
+            description="Signed status updates sent to your endpoint."
+            link={{ to: '/merchant/dashboard/webhooks', label: 'All deliveries' }} />
+          {webhookDeliveries.isLoading && <p className="merchant-dash-muted">Loading delivery history…</p>}
+          {webhookDeliveries.isError && <p className="merchant-dash-muted" role="alert">Delivery history is unavailable.</p>}
+          {webhookDeliveries.isSuccess && webhookDeliveries.data.items.length === 0 && <p className="merchant-dash-muted">No webhook delivery attempts yet.</p>}
+          {(webhookDeliveries.data?.items.length ?? 0) > 0 && (
+            <ul className="merchant-dash-list">
+              {webhookDeliveries.data?.items.slice(0, 5).map(item => (
+                <li key={item.id}>
+                  <div>
+                    <strong>{item.eventType}</strong>
+                    <small>{item.attempts} {item.attempts === 1 ? 'attempt' : 'attempts'}</small>
+                  </div>
+                  <span className={item.status === 'SUCCEEDED' ? 'sd-badge-approved' : item.status === 'FAILED' ? 'sd-badge-coral' : 'sd-badge-yellow'}>
+                    {item.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </main>

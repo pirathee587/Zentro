@@ -53,6 +53,9 @@ describe('DashboardPage orders', () => {
     expect(screen.getByText('Orders this month')).toBeInTheDocument();
     expect(screen.getByText('Delivered this month')).toBeInTheDocument();
     expect(screen.queryByText(/billing summary API is required/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/API v1/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Reporting period/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome back, Asha Store' })).toBeInTheDocument();
   });
 
   it('shows unavailable billing state when the billing API fails', () => {

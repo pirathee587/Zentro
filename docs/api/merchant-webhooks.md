@@ -276,7 +276,7 @@ All settings come from environment variables. Names are listed in `backend/notif
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `WEBHOOKS_ENABLED` | `false` | Turns the webhook consumer and retry scheduler on. While off, S5 does not read events for webhooks; the registration API still works when a key is set. |
+| `WEBHOOKS_ENABLED` | `false` | Turns the webhook consumer and retry scheduler on. While off, S5 does not read events for webhooks, records no deliveries and answers **Send test event** with `503`; the registration API still works when a key is set. In production it is set only in `secrets/s5.env`; Compose does not override it. A new consumer group starts at the earliest retained event (Kafka keeps 48 h), so enabling it also delivers recent missed events. |
 | `WEBHOOK_SECRET_KEY` | (none) | Base64 of 32 random bytes (`openssl rand -base64 32`). Required when enabled; start-up fails without it. Keep it in a secret store; never commit it. |
 | `WEBHOOKS_ALLOW_INSECURE_LOCAL` | `false` | Development only, see "Endpoint rules" |
 | `WEBHOOK_CONSUMER_GROUP` | `merchant-webhooks` | Kafka consumer group of the webhook listener |
@@ -327,6 +327,7 @@ Migration `V2__webhook_schema.sql` (schema `notification`):
 - **Schema confirmation:** the optional `merchantId` in both event schemas needs confirmation from the S4 and S5 owners (@hephzibah-peries, @Deadsecnote1).
 - **Encryption key rotation** with two active keys is not supported; see "Configuration".
 - **Deployment:** `WEBHOOK_SECRET_KEY` must be provided through the deployment's secret store (deployment owner).
+- **Health:** the `webhooks` component is part of the aggregate `/actuator/health`. Production gates S5 on `/actuator/health/readiness`, so failing merchant endpoints never make the container unhealthy.
 
 ## Internal diagnostic context (#143)
 

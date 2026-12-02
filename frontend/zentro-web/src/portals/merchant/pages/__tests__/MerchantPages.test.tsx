@@ -87,6 +87,18 @@ describe('OrdersPage', () => {
     expect(screen.getAllByText('LT-5521').length).toBeGreaterThanOrEqual(1);
   });
 
+  it('marks only the selected status filter as active', async () => {
+    renderWithClient(<OrdersPage />);
+    await screen.findAllByText('LT-5521');
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.filter(tab => tab.classList.contains('is-active')).map(tab => tab.textContent)).toEqual(['All']);
+    fireEvent.click(screen.getByRole('tab', { name: /^Failed$/i }));
+    expect(tabs.filter(tab => tab.classList.contains('is-active')).map(tab => tab.textContent)).toEqual(['Failed']);
+    expect(tabs.filter(tab => tab.getAttribute('aria-selected') === 'true')).toHaveLength(1);
+    // The shared Button's primary fill must not reach any filter.
+    expect(tabs.some(tab => tab.className.includes('bg-primary'))).toBe(false);
+  });
+
   it('selects order and shows details in right card', async () => {
     renderWithClient(<OrdersPage />);
 
@@ -102,21 +114,30 @@ describe('OrdersPage', () => {
 });
 
 describe('ApiKeysPage', () => {
-  it('renders the masked key, rotate/revoke actions and safety guidance', async () => {
+  it('renders the masked key, its real dates and the rotate/revoke actions without the removed guides', async () => {
+    server.use(http.get('http://localhost:8080/api/v1/merchants/api-key', () => HttpResponse.json(
+      { id: 'key-1', prefix: 'zn_live_', active: true, createdAt: '2026-11-23T08:00:00Z', rotatedAt: '2026-12-01T09:30:00Z', revokedAt: null })));
     renderWithClient(<ApiKeysPage />);
 
     expect(screen.getByRole('heading', { name: /^API keys$/i })).toBeInTheDocument();
     expect(await screen.findByText('zn_live_...')).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
+    const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    expect(screen.getByText(fmt('2026-11-23T08:00:00Z'))).toBeInTheDocument();
+    expect(screen.getByText(fmt('2026-12-01T09:30:00Z'))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rotate key' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Revoke key/i })).toBeInTheDocument();
-    expect(screen.getByText('http://localhost:8080')).toBeInTheDocument();
-    expect(screen.getAllByText(/X-API-Key/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Keep your key safe/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Integration guide/i)).not.toBeInTheDocument();
+  });
 
-    const storeHeader = screen.getByRole('button', { name: /Where to store it/i });
-    expect(storeHeader).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(storeHeader);
-    expect(storeHeader).toHaveAttribute('aria-expanded', 'false');
+  it('shows the creation date of the current key and that it was never rotated', async () => {
+    server.use(http.get('http://localhost:8080/api/v1/merchants/api-key', () => HttpResponse.json(
+      { id: 'key-1', prefix: 'zn_live_', active: true, createdAt: '2026-12-02T10:00:00Z', rotatedAt: '2026-12-02T10:00:00Z', revokedAt: null })));
+    renderWithClient(<ApiKeysPage />);
+
+    expect(await screen.findByText(new Date('2026-12-02T10:00:00Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))).toBeInTheDocument();
+    expect(screen.getByText('Not rotated yet')).toBeInTheDocument();
   });
 
   it('asks for confirmation before rotating and shows the new key only once', async () => {
@@ -169,6 +190,12 @@ describe('WebhooksPage', () => {
     expect(screen.getAllByText('Delivered').length).toBeGreaterThan(0);
     expect(screen.getByText('HTTP 500 (gave up after 8 attempts)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Retry delivery 7a10c2a0/ })).toBeInTheDocument();
+  });
+
+  it('does not render the removed integration guide', async () => {
+    renderWithClient(<WebhooksPage />);
+    expect(await screen.findByText('https://hooks.lankathreads.lk/swiftdrop')).toBeInTheDocument();
+    expect(screen.queryByText(/Integration guide/i)).not.toBeInTheDocument();
   });
 
   it('rejects non-HTTPS endpoints before calling the server', async () => {

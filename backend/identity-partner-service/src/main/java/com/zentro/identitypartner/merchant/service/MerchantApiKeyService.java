@@ -67,7 +67,9 @@ public class MerchantApiKeyService {
             ON CONFLICT (app_user_id) DO UPDATE SET
                 key_prefix = EXCLUDED.key_prefix,
                 key_hash = EXCLUDED.key_hash,
-                created_at = COALESCE(identity.merchant_api_key.created_at, now()),
+                -- Rotating an active key keeps its creation date; a key issued after a revocation is a new key.
+                created_at = CASE WHEN identity.merchant_api_key.revoked_at IS NULL
+                                  THEN identity.merchant_api_key.created_at ELSE now() END,
                 rotated_at = now(),
                 revoked_at = NULL
             RETURNING id, key_prefix, created_at, rotated_at, revoked_at

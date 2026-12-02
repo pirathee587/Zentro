@@ -59,15 +59,3 @@ export function OneTimeSecret({ title, description, secret, copyLabel, copiedTex
     </div>
   );
 }
-
-export function CodeBlock({ label, code }: { label: string; code: string }) {
-  return (
-    <figure className="mw-code-figure">
-      <figcaption className="mw-code-caption">
-        <span>{label}</span>
-        <CopyButton value={code} label="Copy" />
-      </figcaption>
-      <pre className="sd-code-box mw-pre">{code}</pre>
-    </figure>
-  );
-}

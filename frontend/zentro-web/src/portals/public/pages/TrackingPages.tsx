@@ -7,7 +7,7 @@ import { parseParcelStatus } from '@/shared/domain/parcel/types';
 import { getTracking } from '@/shared/domain/tracking/trackingApi';
 import { useTrackingStream } from '@/shared/domain/tracking/useTrackingStream';
 import { ArrowIcon } from '../assets/ArrowIcon';
-import { normalizePublicTrackingNumber } from '../utils/trackingNumber';
+import { TRACKING_NUMBER_HINT, normalizePublicTrackingNumber } from '../utils/trackingNumber';
 import { queryKeys } from '@/shared/api/queryKeys';
 
 const Arrow = ArrowIcon;
@@ -34,7 +34,7 @@ function TrackForm() {
     event.preventDefault();
     const trackingNumber = normalizePublicTrackingNumber(value);
     if (!trackingNumber) {
-      setError('Enter a valid tracking number: ZTR- followed by 10 letters or numbers.');
+      setError(TRACKING_NUMBER_HINT);
       form.current?.querySelector('input')?.focus();
       return;
     }
@@ -50,7 +50,7 @@ function TrackForm() {
         required
         value={value}
         onChange={(event) => { setValue(event.target.value); setError(''); }}
-        placeholder="ZTR-ABCDEFG234"
+        placeholder="ZT-7K3QX9M2PA"
       />
       {error && <div id={errorId}><ErrorState message={error} /></div>}
       <Button className="auth-submit" type="submit">Track parcel <Arrow /></Button>
