@@ -65,7 +65,7 @@ cat kafka-publication/kafka.image
 
 Copy that exact digest into `candidates/kafka.image` in a reviewed follow-up PR. S3 V9–V11 provide proof revisions and Earnings tables; application Flyway stays disabled and neither this workflow nor the application release runs migrations. Keep `WEBHOOKS_ENABLED=false`; do not activate webhook delivery as part of this release.
 
-Before any broker change, confirm the approved image was built from the same Kafka 4.4.0 release, record the current Kafka digest, cluster ID, topic names/configuration and consumer-group offsets, and get an operator-approved maintenance window. Stop if the Kafka data directory, cluster ID, migration state, backup recovery, or topic/group baseline is unclear. Do not reset offsets, delete/recreate topics, change retention, or replace the data directory as part of the forward cutover.
+Before any broker change, confirm the approved image was built from the same Kafka 4.4.0 release, record the current Kafka digest, cluster ID, topic names/configuration, committed consumer-group offsets, and each partition's latest end offset, and get an operator-approved maintenance window. Verify there are no Kafka clients outside the listed Compose services or stop them too. Stop if the Kafka data directory, cluster ID, migration state, backup recovery, or topic/group baseline is unclear. Do not reset offsets, delete/recreate topics, change retention, or replace the data directory as part of the forward cutover. The `kafka-get-offsets.sh` snapshots include internal topics; do not add `--exclude-internal-topics`.
 
 On the VM, use the staged Compose/release files and a separately mounted, approved backup destination. Gracefully stop all producers/consumers, then the broker; archive the complete KRaft data directory while Kafka is stopped. Keep the archive outside the VM/data-disk failure domain, protect it with mode `0600`, and verify its checksum and readability before proceeding:
 
@@ -82,6 +82,23 @@ mountpoint -q /mnt/approved-backups
 install -d -m 0700 "$backup_root"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 compose=(docker compose --env-file release.env --env-file images.env -f compose.yml)
+topic_state() {
+  awk '/PartitionCount:/ {
+    topic = partitions = replicas = configs = ""
+    for (i = 1; i <= NF; i++) {
+      if ($i == "Topic:") topic = $(i + 1)
+      else if ($i == "PartitionCount:") partitions = $(i + 1)
+      else if ($i == "ReplicationFactor:") replicas = $(i + 1)
+      else if ($i == "Configs:") for (j = i + 1; j <= NF; j++) configs = configs $j
+    }
+    print topic "\t" partitions "\t" replicas "\t" configs
+  }' "$1" | LC_ALL=C sort
+}
+group_offsets() {
+  awk 'NR > 1 && NF >= 4 && $1 != "GROUP" && $2 != "TOPIC" && $4 ~ /^(-|[0-9]+)$/ {
+    print $1 "\t" $2 "\t" $3 "\t" $4
+  }' "$1" | LC_ALL=C sort
+}
 "${compose[@]}" ps kafka
 kafka_id="$("${compose[@]}" ps -q kafka)"
 docker inspect --format 'configured={{.Config.Image}} image={{.Image}}' "$kafka_id"
@@ -95,6 +112,10 @@ awk -F= '$1 == "KAFKA_CLUSTER_ID" {print $2}' release.env > "$backup_root/cluste
   > "$backup_root/topic-details-$stamp.txt"
 "${compose[@]}" exec -T kafka kafka-consumer-groups --bootstrap-server kafka:9092 \
   --all-groups --describe > "$backup_root/groups-$stamp.txt"
+"${compose[@]}" exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server kafka:9092 --time -1 | LC_ALL=C sort > "$backup_root/partition-ends-$stamp.txt"
+topic_state "$backup_root/topic-details-$stamp.txt" > "$backup_root/topic-state-$stamp.txt"
+group_offsets "$backup_root/groups-$stamp.txt" > "$backup_root/group-offsets-$stamp.txt"
 "${compose[@]}" stop kafka
 tar --numeric-owner --acls --xattrs -cpf "$backup_root/kafka-data-$stamp.tar" \
   -C /opt/zentro/data/kafka .
@@ -117,7 +138,13 @@ diff -u "$backup_root/topics-$stamp.txt" "$backup_root/topics-after-$stamp.txt"
   > "$backup_root/topic-details-after-$stamp.txt"
 "${candidate[@]}" exec -T kafka kafka-consumer-groups --bootstrap-server kafka:9092 \
   --all-groups --describe > "$backup_root/groups-after-$stamp.txt"
-# Compare topic configs and every committed offset with the saved baselines; stop on changes.
+"${candidate[@]}" exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server kafka:9092 --time -1 | LC_ALL=C sort > "$backup_root/partition-ends-after-$stamp.txt"
+topic_state "$backup_root/topic-details-after-$stamp.txt" > "$backup_root/topic-state-after-$stamp.txt"
+group_offsets "$backup_root/groups-after-$stamp.txt" > "$backup_root/group-offsets-after-$stamp.txt"
+diff -u "$backup_root/topic-state-$stamp.txt" "$backup_root/topic-state-after-$stamp.txt"
+diff -u "$backup_root/group-offsets-$stamp.txt" "$backup_root/group-offsets-after-$stamp.txt"
+diff -u "$backup_root/partition-ends-$stamp.txt" "$backup_root/partition-ends-after-$stamp.txt"
 "${candidate[@]}" exec -T kafka /opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-server kafka:9092 \
   describe --status > "$backup_root/metadata-after-$stamp.txt"
 grep -F "ClusterId: $(cat "$backup_root/cluster-id-$stamp.txt")" \
@@ -132,11 +159,30 @@ If the candidate fails before applications resume, first roll back only the brok
 ```bash
 # Set these to the exact recorded values; do not use a mutable tag.
 old_kafka_image=ghcr.io/pirathee587/zentro/kafka@sha256:REPLACE_WITH_RECORDED_OLD_DIGEST
+backup_root=/mnt/approved-backups/zentro-kafka
+stamp=REPLACE_WITH_THE_CUTOVER_UTC_TIMESTAMP
 cd /opt/zentro/infra/compose/production
 set -euo pipefail
 rollback_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 [[ "$old_kafka_image" =~ ^ghcr\.io/pirathee587/zentro/kafka@sha256:[a-f0-9]{64}$ ]]
 compose=(docker compose --env-file release.env --env-file images.env -f compose.yml)
+topic_state() {
+  awk '/PartitionCount:/ {
+    topic = partitions = replicas = configs = ""
+    for (i = 1; i <= NF; i++) {
+      if ($i == "Topic:") topic = $(i + 1)
+      else if ($i == "PartitionCount:") partitions = $(i + 1)
+      else if ($i == "ReplicationFactor:") replicas = $(i + 1)
+      else if ($i == "Configs:") for (j = i + 1; j <= NF; j++) configs = configs $j
+    }
+    print topic "\t" partitions "\t" replicas "\t" configs
+  }' "$1" | LC_ALL=C sort
+}
+group_offsets() {
+  awk 'NR > 1 && NF >= 4 && $1 != "GROUP" && $2 != "TOPIC" && $4 ~ /^(-|[0-9]+)$/ {
+    print $1 "\t" $2 "\t" $3 "\t" $4
+  }' "$1" | LC_ALL=C sort
+}
 "${compose[@]}" stop kafka
 printf 'KAFKA_IMAGE=%s\n' "$old_kafka_image" > /run/zentro-kafka-rollback.env
 chmod 0600 /run/zentro-kafka-rollback.env
@@ -146,8 +192,26 @@ rollback=(docker compose --env-file release.env --env-file images.env \
 rollback_id="$("${rollback[@]}" ps -q kafka)"
 [[ "$(docker inspect --format '{{.State.Health.Status}}' "$rollback_id")" == healthy ]]
 "${rollback[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --list
+"${rollback[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --describe \
+  > "$backup_root/topic-details-rollback-$rollback_stamp.txt"
+"${rollback[@]}" exec -T kafka kafka-consumer-groups --bootstrap-server kafka:9092 \
+  --all-groups --describe > "$backup_root/groups-rollback-$rollback_stamp.txt"
+"${rollback[@]}" exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server kafka:9092 --time -1 | LC_ALL=C sort > "$backup_root/partition-ends-rollback-$rollback_stamp.txt"
+topic_state "$backup_root/topic-details-rollback-$rollback_stamp.txt" \
+  > "$backup_root/topic-state-rollback-$rollback_stamp.txt"
+group_offsets "$backup_root/groups-rollback-$rollback_stamp.txt" \
+  > "$backup_root/group-offsets-rollback-$rollback_stamp.txt"
+diff -u "$backup_root/topic-state-$stamp.txt" "$backup_root/topic-state-rollback-$rollback_stamp.txt"
+diff -u "$backup_root/group-offsets-$stamp.txt" "$backup_root/group-offsets-rollback-$rollback_stamp.txt"
+diff -u "$backup_root/partition-ends-$stamp.txt" "$backup_root/partition-ends-rollback-$rollback_stamp.txt"
 "${rollback[@]}" exec -T kafka /opt/kafka/bin/kafka-metadata-quorum.sh \
-  --bootstrap-server kafka:9092 describe --status
+  --bootstrap-server kafka:9092 describe --status > "$backup_root/metadata-rollback-$rollback_stamp.txt"
+grep -F "ClusterId: $(cat "$backup_root/cluster-id-$stamp.txt")" \
+  "$backup_root/metadata-rollback-$rollback_stamp.txt"
+"${compose[@]}" start api-gateway identity-partner-service parcel-pricing-service \
+  dispatch-courier-service tracking-reporting-service notification-integration-service
+rm -f /run/zentro-kafka-rollback.env
 ```
 
 Do not restore the archive over a live data directory. Only if the current data directory cannot be read, and only with separate owner approval and no unreviewed writes since the snapshot, restore the verified archive while Kafka and all applications are stopped. Preserve the failed candidate directory for diagnosis, extract as root with numeric ownership, then verify the original cluster ID, topics and offsets before restarting anything:
@@ -174,11 +238,27 @@ rollback=(docker compose --env-file release.env --env-file images.env \
 "${rollback[@]}" up -d --no-deps --wait --wait-timeout 180 kafka
 rollback_id="$("${rollback[@]}" ps -q kafka)"
 [[ "$(docker inspect --format '{{.State.Health.Status}}' "$rollback_id")" == healthy ]]
+```
+
+In the same root shell, define the comparison helpers from the cutover block above, then compare the restored snapshot before restarting applications:
+
+```bash
 "${rollback[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --list \
   > "$backup_root/topics-restored-$stamp.txt"
 diff -u "$backup_root/topics-$stamp.txt" "$backup_root/topics-restored-$stamp.txt"
+"${rollback[@]}" exec -T kafka kafka-topics --bootstrap-server kafka:9092 --describe \
+  > "$backup_root/topic-details-restored-$stamp.txt"
 "${rollback[@]}" exec -T kafka kafka-consumer-groups --bootstrap-server kafka:9092 \
   --all-groups --describe > "$backup_root/groups-restored-$stamp.txt"
+"${rollback[@]}" exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server kafka:9092 --time -1 | LC_ALL=C sort > "$backup_root/partition-ends-restored-$stamp.txt"
+topic_state "$backup_root/topic-details-restored-$stamp.txt" \
+  > "$backup_root/topic-state-restored-$stamp.txt"
+group_offsets "$backup_root/groups-restored-$stamp.txt" \
+  > "$backup_root/group-offsets-restored-$stamp.txt"
+diff -u "$backup_root/topic-state-$stamp.txt" "$backup_root/topic-state-restored-$stamp.txt"
+diff -u "$backup_root/group-offsets-$stamp.txt" "$backup_root/group-offsets-restored-$stamp.txt"
+diff -u "$backup_root/partition-ends-$stamp.txt" "$backup_root/partition-ends-restored-$stamp.txt"
 "${rollback[@]}" exec -T kafka /opt/kafka/bin/kafka-metadata-quorum.sh \
   --bootstrap-server kafka:9092 describe --status > "$backup_root/metadata-restored-$stamp.txt"
 grep -F "ClusterId: $(cat "$backup_root/cluster-id-$stamp.txt")" \
