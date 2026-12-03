@@ -27,6 +27,7 @@ jobs:
           set -euo pipefail
           [[ "$TRIVY_IMAGE" =~ ^(docker.io/)?aquasec/trivy@sha256:[a-f0-9]{64}$ ]]
       - name: Build, test and scan the patched Kafka candidate
+        id: candidate
         run: |
           set -euo pipefail
           mkdir -p release-scans
@@ -43,16 +44,48 @@ jobs:
           scan=(docker run --rm -v "$PWD/release-scans:/reports" -v zentro-trivy-cache:/root/.cache/trivy "$TRIVY_IMAGE")
           "${scan[@]}" image --timeout 15m --input /reports/kafka.image.tar \
             --format cyclonedx --output /reports/kafka.sbom.json
+          scan_status=0
           "${scan[@]}" image --timeout 15m --input /reports/kafka.image.tar --scanners vuln \
-            --severity HIGH,CRITICAL --exit-code 1 --format json --output /reports/kafka.vulnerabilities.json
+            --severity HIGH,CRITICAL --exit-code 1 --format json --output /reports/kafka.vulnerabilities.json || scan_status=$?
+          echo "vulnerability_scan_exit_code=$scan_status" >> "$GITHUB_OUTPUT"
+          if [[ -s release-scans/kafka.vulnerabilities.json ]]; then
+            jq -r '
+              [.Results[]?.Vulnerabilities[]?] as $vulnerabilities |
+              if ($vulnerabilities | length) == 0 then
+                "No HIGH or CRITICAL vulnerabilities found."
+              else
+                "VULNERABILITY_ID\tPACKAGE\tINSTALLED_VERSION\tFIXED_VERSION\tSEVERITY",
+                ($vulnerabilities[] |
+                  [.VulnerabilityID, .PkgName, .InstalledVersion,
+                    (if (.FixedVersion // "") == "" then "none" else .FixedVersion end),
+                    .Severity] | @tsv)
+              end' release-scans/kafka.vulnerabilities.json
+          else
+            echo "Trivy did not produce a vulnerability report." >&2
+          fi
           jq -e --arg image "$(cat release-scans/kafka.image-id)" \
             '.Metadata.ImageID == $image' release-scans/kafka.vulnerabilities.json >/dev/null
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: patched-kafka-candidate
           path: release-scans/kafka.*
           retention-days: 1
-          if-no-files-found: error
+          if-no-files-found: warn
+      - name: Enforce the HIGH and CRITICAL vulnerability gate
+        if: always()
+        env:
+          SCAN_EXIT_CODE: ${{ steps.candidate.outputs.vulnerability_scan_exit_code }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SCAN_EXIT_CODE" ]]; then
+            echo "The Kafka vulnerability scan did not complete." >&2
+            exit 1
+          fi
+          if [[ "$SCAN_EXIT_CODE" != 0 ]]; then
+            echo "The Kafka image contains HIGH or CRITICAL vulnerabilities." >&2
+            exit "$SCAN_EXIT_CODE"
+          fi
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
